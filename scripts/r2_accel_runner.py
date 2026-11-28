@@ -154,7 +154,7 @@ def _apply_coverage_sweep_profile(config: dict, budget: int) -> dict:
     crawler = config["crawler"]
     crawler.update(coverage_sweep_only=True, maintenance_verification_enabled=True,
                    maintenance_verification_budget=max(1, min(50000, int(budget))),
-                   maintenance_priority_budget=10000,
+                   maintenance_priority_budget=max(1, min(50000, int(budget))),
                    maintenance_verification_time_limit_seconds=5400,
                    image_archive_enabled=False)
     return config

@@ -25,3 +25,6 @@ class CoverageSweepTests(unittest.TestCase):
         self.assertTrue(p["maintenance_verification_enabled"])
         self.assertFalse(p["image_archive_enabled"])
         self.assertEqual(p["maintenance_verification_budget"],50000)
+        self.assertEqual(p["maintenance_priority_budget"],50000)
+        small=_apply_coverage_sweep_profile({"crawler":{},"listings":{"latest":"createdAt:desc"}},1234)["crawler"]
+        self.assertEqual(small["maintenance_priority_budget"],1234)

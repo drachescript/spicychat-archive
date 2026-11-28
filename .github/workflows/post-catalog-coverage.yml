@@ -55,7 +55,9 @@ jobs:
           import json
           from pathlib import Path
           stats=json.loads(Path("data/stats.json").read_text())
-          rows=[r for r in stats.get("runs",[]) if str(r.get("workflowRunUrl") or "").endswith("/45859255626")]
+          # Explicit follow-ups may use any completed catalog pass, not a
+          # hard-coded historical run that will eventually rotate out of stats.
+          rows=[r for r in stats.get("runs",[]) if r.get("kind")=="archive-run"]
           if not rows or not any((int((r.get("exploration") or {}).get("pagesCompleted") or 0) >= 2500 or (r.get("exploration") or {}).get("naturalEnd") is True) and not (r.get("exploration") or {}).get("errors") for r in rows):
               raise SystemExit("The requested catalog crawl has no published completed pages; refusing to start follow-up.")
           PY

@@ -8,11 +8,11 @@ on:
       - "scripts/audit_discovery_ids.py"
       - ".github/workflows/archive-id-audit.yml"
   schedule:
-    # Weekly non-destructive inventory; no million-request per-ID HEAD sweep.
-    - cron: "39 6 * * 1"
+    # Daily non-destructive inventory; roughly one LIST per 1,000 saved files.
+    - cron: "39 6 * * *"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: spicychat-archive-writer
@@ -30,6 +30,9 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -43,6 +46,7 @@ jobs:
       - name: Compare every discovered ID with search indexes and actual R2 bot JSON keys
         if: steps.guard.outputs.mode == 'r2'
         run: |
+          set -o pipefail
           python scripts/audit_discovery_ids.py --max-list-pages 2000 | tee "$RUNNER_TEMP/archive-id-audit.log"
           {
             echo "## Archive bot-object inventory"
@@ -53,6 +57,19 @@ jobs:
             echo ""
             echo "Public report: https://data.spicychatarchive.drache.uk/indexes/discovery-id-audit.json"
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish verified inventory mirror
+        if: steps.guard.outputs.mode == 'r2'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/sync_archive_coverage.py
+          git add -- data/archive-coverage.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh verified Archive file inventory"
+          git pull --rebase origin main
+          git push origin HEAD:main
       - name: Explain quota pause
         if: steps.guard.outputs.mode != 'r2'
         run: echo "Per-ID inventory skipped because the R2 quota guard is paused. No old report was replaced." >> "$GITHUB_STEP_SUMMARY"

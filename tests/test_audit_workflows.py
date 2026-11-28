@@ -1,7 +1,7 @@
 """Make sure the read-only ID audit has only one scheduled workflow.
 
 The old 'Audit materialized Archive bot IDs' workflow used a removed CLI flag
-and failed every Sunday. The full inventory is already scheduled on Monday.
+and failed every Sunday. Keep a single daily inventory schedule.
 """
 import re
 import subprocess
@@ -38,6 +38,10 @@ class AuditWorkflowTests(unittest.TestCase):
         self.assertIn("group: spicychat-archive-writer", followup)
         self.assertIn("max-parallel: 1", followup)
         self.assertEqual(scheduled, ["archive-id-audit.yml"])
+        daily = dict(invocations)["archive-id-audit.yml"]
+        self.assertIn('cron: "39 6 * * *"', daily)
+        self.assertIn("python scripts/sync_archive_coverage.py", daily)
+        self.assertIn("set -o pipefail", daily)
 
     def test_workflow_flags_match_script_help(self):
         output = subprocess.run(

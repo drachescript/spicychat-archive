@@ -328,15 +328,20 @@ def _maintenance_character_refresh(
     order = store.discovery_order
     total = len(order)
     priority = list(dict.fromkeys(run_state.setdefault("priorityEnrichment", [])))
+    original_priority = set(priority)
     coverage, positions = [], []
     coverage_state = None
     if crawler.get("coverage_sweep_only"):
         from audit_discovery_ids import inventory_bot_file_ids
         stored, inventory = inventory_bot_file_ids(store, max_pages=2000)
         coverage_state = run_state.setdefault("coverageSweep", {})
-        excluded = set(store.deleted_index) | set(run_state.get("missingChecks") or {}) | set(priority)
+        excluded = set(store.deleted_index) | set(run_state.get("missingChecks") or {})
         coverage, positions = select_missing(order, stored, excluded,
-            int(coverage_state.get("cursor") or 0), min(8000, budget, priority_budget))
+            int(coverage_state.get("cursor") or 0), min(budget, priority_budget))
+        # Missing-file work can also be present in the old refresh queue.
+        # Avoid duplicate requests and keep that queue separate from the cursor.
+        coverage_ids = set(coverage)
+        priority = [bot_id for bot_id in priority if bot_id not in coverage_ids]
         print(f"Coverage sweep: {len(coverage):,} known IDs without saved files prioritized; {inventory['r2ListPages']:,} R2 listing pages.", flush=True)
     regular_room = max(0, min(priority_budget, budget)-len(coverage))
     priority_selected = coverage + priority[:regular_room]
@@ -587,10 +592,14 @@ def _maintenance_character_refresh(
             coverage_state["cursor"] = positions[attempted_coverage-1]
         coverage_state.update(lastRunAt=at, lastAttempted=attempted_coverage,
                               lastSelected=len(coverage))
+        print(f"Coverage sweep: {attempted_coverage:,}/{len(coverage):,} missing-file candidates checked; {max(0, processed-attempted_coverage):,} other checks.", flush=True)
     run_state["priorityEnrichment"] = []
     unprocessed_priority = priority_selected[priority_processed:]
-    for bot_id in [*unprocessed_priority, *remaining_priority, *retry]:
-        optimized.cloud._priority_add(run_state, "priorityEnrichment", bot_id)
+    if coverage_state is not None:
+        # The coverage cursor resumes unattempted missing IDs. Do not flood the
+        # ordinary bounded priority queue with up to 50k unattempted IDs.
+        unprocessed_priority = [bot_id for bot_id in unprocessed_priority if bot_id in original_priority]
+    run_state["priorityEnrichment"] = list(dict.fromkeys([*unprocessed_priority, *remaining_priority, *retry]))[-20000:]
 
     sweep.update(
         {
@@ -641,6 +650,8 @@ def _maintenance_character_refresh(
         "restored": restored,
         "transient": transient,
         "priorityProcessed": priority_processed,
+        "coverageMissingFileAttempted": min(priority_processed, len(coverage)),
+        "coverageMissingFileSelected": len(coverage),
         "sequentialProcessed": sequential_processed,
         "sequentialCovered": sequential_covered,
         "verificationWorkers": workers,

@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "contract",
+    "guideVersion",
+    "generatedAt",
+    "researchStatus",
+    "datasetCoverage",
+    "supportedCreationTypes",
+    "guidanceOnlyTypes",
+    "supportedLanguages",
+    "tokenEstimationMethods",
+    "fieldStatistics",
+    "writingFormatDetection",
+    "recommendations",
+    "researchFindings",
+    "limitations",
+    "reportUrl",
+    "detectionRules"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "contract": {
+      "const": "spicychat-character-optimization-guide-v1"
+    },
+    "guideVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "generatedAt": {
+      "type": "string"
+    },
+    "researchStatus": {
+      "enum": [
+        "awaiting-data",
+        "partial",
+        "complete-pass"
+      ]
+    },
+    "datasetCoverage": {
+      "type": "object"
+    },
+    "supportedCreationTypes": {
+      "type": "array"
+    },
+    "guidanceOnlyTypes": {
+      "type": "array"
+    },
+    "supportedLanguages": {
+      "type": "array"
+    },
+    "tokenEstimationMethods": {
+      "type": "array"
+    },
+    "fieldStatistics": {
+      "type": "object"
+    },
+    "writingFormatDetection": {
+      "type": "array"
+    },
+    "recommendations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "method",
+          "confidence",
+          "risk",
+          "description",
+          "creationTypes",
+          "example",
+          "exceptions",
+          "signal",
+          "applyMode",
+          "estimatedSavings"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "confidence": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "risk": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "applyMode": {
+            "const": "review-only"
+          },
+          "example": {
+            "type": "object",
+            "required": [
+              "before",
+              "after",
+              "synthetic"
+            ],
+            "properties": {
+              "before": {
+                "type": "string"
+              },
+              "after": {
+                "type": "string"
+              },
+              "synthetic": {
+                "const": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "researchFindings": {
+      "type": "array"
+    },
+    "limitations": {
+      "type": "array"
+    },
+    "reportUrl": {
+      "type": "string"
+    },
+    "detectionRules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "action"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "action": {
+            "enum": [
+              "flag",
+              "preserve"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

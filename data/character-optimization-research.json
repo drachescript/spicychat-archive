@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-28T00:00:00Z",
+  "researchStatus": "awaiting-data",
+  "coverage": {
+    "analyzedRecords": 0,
+    "complete": false,
+    "shardsAnalyzed": 0,
+    "shardsTotal": 768,
+    "source": "stored public Archive objects"
+  },
+  "counts": {},
+  "methods": [
+    {
+      "id": "native-reported",
+      "kind": "native-measurement",
+      "accuracy": null,
+      "scope": "unknown field scope and tokenizer; distribution only"
+    },
+    {
+      "id": "cl100k_base",
+      "kind": "known-tokenizer",
+      "accuracy": null,
+      "scope": "reference tokenizer, not confirmed SpicyChat"
+    },
+    {
+      "id": "o200k_base",
+      "kind": "known-tokenizer",
+      "accuracy": null,
+      "scope": "reference tokenizer, not confirmed SpicyChat"
+    },
+    {
+      "id": "qol-blend",
+      "kind": "local-estimate",
+      "accuracy": null,
+      "scope": "QoL editor blend using UTF-16 length and Unicode word pieces"
+    },
+    {
+      "id": "char4",
+      "kind": "local-estimate",
+      "accuracy": null,
+      "scope": "UTF-16 length divided by four, rounded"
+    }
+  ]
+}

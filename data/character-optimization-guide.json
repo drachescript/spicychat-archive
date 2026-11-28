@@ -1,0 +1,479 @@
+{
+  "schemaVersion": 1,
+  "contract": "spicychat-character-optimization-guide-v1",
+  "guideVersion": 1,
+  "generatedAt": "2026-11-28T00:00:00Z",
+  "researchStatus": "awaiting-data",
+  "datasetCoverage": {
+    "analyzedRecords": 0,
+    "complete": false,
+    "shardsAnalyzed": 0,
+    "shardsTotal": 768,
+    "source": "stored public Archive objects"
+  },
+  "supportedCreationTypes": [
+    "chatbot",
+    "lorebook",
+    "rulebook"
+  ],
+  "guidanceOnlyTypes": [
+    "persona"
+  ],
+  "supportedLanguages": [],
+  "tokenEstimationMethods": [
+    {
+      "id": "native-reported",
+      "kind": "native-measurement",
+      "accuracy": null,
+      "scope": "unknown field scope and tokenizer; distribution only"
+    },
+    {
+      "id": "cl100k_base",
+      "kind": "known-tokenizer",
+      "accuracy": null,
+      "scope": "reference tokenizer, not confirmed SpicyChat"
+    },
+    {
+      "id": "o200k_base",
+      "kind": "known-tokenizer",
+      "accuracy": null,
+      "scope": "reference tokenizer, not confirmed SpicyChat"
+    },
+    {
+      "id": "qol-blend",
+      "kind": "local-estimate",
+      "accuracy": null,
+      "scope": "QoL editor blend using UTF-16 length and Unicode word pieces"
+    },
+    {
+      "id": "char4",
+      "kind": "local-estimate",
+      "accuracy": null,
+      "scope": "UTF-16 length divided by four, rounded"
+    }
+  ],
+  "fieldStatistics": {},
+  "writingFormatDetection": [
+    {
+      "id": "plist-candidate",
+      "signal": "Bracketed character or attribute labels; parenthesized attributes."
+    },
+    {
+      "id": "wpp-candidate",
+      "signal": "Quoted attribute values separated by plus signs."
+    },
+    {
+      "id": "attributes",
+      "signal": "Three or more label/value lines."
+    },
+    {
+      "id": "json",
+      "signal": "Valid JSON array or object."
+    },
+    {
+      "id": "yaml-candidate",
+      "signal": "Indented or list-style attribute lines; heuristic only."
+    },
+    {
+      "id": "markdown",
+      "signal": "Headings, lists, bold or fences."
+    },
+    {
+      "id": "dialogue-candidate",
+      "signal": "Speaker labels with placeholders or START markers."
+    },
+    {
+      "id": "hybrid",
+      "signal": "Multiple format signals."
+    },
+    {
+      "id": "prose-or-unclassified",
+      "signal": "No structural detector fired."
+    }
+  ],
+  "recommendations": [
+    {
+      "id": "whitespace",
+      "title": "Trailing whitespace",
+      "method": "deterministic-candidate",
+      "confidence": "high",
+      "risk": "low",
+      "description": "Review trailing whitespace only where layout is not meaningful.",
+      "creationTypes": [
+        "chatbot",
+        "lorebook",
+        "rulebook",
+        "persona"
+      ],
+      "example": {
+        "before": "A patient guide.  \nKeeps promises.",
+        "after": "A patient guide.\nKeeps promises.",
+        "synthetic": true
+      },
+      "exceptions": [
+        "Markdown hard breaks",
+        "code",
+        "YAML",
+        "dialogue pacing"
+      ],
+      "signal": "trailingWhitespace",
+      "applyMode": "review-only",
+      "estimatedSavings": null
+    },
+    {
+      "id": "exact-duplicate",
+      "title": "Repeated lines",
+      "method": "deterministic-detection",
+      "confidence": "high",
+      "risk": "medium",
+      "description": "Flag identical long lines; retain intentional emphasis and scope.",
+      "creationTypes": [
+        "chatbot",
+        "lorebook",
+        "rulebook",
+        "persona"
+      ],
+      "example": {
+        "before": "Protect the village without overriding the player's choices.\nProtect the village without overriding the player's choices.",
+        "after": "Protect the village without overriding the player's choices.",
+        "synthetic": true
+      },
+      "exceptions": [
+        "dialogue",
+        "conditional rules",
+        "emphasis",
+        "placeholders"
+      ],
+      "signal": "duplicateLines",
+      "applyMode": "review-only",
+      "estimatedSavings": null
+    },
+    {
+      "id": "formatting",
+      "title": "Redundant formatting",
+      "method": "semantic-review",
+      "confidence": "medium",
+      "risk": "medium",
+      "description": "Compare decorative markup with simpler equivalents; preserve syntax.",
+      "creationTypes": [
+        "chatbot",
+        "lorebook",
+        "rulebook",
+        "persona"
+      ],
+      "example": {
+        "before": "=== Appearance ===\nSilver hair.",
+        "after": "Appearance: silver hair.",
+        "synthetic": true
+      },
+      "exceptions": [
+        "structured syntax",
+        "meaningful headings"
+      ],
+      "signal": "denseAttributes",
+      "applyMode": "review-only",
+      "estimatedSavings": null
+    },
+    {
+      "id": "plist",
+      "title": "PList attributes",
+      "method": "semantic-review",
+      "confidence": "medium",
+      "risk": "medium",
+      "description": "Merge equivalent attributes only after checking all facts and syntax.",
+      "creationTypes": [
+        "chatbot",
+        "lorebook",
+        "rulebook",
+        "persona"
+      ],
+      "example": {
+        "before": "[Character: Name(Ari); Traits(patient, calm); Trait(patient)]",
+        "after": "[Character: Name(Ari); Traits(patient, calm)]",
+        "synthetic": true
+      },
+      "exceptions": [
+        "distinct trait meanings",
+        "parser syntax"
+      ],
+      "signal": "plist-candidate",
+      "applyMode": "review-only",
+      "estimatedSavings": null
+    },
+    {
+      "id": "prose",
+      "title": "Repetitive prose",
+      "method": "semantic-review",
+      "confidence": "medium",
+      "risk": "medium",
+      "description": "Condense redundant clauses without changing voice, nuance or meaning.",
+      "creationTypes": [
+        "chatbot",
+        "lorebook",
+        "rulebook",
+        "persona"
+      ],
+      "example": {
+        "before": "Ari is a patient person. Ari is also a calm person.",
+        "after": "Ari is patient and calm.",
+        "synthetic": true
+      },
+      "exceptions": [
+        "voice examples",
+        "pacing",
+        "negations"
+      ],
+      "signal": "behaviorInstruction",
+      "applyMode": "review-only",
+      "estimatedSavings": null
+    },
+    {
+      "id": "cross-field",
+      "title": "Cross-field overlap",
+      "method": "semantic-review",
+      "confidence": "high",
+      "risk": "high",
+      "description": "Flag exact overlap; fields may enter context differently. Never automatically delete across fields.",
+      "creationTypes": [
+        "chatbot",
+        "lorebook",
+        "rulebook",
+        "persona"
+      ],
+      "example": {
+        "before": "Personality: Ari is patient.\nScenario: Ari is patient while guiding a visitor.",
+        "after": "Personality: Ari is patient.\nScenario: Ari is guiding a visitor.",
+        "synthetic": true
+      },
+      "exceptions": [
+        "greeting voice",
+        "context injection",
+        "standalone fields"
+      ],
+      "signal": "overlapRecords",
+      "applyMode": "review-only",
+      "estimatedSavings": null
+    },
+    {
+      "id": "name",
+      "title": "Repeated names and placeholders",
+      "method": "semantic-review",
+      "confidence": "medium",
+      "risk": "medium",
+      "description": "Review repeated names; never blindly substitute names or change placeholders.",
+      "creationTypes": [
+        "chatbot",
+        "lorebook",
+        "rulebook",
+        "persona"
+      ],
+      "example": {
+        "before": "Ari checks the map. Ari then opens the gate.",
+        "after": "Ari checks the map, then opens the gate.",
+        "synthetic": true
+      },
+      "exceptions": [
+        "multiple characters",
+        "ambiguous pronouns",
+        "{{char}} and {{user}} semantics"
+      ],
+      "signal": "repeatedNameCandidate",
+      "applyMode": "review-only",
+      "estimatedSavings": null
+    },
+    {
+      "id": "lore-keywords",
+      "title": "Lorebook keyword overlap",
+      "method": "deterministic-detection",
+      "confidence": "high",
+      "risk": "high",
+      "description": "Review duplicate keywords and overlapping activation; preserve activation behavior.",
+      "creationTypes": [
+        "lorebook"
+      ],
+      "example": {
+        "before": "Keywords: north gate, north gate, gate",
+        "after": "Keywords: north gate, gate",
+        "synthetic": true
+      },
+      "exceptions": [
+        "case sensitivity",
+        "matching modes",
+        "keyword activation changes"
+      ],
+      "signal": "repeatedKeywordsWithinEntry",
+      "applyMode": "review-only",
+      "estimatedSavings": null
+    },
+    {
+      "id": "lore-organize",
+      "title": "Lorebook organization",
+      "method": "semantic-review",
+      "confidence": "medium",
+      "risk": "high",
+      "description": "Split or combine entries only if activation and retrieval remain appropriate.",
+      "creationTypes": [
+        "lorebook"
+      ],
+      "example": {
+        "before": "One entry: gate layout and a distant city's history.",
+        "after": "Two reviewed entries with distinct topic-specific keywords.",
+        "synthetic": true
+      },
+      "exceptions": [
+        "always-needed facts",
+        "entry priority",
+        "context budget"
+      ],
+      "signal": "largeEntryCandidate",
+      "applyMode": "review-only",
+      "estimatedSavings": null
+    },
+    {
+      "id": "rulebook",
+      "title": "Rulebook rules and meters",
+      "method": "semantic-review",
+      "confidence": "medium",
+      "risk": "high",
+      "description": "Flag similar rules; never automatically merge conditions, priorities, thresholds or state effects.",
+      "creationTypes": [
+        "rulebook"
+      ],
+      "example": {
+        "before": "When trust >= 5, open gate. When trust < 5, keep gate closed.",
+        "after": "Trust >= 5: open gate. Trust < 5: keep gate closed.",
+        "synthetic": true
+      },
+      "exceptions": [
+        "priority",
+        "numbers",
+        "negations",
+        "status lines",
+        "state transitions"
+      ],
+      "signal": "exactRepeatedInstructions",
+      "applyMode": "review-only",
+      "estimatedSavings": null
+    },
+    {
+      "id": "persona",
+      "title": "Persona guidance",
+      "method": "semantic-review",
+      "confidence": "medium",
+      "risk": "medium",
+      "description": "Review repeated self-description locally; preserve identity, agency and relationships.",
+      "creationTypes": [
+        "persona"
+      ],
+      "example": {
+        "before": "I am a careful traveler. I travel carefully.",
+        "after": "I am a careful traveler.",
+        "synthetic": true
+      },
+      "exceptions": [
+        "private personas are not research inputs",
+        "identity",
+        "user agency"
+      ],
+      "signal": null,
+      "applyMode": "review-only",
+      "estimatedSavings": null
+    },
+    {
+      "id": "budget",
+      "title": "Token budget and context",
+      "method": "advisory",
+      "confidence": "high",
+      "risk": "high",
+      "description": "Measure with a named tokenizer; consider field availability, activation and context. Shorter does not imply better.",
+      "creationTypes": [
+        "chatbot",
+        "lorebook",
+        "rulebook",
+        "persona"
+      ],
+      "example": {
+        "before": "An essential fact is needed every turn.",
+        "after": "Keep it in personality; use Lorebooks for conditional detail.",
+        "synthetic": true
+      },
+      "exceptions": [
+        "unknown native tokenizer",
+        "model-specific context",
+        "quality not measured"
+      ],
+      "signal": null,
+      "applyMode": "review-only",
+      "estimatedSavings": null
+    }
+  ],
+  "researchFindings": [],
+  "limitations": [
+    "No corpus results until a validated research run publishes them.",
+    "Native tokenizer, field scope and substitution behavior are not confirmed.",
+    "Heuristic similarity is not semantic equivalence; no quality or popularity ranking.",
+    "Current and historical public snapshots are distinct samples; some records have only metadata.",
+    "Private definitions, chats and Personas are excluded.",
+    "Lorebook activation and Rulebook behavior are not interchangeable with always-present fields.",
+    "Script detection is not language identification; explicit language metadata may be absent.",
+    "No automatic editor changes or publishing.",
+    "Changed object shards are recomputed, including metric-only changes; snapshots from different dates are not a synchronized census.",
+    "Exact and lexical near-duplicate signals do not establish semantic equivalence.",
+    "Attachment overlap uses the observed public relationship catalog, capped at 200 edges; no inferred links.",
+    "Current private flags veto rich content; ambiguous historical or imported values are excluded. Historical revisions are partial.",
+    "Known-tokenizer comparisons do not include model wrappers, activated context or substitution."
+  ],
+  "reportUrl": "https://spicychatarchive.drache.uk/data/character-optimization-research.json",
+  "detectionRules": [
+    {
+      "id": "trailingWhitespace",
+      "kind": "regex-candidate",
+      "pattern": "[ \\t]+(?=\\r?\\n|$)",
+      "flags": "gm",
+      "action": "flag"
+    },
+    {
+      "id": "duplicateLines",
+      "kind": "normalized-line-equality",
+      "minCharacters": 44,
+      "action": "flag",
+      "excludeFields": [
+        "greeting",
+        "exampleDialogue",
+        "alternateGreeting"
+      ]
+    },
+    {
+      "id": "overlapRecords",
+      "kind": "exact-sentence-or-line-overlap",
+      "minCharacters": 40,
+      "action": "flag"
+    },
+    {
+      "id": "nearDuplicatePairsFirst80",
+      "kind": "word-set-jaccard",
+      "threshold": 0.8,
+      "minDistinctWords": 8,
+      "maxItems": 80,
+      "action": "flag"
+    },
+    {
+      "id": "largeEntryCandidate",
+      "kind": "length-threshold",
+      "minCharacters": 2001,
+      "action": "flag"
+    },
+    {
+      "id": "repeatedKeywordsWithinEntry",
+      "kind": "casefold-keyword-equality",
+      "action": "flag"
+    },
+    {
+      "id": "protectedPlaceholders",
+      "kind": "regex-candidate",
+      "pattern": "\\{\\{[^{}\\n]{1,120}\\}\\}",
+      "flags": "g",
+      "action": "preserve"
+    }
+  ]
+}

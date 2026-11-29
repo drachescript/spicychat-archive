@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "contract": "spicychat-creation-assistant-v1",
-  "datasetVersion": 1,
+  "datasetVersion": 2,
   "updatedAt": "2026-11-29",
   "creationTypes": [
     "chatbot",
@@ -90,7 +90,7 @@
     "Group Chat corpus not measured; original templates only. The public bot crawler excludes META records.",
     "Historical cohorts are aggregate statistics only; never fetch historical definitions for inspiration.",
     "Tag co-occurrence is descriptive and not evidence of quality. Retired tags must not be suggested as current native tags.",
-    "English templates and lexical matching are not multilingual semantic understanding. Language-specific research is limited by explicit metadata and sample sizes.",
+    "English templates and lexical matching are not multilingual semantic understanding; simple known-phrase exclusions are supported. Language-specific research is limited by explicit metadata and sample sizes.",
     "Public browse links are optional and never include private prompts."
   ]
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {recommendCreationIdeas} from '../assets/creation-assistant.mjs';
+import {recommendCreationIdeas,getLanguageGuidance} from '../assets/creation-assistant.mjs';
 import {projectResearch} from '../scripts/project_creation_assistant.mjs';
 const load=p=>JSON.parse(readFileSync(new URL('../'+p,import.meta.url),'utf8'));
 const manifest=load('data/creation-assistant/manifest.json');
@@ -44,4 +44,22 @@ test('projection reproduces existing evidence, excludes raw records, keeps unkno
  const bad=structuredClone(r);bad.generatedAt='different';assert.throws(()=>projectResearch(g,bad),/snapshot mismatch/);
  const extra=structuredClone(r);extra.counts['private/raw-secret']=123;
  assert.deepEqual(projectResearch(g,extra),actual);
+});
+
+test('known-phrase exclusions and exclusions inside returned content',()=>{
+ const x=structuredClone(catalog);
+ x.templates.find(t=>t.id==='quiet-guide').terms.push('mind control');
+ const r=recommendCreationIdeas({query:'quiet scholar without mind control'},x,vocab);
+ assert.ok(!r.results.some(t=>t.templateId==='quiet-guide'));
+ x.templates.find(t=>t.id==='quiet-guide').scenarioHooks.push('A hidden avalanche threatens the road.');
+ const y=recommendCreationIdeas({query:'quiet scholar',exclude:['avalanche']},x,vocab);
+ assert.ok(!y.results.some(t=>t.templateId==='quiet-guide'));
+});
+test('language guidance is explicitly selected, bounded and not native calibration',()=>{
+ const data={schemaVersion:1,contract:'spicychat-creation-assistant-research-v1',generatedAt:'2026-11-29',languageBenchmarks:{ja:{cl100k_base:{samples:22,meanAbsoluteError:8,meanSignedError:-2,meanReferenceTokens:50},o200k_base:{samples:2,meanAbsoluteError:4,meanSignedError:1,meanReferenceTokens:20}}}};
+ const x=getLanguageGuidance('ja-JP',data);
+ assert.equal(x.status,'reference-evidence');assert.deepEqual(Object.keys(x.benchmarks),['cl100k_base']);assert.equal(x.templateLanguage,'en');
+ assert.equal(getLanguageGuidance('ko',data).status,'not-measured');
+ assert.equal(getLanguageGuidance('arbitrary draft text',data),null);
+ assert.equal(recommendCreationIdeas({query:'scholar',language:'ja'},catalog,vocab,null,data).languageGuidance.language,'ja');
 });

@@ -25,7 +25,204 @@
           "minimum": 1
         },
         "resources": {
-          "type": "object"
+          "type": "object",
+          "required": [
+            "templates",
+            "researchSummary",
+            "optimizationGuide",
+            "nativeChatbotTags",
+            "nativeRulebookTags",
+            "tagOverview",
+            "schema",
+            "referenceMatcher"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "templates": {
+              "type": "object",
+              "required": [
+                "url",
+                "contract",
+                "maxBytes",
+                "required"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "url": {
+                  "const": "https://spicychatarchive.drache.uk/data/creation-assistant/templates.json"
+                },
+                "contract": {
+                  "const": "spicychat-creation-assistant-templates-v1"
+                },
+                "maxBytes": {
+                  "const": 65536
+                },
+                "required": {
+                  "const": true
+                }
+              }
+            },
+            "researchSummary": {
+              "type": "object",
+              "required": [
+                "url",
+                "contract",
+                "maxBytes",
+                "required"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "url": {
+                  "const": "https://spicychatarchive.drache.uk/data/creation-assistant/research-summary.json"
+                },
+                "contract": {
+                  "const": "spicychat-creation-assistant-research-v1"
+                },
+                "maxBytes": {
+                  "const": 262144
+                },
+                "required": {
+                  "const": false
+                }
+              }
+            },
+            "optimizationGuide": {
+              "type": "object",
+              "required": [
+                "url",
+                "contract",
+                "maxBytes",
+                "required"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "url": {
+                  "const": "https://spicychatarchive.drache.uk/data/character-optimization-guide.json"
+                },
+                "contract": {
+                  "const": "spicychat-character-optimization-guide-v1"
+                },
+                "maxBytes": {
+                  "const": 160000
+                },
+                "required": {
+                  "const": false
+                }
+              }
+            },
+            "nativeChatbotTags": {
+              "type": "object",
+              "required": [
+                "url",
+                "schemaVersion",
+                "maxBytes",
+                "required"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "url": {
+                  "const": "https://spicychatarchive.drache.uk/data/tags.json"
+                },
+                "schemaVersion": {
+                  "const": 1
+                },
+                "maxBytes": {
+                  "const": 32768
+                },
+                "required": {
+                  "const": false
+                }
+              }
+            },
+            "nativeRulebookTags": {
+              "type": "object",
+              "required": [
+                "url",
+                "schemaVersion",
+                "maxBytes",
+                "required"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "url": {
+                  "const": "https://spicychatarchive.drache.uk/rulebook-tags.json"
+                },
+                "schemaVersion": {
+                  "const": 1
+                },
+                "maxBytes": {
+                  "const": 32768
+                },
+                "required": {
+                  "const": false
+                }
+              }
+            },
+            "tagOverview": {
+              "type": "object",
+              "required": [
+                "url",
+                "schemaVersion",
+                "maxBytes",
+                "required"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "url": {
+                  "const": "https://data.spicychatarchive.drache.uk/indexes/tag-stats.json"
+                },
+                "schemaVersion": {
+                  "const": 1
+                },
+                "maxBytes": {
+                  "const": 262144
+                },
+                "required": {
+                  "const": false
+                }
+              }
+            },
+            "schema": {
+              "type": "object",
+              "required": [
+                "url",
+                "maxBytes",
+                "required"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "url": {
+                  "const": "https://spicychatarchive.drache.uk/data/creation-assistant/schema.json"
+                },
+                "maxBytes": {
+                  "const": 65536
+                },
+                "required": {
+                  "const": false
+                }
+              }
+            },
+            "referenceMatcher": {
+              "type": "object",
+              "required": [
+                "url",
+                "type",
+                "required"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "url": {
+                  "const": "https://spicychatarchive.drache.uk/assets/creation-assistant.mjs"
+                },
+                "type": {
+                  "const": "source-reference"
+                },
+                "required": {
+                  "const": false
+                }
+              }
+            }
+          }
         },
         "privacy": {
           "type": "object",
@@ -52,7 +249,36 @@
             "aiGeneration": {
               "const": false
             }
-          }
+          },
+          "additionalProperties": false
+        },
+        "limits": {
+          "type": "object",
+          "required": [
+            "queryCharacters",
+            "selectionItems",
+            "results",
+            "templates",
+            "responseBytes"
+          ],
+          "properties": {
+            "queryCharacters": {
+              "const": 500
+            },
+            "selectionItems": {
+              "const": 20
+            },
+            "results": {
+              "const": 12
+            },
+            "templates": {
+              "const": 100
+            },
+            "responseBytes": {
+              "const": 262144
+            }
+          },
+          "additionalProperties": false
         }
       }
     },
@@ -62,7 +288,9 @@
         "schemaVersion",
         "contract",
         "catalogVersion",
-        "templates"
+        "templates",
+        "language",
+        "updatedAt"
       ],
       "properties": {
         "schemaVersion": {
@@ -100,7 +328,8 @@
             "properties": {
               "id": {
                 "type": "string",
-                "pattern": "^[a-z0-9-]+$"
+                "pattern": "^[a-z0-9-]+$",
+                "maxLength": 100
               },
               "creationType": {
                 "enum": [
@@ -111,25 +340,32 @@
                 ]
               },
               "title": {
-                "type": "string"
+                "type": "string",
+                "maxLength": 160
               },
               "terms": {
                 "type": "array",
                 "items": {
-                  "type": "string"
-                }
+                  "type": "string",
+                  "maxLength": 300
+                },
+                "maxItems": 20
               },
               "outline": {
                 "type": "array",
                 "items": {
-                  "type": "string"
-                }
+                  "type": "string",
+                  "maxLength": 300
+                },
+                "maxItems": 20
               },
               "nativeTagCandidates": {
                 "type": "array",
                 "items": {
-                  "type": "string"
-                }
+                  "type": "string",
+                  "maxLength": 300
+                },
+                "maxItems": 20
               },
               "provenance": {
                 "const": "original-template"
@@ -220,10 +456,20 @@
                   "maxLength": 300
                 }
               }
-            }
-          }
+            },
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "language": {
+          "const": "en"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date"
         }
-      }
+      },
+      "additionalProperties": false
     },
     {
       "type": "object",
@@ -236,7 +482,8 @@
         "cohorts",
         "groupChat",
         "languageBenchmarks",
-        "limitations"
+        "limitations",
+        "researchStatus"
       ],
       "properties": {
         "schemaVersion": {
@@ -253,7 +500,65 @@
           "minimum": 1
         },
         "coverage": {
-          "type": "object"
+          "type": "object",
+          "required": [
+            "analyzedRecords",
+            "shardsAnalyzed",
+            "shardsTotal",
+            "complete",
+            "byCreationType",
+            "rulebookCatalogOnlyListings",
+            "malformedRecords"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "analyzedRecords": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "shardsAnalyzed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 768
+            },
+            "shardsTotal": {
+              "const": 768
+            },
+            "complete": {
+              "type": "boolean"
+            },
+            "byCreationType": {
+              "type": "object",
+              "required": [
+                "chatbot",
+                "lorebook",
+                "rulebook"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "chatbot": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "lorebook": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "rulebook": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "rulebookCatalogOnlyListings": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "malformedRecords": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
         },
         "cohorts": {
           "type": "object"
@@ -281,8 +586,16 @@
           "items": {
             "type": "string"
           }
+        },
+        "researchStatus": {
+          "enum": [
+            "awaiting-data",
+            "partial",
+            "complete-pass"
+          ]
         }
-      }
+      },
+      "additionalProperties": false
     }
   ]
 }

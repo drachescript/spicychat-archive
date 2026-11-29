@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - "scripts/project_creation_assistant.mjs"
+      - "scripts/validate_creation_assistant.py"
       - "assets/creation-assistant.mjs"
       - "tests/creation-assistant.test.mjs"
       - "data/creation-assistant/manifest.json"
@@ -35,10 +36,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install schema validator
+        run: pip install "jsonschema>=4.23,<5"
       - name: Project and validate aggregate research
         run: |
           node scripts/project_creation_assistant.mjs
           node --test tests/creation-assistant.test.mjs
+          python scripts/validate_creation_assistant.py
       - name: Publish only validated summary
         shell: bash
         run: |
@@ -53,4 +60,5 @@ jobs:
           node scripts/project_creation_assistant.mjs
           git diff --exit-code -- data/creation-assistant/research-summary.json
           node --test tests/creation-assistant.test.mjs
+          python scripts/validate_creation_assistant.py
           git push origin HEAD:main

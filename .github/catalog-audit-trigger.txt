@@ -9,3 +9,6 @@ Run the existing full-index public Typesense cursor with 2,500-page budget; reva
 
 User-requested sequential public archive sweep: 2026-11-26.
 Run Lorebooks, then Rulebooks, then the existing 2,500-page bot catalog sweep under the shared writer lock. Preserve the 24-hour cooldown, fresh quota checks, and all existing safety limits.
+
+User-requested full public catalog sweep: 2026-11-29.
+Resume the public Typesense catalog cursor using the existing full-catalog audit profile and 2,500-page requested budget. Preserve the shared writer queue, pre-crawl regression tests, fresh R2 quota guard, checkpoints, write limits and bounded missing-ID verification. Do not force a quota override or restart the cursor.

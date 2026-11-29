@@ -47,3 +47,16 @@ class CoverageMirrorTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class AvailabilityMirrorTests(CoverageMirrorTests):
+    def test_availability_breakdown_is_optional_and_checked(self):
+        row=self.valid()
+        b={"source":"saved-authoritative-unavailable-index",
+           "observedMissingConfirmedUnavailable":1,"observedMissingNotConfirmedUnavailable":954882,
+           "indexedMissingConfirmedUnavailable":1,"indexedMissingNotConfirmedUnavailable":96,
+           "observedStoredConfirmedUnavailable":2}
+        row["availabilityBreakdown"]=b
+        self.assertEqual(verified_summary(row)["availabilityBreakdown"],b)
+        b["indexedMissingNotConfirmedUnavailable"]=95
+        with self.assertRaises(ValueError):verified_summary(row)

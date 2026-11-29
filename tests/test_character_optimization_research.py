@@ -43,3 +43,18 @@ class ResearchTests(unittest.TestCase):
         rows=[("bots/00/example.json","etag")]
         old={"fingerprint":digest(rows),"records":1}
         self.assertEqual(analyze_shard(None,"chatbot","00",rows,old,{},0,0),(old,0,False))
+
+    def test_lorebook_activation_sample_is_aggregate_and_bounded(self):
+        from character_optimization_research import lorebook_activation_sample
+        r={"status":{"current":"public"},"detail":{"entries":[
+            {"content":"one two","keywords":["Gate","gate"]},
+            {"content":"three four five","keywords":["gate"]},
+            {"visibility":"private","content":"hidden","keywords":["gate"]}]}}
+        c=lorebook_activation_sample(r,{"cl100k_base":Tokenizer()})
+        p="activationSample/activeLorebook/"
+        self.assertEqual(c[p+"entriesPerExactKeyword/count"],1)
+        self.assertEqual(c[p+"entriesPerExactKeyword/sum"],2)
+        self.assertEqual(c[p+"entryTokenSum/cl100k_base/sum"],5)
+        self.assertNotIn("gate",json.dumps(publishable_counts(c)))
+        r["status"]["current"]="deleted"
+        self.assertFalse(lorebook_activation_sample(r))

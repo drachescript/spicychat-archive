@@ -45,6 +45,11 @@ def verified_summary(report: object) -> dict:
     extra = report.get("listing") or {}
     if not isinstance(extra, dict):
         raise ValueError("Invalid R2 listing summary")
+    breakdown = report.get("availabilityBreakdown")
+    if breakdown is not None:
+        from coverage_sweep import valid_breakdown
+        if not valid_breakdown(report):
+            raise ValueError("Availability breakdown does not reconcile")
     return {
         "schemaVersion": 2,
         "complete": True,
@@ -54,6 +59,7 @@ def verified_summary(report: object) -> dict:
         "materializedIndexGeneratedAt": report.get("materializedIndexGeneratedAt"),
         **{key: report[key] for key in COUNTS},
         "observedWithoutStoredFile": report.get("observedWithoutStoredFile"),
+        **({"availabilityBreakdown": breakdown} if breakdown is not None else {}),
         "listing": {"r2ListPages": extra.get("r2ListPages")},
     }
 

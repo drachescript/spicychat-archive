@@ -125,6 +125,7 @@ def build_audit(
     *, at: str, listing: dict[str, int] | None = None,
     materialized_index_generated_at: str | None = None,
     archive_snapshot_at: str | None = None,
+    unavailable: Iterable[str] | None = None,
 ) -> dict[str, Any]:
     """Classify every ID across all three sources, with exact memberships."""
     observed, search, files = _set(discovered), _set(indexed), _set(stored)
@@ -182,9 +183,20 @@ def build_audit(
             "An old public observation is not confirmation of present public availability.",
             "This audit does not resolve the historical-IDs versus SpicyChat live-total arithmetic difference.",
             "No character records, statuses or historical discovery IDs were modified or removed.",
+            "Availability breakdown uses saved confirmed-unavailable membership, not live visibility; other missing files are candidates, not guaranteed recoverable.",
             "Index and discovery snapshots can have different generation times; totals may briefly differ while other jobs publish.",
         ],
     }
+    if unavailable is not None:
+        unavailable_ids = _set(unavailable)
+        report["availabilityBreakdown"] = {
+            "source": "saved-authoritative-unavailable-index",
+            "observedMissingConfirmedUnavailable": len(missing_file & unavailable_ids),
+            "observedMissingNotConfirmedUnavailable": len(missing_file - unavailable_ids),
+            "indexedMissingConfirmedUnavailable": len(index_without_file & unavailable_ids),
+            "indexedMissingNotConfirmedUnavailable": len(index_without_file - unavailable_ids),
+            "observedStoredConfirmedUnavailable": len(observed & files & unavailable_ids),
+        }
     # These invariants prove each ID was counted in exactly one appropriate
     # bucket, rather than silently dropping or double-counting records.
     assert report["observedWithStoredFile"] + report["observedWithoutStoredFile"] == len(observed)
@@ -213,8 +225,12 @@ def main() -> int:
     stored_ids, listing = inventory_bot_file_ids(store, max_pages=args.max_list_pages)
     manifest = legacy.read_json(legacy.SITE_DATA_DIR / "manifest.json", {}) or {}
 
+    unavailable = store.get_json(store.deleted_key, None)
+    if not isinstance(unavailable, dict):
+        raise RuntimeError("Authoritative unavailable index missing; refusing incomplete classification")
     report = build_audit(
         discovery, index_ids, stored_ids,
+        unavailable=unavailable,
         at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         listing=listing,
         materialized_index_generated_at=(store.get_json(store.key("indexes", "text-search.json"), {}) or {}).get("generatedAt"),

@@ -330,14 +330,26 @@ def _maintenance_character_refresh(
     priority = list(dict.fromkeys(run_state.setdefault("priorityEnrichment", [])))
     original_priority = set(priority)
     coverage, positions = [], []
+    indexed_coverage, indexed_positions = [], []
     coverage_state = None
     if crawler.get("coverage_sweep_only"):
         from audit_discovery_ids import inventory_bot_file_ids
         stored, inventory = inventory_bot_file_ids(store, max_pages=2000)
         coverage_state = run_state.setdefault("coverageSweep", {})
         excluded = set(store.deleted_index) | set(run_state.get("missingChecks") or {})
-        coverage, positions = select_missing(order, stored, excluded,
-            int(coverage_state.get("cursor") or 0), min(budget, priority_budget))
+        # Separate cursors preserve fairness and interruption recovery.
+        from publish_name_trends import _read_shards
+        from audit_discovery_ids import INDEX_SHARDS
+        search_only = set()
+        for shard in _read_shards(store, "text-search", INDEX_SHARDS):
+            search_only.update(bot_id for bot_id in shard if bot_id not in stored)
+        target = min(budget, priority_budget)
+        indexed_coverage, indexed_positions = select_missing(
+            order, stored, excluded, int(coverage_state.get("indexedCursor") or 0),
+            (target + 1) // 2, eligible=search_only)
+        coverage, positions = select_missing(order, stored, excluded | set(indexed_coverage),
+            int(coverage_state.get("cursor") or 0), target - len(indexed_coverage))
+        coverage = indexed_coverage + coverage
         # Missing-file work can also be present in the old refresh queue.
         # Avoid duplicate requests and keep that queue separate from the cursor.
         coverage_ids = set(coverage)
@@ -588,10 +600,15 @@ def _maintenance_character_refresh(
     run_state["enrichmentCursor"] = cursor
     if coverage_state is not None:
         attempted_coverage = min(priority_processed, len(coverage))
-        if attempted_coverage:
-            coverage_state["cursor"] = positions[attempted_coverage-1]
+        attempted_indexed = min(attempted_coverage, len(indexed_coverage))
+        attempted_general = attempted_coverage - attempted_indexed
+        if attempted_indexed:
+            coverage_state["indexedCursor"] = indexed_positions[attempted_indexed-1]
+        if attempted_general:
+            coverage_state["cursor"] = positions[attempted_general-1]
         coverage_state.update(lastRunAt=at, lastAttempted=attempted_coverage,
-                              lastSelected=len(coverage))
+                              lastSelected=len(coverage), lastIndexedAttempted=attempted_indexed,
+                              lastIndexedSelected=len(indexed_coverage))
         print(f"Coverage sweep: {attempted_coverage:,}/{len(coverage):,} missing-file candidates checked; {max(0, processed-attempted_coverage):,} other checks.", flush=True)
     run_state["priorityEnrichment"] = []
     unprocessed_priority = priority_selected[priority_processed:]

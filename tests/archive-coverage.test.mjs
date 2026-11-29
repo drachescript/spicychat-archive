@@ -47,3 +47,12 @@ test('rejects incomplete cached totals instead of displaying misleading numbers'
   const result = await loadCoverage('', async () => ({...recent, readOnly: false}));
   assert.equal(result, null);
 });
+
+test('optional availability membership breakdown reconciles before display', () => {
+  const v={...recent, observedWithoutStoredFile:954883, availabilityBreakdown:{
+    source:'saved-authoritative-unavailable-index', observedMissingConfirmedUnavailable:1,
+    observedMissingNotConfirmedUnavailable:954882, indexedMissingConfirmedUnavailable:1,
+    indexedMissingNotConfirmedUnavailable:96, observedStoredConfirmedUnavailable:2}};
+  assert.equal(isVerifiedCoverage(v),true);
+  assert.equal(isVerifiedCoverage({...v,availabilityBreakdown:{...v.availabilityBreakdown,indexedMissingNotConfirmedUnavailable:95}}),false);
+});

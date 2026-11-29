@@ -69,7 +69,7 @@ def analyze_shard(store,kind,shard,items,old,tokenizers,deadline,budget):
 def relationship_counts(store,tokenizers):
     # Only explicitly observed relationships; IDs and content stay in process.
     c=Counter(); rows=load(DATA/"public-relationships.json").get("observations",[])
-    seen=set()
+    seen=set(); sampled_books=set()
     for row in rows[:200]:
         b=row.get("bot") or {};book=row.get("book") or {};bid=b.get("id");lid=book.get("id");kind=book.get("type")
         if kind not in ("lorebook","rulebook"):continue
@@ -80,6 +80,9 @@ def relationship_counts(store,tokenizers):
         bot=store.get_json(store.key("bots",bid[:2],bid+".json"),None)
         bk=store.get_json(store.key(PREFIX[kind],lid[:2],lid+".json"),None)
         if not isinstance(bot,dict) or not isinstance(bk,dict):continue
+        if kind=="lorebook" and lid not in sampled_books:
+            from character_optimization_research import lorebook_activation_sample
+            merge(c,lorebook_activation_sample(bk,tokenizers));sampled_books.add(lid)
         bs=Stats();a=bs.bot(bot);d=bs.record(kind,bk)
         if not a or not d:continue
         c["relationships/"+kind+"/pairsWithText"]+=1
@@ -150,6 +153,15 @@ def compact(guide,report):
                 if n:measured[ref]={"samples":n,"meanNonnegativeTokenReduction":round(sum(c.get(p+"/savings/"+ref+"/trailingWhitespace",0) for p in roots)/n,3),"scope":"candidate trailing-space cleanup, before semantic review"}
             rec["estimatedSavings"]=measured or None
     g["researchFindings"]=[{"id":"coverage","analyzedRecords":report["coverage"]["analyzedRecords"],"note":"Stored records, including metadata-only records; not all known IDs."},{"id":"quality","note":"No quality or model-behavior outcomes measured."}]
+    p="activationSample/activeLorebook/"
+    n=c.get(p+"entriesPerExactKeyword/count",0)
+    if n:
+        g["researchFindings"].append({"id":"lorebook-lexical-activation-sample",
+            "booksWithEntries":c.get(p+"booksWithEntries",0),"keywordGroups":n,
+            "sharedKeywordGroups":c.get(p+"sharedKeywordGroups",0),
+            "meanEntriesPerExactKeyword":round(c.get(p+"entriesPerExactKeyword/sum",0)/n,2),
+            "meanEstimatedEntryTokensPerKeyword":round(c.get(p+"entryTokenSum/qol/sum",0)/n,2),
+            "note":"Bounded sample of attached public Lorebooks, first 200 entries and 20 keywords per entry; exact normalized keyword match only, sum of entry token estimates, not native activation or runtime context cost."})
     g["limitations"]=[x for x in guide["limitations"] if x!="No corpus results until a validated research run publishes them."]
     return g
 def validate(g,r):

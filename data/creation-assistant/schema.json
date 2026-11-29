@@ -290,7 +290,8 @@
         "catalogVersion",
         "templates",
         "language",
-        "updatedAt"
+        "updatedAt",
+        "notice"
       ],
       "properties": {
         "schemaVersion": {
@@ -467,6 +468,10 @@
         "updatedAt": {
           "type": "string",
           "format": "date"
+        },
+        "notice": {
+          "type": "string",
+          "maxLength": 500
         }
       },
       "additionalProperties": false

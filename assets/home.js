@@ -1,4 +1,4 @@
-import {loadCoverage} from './archive-coverage.js';
+import {loadCoverage, availabilityBreakdown} from './archive-coverage.js';
 
 (() => {
   const fmt = value => {
@@ -66,6 +66,14 @@ import {loadCoverage} from './archive-coverage.js';
             fmt(inventory.storedFileWithoutIndex) + ' saved files missing from search, ' +
             fmt(inventory.indexedWithoutStoredFile) + ' older search entries without a saved file. ' +
             'This only checks Archive storage, not whether bots are public now. '
+          ));
+          const breakdown = availabilityBreakdown(inventory);
+          if (breakdown) auditBox.append(document.createTextNode(
+            'Of discovered IDs without files, ' +
+            fmt(breakdown.observedMissingConfirmedUnavailable) + ' are confirmed unavailable in the saved index; ' +
+            fmt(breakdown.observedMissingNotConfirmedUnavailable) + ' are not confirmed unavailable and may be checked. ' +
+            fmt(breakdown.indexedMissingNotConfirmedUnavailable) + ' of the search-only entries are not confirmed unavailable. ' +
+            'These are candidates, not guaranteed recoverable bots. '
           ));
           const link = document.createElement('a');
           link.href = inventory._source === 'r2'

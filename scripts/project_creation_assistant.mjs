@@ -30,6 +30,10 @@ export function projectResearch(g,r){
     const shared=n(p+"/recordsWithSharedDefinition");row.structure={sharedDefinitions:shared,meters:distribution(p+"/meterCount"),instructions:distribution(p+"/instructionCount"),meterTypes:shared>=20?Object.fromEntries(["clock","bar","number","select","boolean","text","counter","status","time","other"].map(k=>[k,n(p+"/meterType/"+k)]).filter(([,v])=>v>0)):null,meterCombinations:null};
    }
    if(type==="rulebookCatalogOnly")row.structure={reportedRules:distribution(p+"/numRules"),reportedVisibleMeters:distribution(p+"/numVisibleMeters"),definitionsAnalyzed:0};
+   if(type==="lorebook"&&status==="active"){
+    const q="activationSample/activeLorebook", groups=distribution(q+"/entriesPerExactKeyword");
+    row.structure.lexicalActivationSample=groups?{booksWithEntries:n(q+"/booksWithEntries"),truncatedBooks:n(q+"/truncatedBooks"),truncatedKeywordEntries:n(q+"/truncatedKeywordEntries"),sharedKeywordGroups:n(q+"/sharedKeywordGroups"),entriesPerExactKeyword:groups,estimatedEntryTokenSum:distribution(q+"/entryTokenSum/qol"),referenceEntryTokenSum:Object.fromEntries(["cl100k_base","o200k_base"].map(k=>[k,distribution(q+"/entryTokenSum/"+k)])),note:"Bounded attached public Lorebook sample; exact normalized keyword match, not native runtime activation or context cost."}:null;
+   }
    cohorts[type][status]=row;
   }
  }

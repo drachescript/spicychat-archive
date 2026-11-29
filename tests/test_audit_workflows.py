@@ -29,10 +29,12 @@ class AuditWorkflowTests(unittest.TestCase):
                 scheduled.append(path.name)
         self.assertEqual([name for name, _ in invocations], ["archive-id-audit.yml", "post-catalog-coverage.yml"])
         followup = dict(invocations)["post-catalog-coverage.yml"]
-        self.assertIn("github.event.workflow_run.id == 45859255626", followup)
+        self.assertIn("github.event.workflow_run.id == 46292719230", followup)
         self.assertIn("github.event.workflow_run.conclusion == 'success'", followup)
         self.assertIn("paths: [\".github/coverage-sweep-retry.txt\"]", followup)
         self.assertIn("Verify preceding catalog actually crawled", followup)
+        self.assertIn("CATALOG_RUN_ID", followup)
+        self.assertIn('endswith("/actions/runs/"+requested)', followup)
         self.assertIn("Fresh quota check", followup)
         self.assertIn("steps.crawl.outcome == 'success'", followup)
         self.assertIn("group: spicychat-archive-writer", followup)

@@ -28,3 +28,9 @@ class CoverageSweepTests(unittest.TestCase):
         self.assertEqual(p["maintenance_priority_budget"],50000)
         small=_apply_coverage_sweep_profile({"crawler":{},"listings":{"latest":"createdAt:desc"}},1234)["crawler"]
         self.assertEqual(small["maintenance_priority_budget"],1234)
+
+    def test_index_candidates_and_duplicate_order(self):
+        a,b,c = [uid(i) for i in range(3)]
+        rows, positions = select_missing([a,b,b,c], set(), set(), 0, 4, eligible={b,c})
+        self.assertEqual(rows,[b,c])
+        self.assertEqual(positions,[2,0])

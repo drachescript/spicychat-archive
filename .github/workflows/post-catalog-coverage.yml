@@ -12,9 +12,9 @@ permissions:
   contents: write
 jobs:
   coverage:
-    # One-time campaign tied to the explicitly requested sequential sweep.
+    # Follow the currently requested catalog run; manual retries remain explicit.
     if: >-
-      ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.id == 45859255626 && github.event.workflow_run.conclusion == 'success') ||
+      ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.id == 46292719230 && github.event.workflow_run.conclusion == 'success') ||
           (github.event_name == 'push' && contains(github.event.head_commit.message, 'Retry detailed Archive sweep')) ||
           github.event_name == 'workflow_dispatch' }}
     strategy:
@@ -50,15 +50,20 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
       - name: Verify preceding catalog actually crawled
+        env:
+          CATALOG_RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || '' }}
         run: |
           python - <<'PY'
-          import json
+          import json, os
           from pathlib import Path
           stats=json.loads(Path("data/stats.json").read_text())
           # Explicit follow-ups may use any completed catalog pass, not a
           # hard-coded historical run that will eventually rotate out of stats.
           rows=[r for r in stats.get("runs",[]) if r.get("kind")=="archive-run"]
-          if not rows or not any((int((r.get("exploration") or {}).get("pagesCompleted") or 0) >= 2500 or (r.get("exploration") or {}).get("naturalEnd") is True) and not (r.get("exploration") or {}).get("errors") for r in rows):
+          requested=os.environ.get("CATALOG_RUN_ID", "")
+          if requested:
+              rows=[r for r in rows if str(r.get("workflowRunUrl", "")).rstrip("/").endswith("/actions/runs/"+requested)]
+          if not rows or not any(int((r.get("exploration") or {}).get("pagesCompleted") or 0)>0 and (int((r.get("exploration") or {}).get("pagesCompleted") or 0) >= 2500 or (r.get("exploration") or {}).get("naturalEnd") is True) and not (r.get("exploration") or {}).get("errors") for r in rows):
               raise SystemExit("The requested catalog crawl has no published completed pages; refusing to start follow-up.")
           PY
       - name: Test crawler

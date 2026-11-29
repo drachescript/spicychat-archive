@@ -1,5 +1,17 @@
 // Small, verified saved-file summary published with the website.
 // Try the complete R2 report first, but never depend on it for the homepage.
+export function availabilityBreakdown(value) {
+  const b = value?.availabilityBreakdown;
+  if (!b || b.source !== 'saved-authoritative-unavailable-index') return null;
+  const keys = ['observedMissingConfirmedUnavailable', 'observedMissingNotConfirmedUnavailable',
+    'indexedMissingConfirmedUnavailable', 'indexedMissingNotConfirmedUnavailable', 'observedStoredConfirmedUnavailable'];
+  if (!keys.every(k => Number.isSafeInteger(b[k]) && b[k] >= 0)) return null;
+  if (b[keys[0]] + b[keys[1]] !== value.observedWithoutStoredFile ||
+      b[keys[2]] + b[keys[3]] !== value.indexedWithoutStoredFile ||
+      b[keys[4]] > value.storedBotFileIds) return null;
+  return b;
+}
+
 export function isVerifiedCoverage(value) {
   if (!value || value.schemaVersion !== 2 || value.complete !== true || value.readOnly !== true) return false;
   if (!Number.isFinite(Date.parse(value.generatedAt || ''))) return false;
@@ -7,6 +19,7 @@ export function isVerifiedCoverage(value) {
                      'storedFileWithoutIndex', 'indexedWithoutStoredFile']) {
     if (!Number.isSafeInteger(value[key]) || value[key] < 0) return false;
   }
+  if (value.availabilityBreakdown != null && !availabilityBreakdown(value)) return false;
   return value.storedBotFileIds <= value.observedDiscoveryIds &&
     value.storedFileWithoutIndex <= value.storedBotFileIds &&
     value.indexedWithoutStoredFile <= value.materializedIndexIds &&

@@ -246,3 +246,51 @@ def publishable_counts(c):
     if not all(isinstance(k,str) and re.fullmatch(r"[A-Za-z0-9_/-]+",k) and type(v) is int for k,v in c.items()):
         raise ValueError("Unexpected aggregate shape")
     return dict(sorted(c.items()))
+
+def lorebook_activation_sample(record, tokenizers=None):
+    """Bounded lexical what-if, not native activation, from public attached books.
+    No keyword strings, entry content or IDs are returned.
+    """
+    stats = Stats(tokenizers=tokenizers)
+    p = "activationSample/activeLorebook"
+    if status(record) != "active":
+        return stats.c
+    detail, listing = record.get("detail") or {}, record.get("listing") or {}
+    if not public_doc(detail) or not public_doc(listing):
+        return stats.c
+    entries = detail.get("entries")
+    if not isinstance(entries, list):
+        return stats.c
+    groups = {}
+    stats.add(p, "booksWithEntries")
+    if len(entries) > 200:
+        stats.add(p, "truncatedBooks")
+    for row in entries[:200]:
+        if not public_doc(row):
+            continue
+        content = text(row.get("content"))
+        raw = row.get("keywords")
+        if isinstance(raw, str):
+            raw = raw.split(",")
+        if not isinstance(raw, list) or not content.strip():
+            continue
+        if len(raw) > 20:
+            stats.add(p, "truncatedKeywordEntries")
+        keys = {unicodedata.normalize("NFKC", k).strip().casefold()
+                for k in raw[:20] if isinstance(k, str) and 0 < len(k.strip()) <= 300}
+        if not keys:
+            continue
+        sizes = {"qol": qol_estimate(content)}
+        for name, tokenizer in (tokenizers or {}).items():
+            sizes[name] = len(tokenizer.encode_ordinary(content))
+        for key in keys:
+            counts = groups.setdefault(key, Counter())
+            counts["entries"] += 1
+            counts.update(sizes)
+    for counts in groups.values():
+        stats.measure(p, "entriesPerExactKeyword", counts["entries"])
+        if counts["entries"] > 1:
+            stats.add(p, "sharedKeywordGroups")
+        for name in ("qol", *(tokenizers or {})):
+            stats.measure(p, "entryTokenSum/" + name, counts[name])
+    return stats.c

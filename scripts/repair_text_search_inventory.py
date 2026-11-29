@@ -80,10 +80,12 @@ def repair(store: R2ArchiveStore, *, apply: bool = False, max_changes: int = 500
     # Update the published report from the SAME full inventory; no second LIST.
     # If this fails, never remove source data or report invented statuses.
     store.load_discovery_order()
+    unavailable = store.get_json(store.deleted_key, None) if hasattr(store, 'deleted_key') else None
     checked = build_audit(
         store.discovery_order,
         set().union(*(set(data["bots"]) for data in shards.values())),
         stored,
+        unavailable=unavailable if isinstance(unavailable, dict) else None,
         at=result["generatedAt"],
         listing=listing,
         materialized_index_generated_at=result["generatedAt"]

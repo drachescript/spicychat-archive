@@ -129,3 +129,17 @@ class CompleteIDInventoryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AvailabilityBreakdownTests(unittest.TestCase):
+    def test_exact_overlap_not_global_subtraction(self):
+        report = audit.build_audit(["a","b","c","d"], ["a","b","x"], ["a","d"],
+                                   at="2026-11-29T00:00:00Z", unavailable=["a","b","y"])
+        self.assertEqual(report["availabilityBreakdown"], {
+            "source":"saved-authoritative-unavailable-index",
+            "observedMissingConfirmedUnavailable":1,
+            "observedMissingNotConfirmedUnavailable":1,
+            "indexedMissingConfirmedUnavailable":1,
+            "indexedMissingNotConfirmedUnavailable":1,
+            "observedStoredConfirmedUnavailable":1,
+        })

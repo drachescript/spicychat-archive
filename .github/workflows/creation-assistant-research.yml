@@ -1,0 +1,56 @@
+name: Publish Creation Assistant research summary
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/project_creation_assistant.mjs"
+      - "assets/creation-assistant.mjs"
+      - "tests/creation-assistant.test.mjs"
+      - "data/creation-assistant/manifest.json"
+      - "data/creation-assistant/templates.json"
+      - "data/creation-assistant/schema.json"
+      - "data/character-optimization-guide.json"
+      - "data/character-optimization-research.json"
+      - ".github/workflows/creation-assistant-research.yml"
+  workflow_run:
+    workflows: ["Publish character optimization research"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: creation-assistant-research
+  cancel-in-progress: false
+jobs:
+  project:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Project and validate aggregate research
+        run: |
+          node scripts/project_creation_assistant.mjs
+          node --test tests/creation-assistant.test.mjs
+      - name: Publish only validated summary
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add -- data/creation-assistant/research-summary.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh Creation Assistant aggregate research"
+          git pull --rebase origin main
+          # Reject stale projection if research changed while this job ran.
+          node scripts/project_creation_assistant.mjs
+          git diff --exit-code -- data/creation-assistant/research-summary.json
+          node --test tests/creation-assistant.test.mjs
+          git push origin HEAD:main

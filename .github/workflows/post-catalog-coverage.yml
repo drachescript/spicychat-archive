@@ -5,23 +5,23 @@ on:
     branches: [main]
     paths: [".github/coverage-sweep-retry.txt"]
   workflow_dispatch:
-  workflow_run:
-    workflows: ["Update SpicyChat archive"]
-    types: [completed]
+  schedule:
+    # One bounded maintenance batch per day, not a six-job campaign.
+    - cron: "51 12 * * *"
 permissions:
   contents: write
 jobs:
   coverage:
-    # Follow the currently requested catalog run; manual retries remain explicit.
+    # Explicit campaign is six batches; recurring maintenance is a single bounded batch.
     if: >-
-      ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.id == 46292719230 && github.event.workflow_run.conclusion == 'success') ||
+      ${{ github.event_name == 'schedule' ||
           (github.event_name == 'push' && contains(github.event.head_commit.message, 'Retry detailed Archive sweep')) ||
           github.event_name == 'workflow_dispatch' }}
     strategy:
       fail-fast: true
       max-parallel: 1
       matrix:
-        batch: [1, 2, 3, 4, 5, 6]
+        batch: ${{ fromJSON(github.event_name == 'schedule' && '[1]' || '[1,2,3,4,5,6]') }}
     concurrency:
       group: spicychat-archive-writer
       cancel-in-progress: false
@@ -50,19 +50,15 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
       - name: Verify preceding catalog actually crawled
-        env:
-          CATALOG_RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || '' }}
+        if: github.event_name != 'schedule'
         run: |
           python - <<'PY'
-          import json, os
+          import json
           from pathlib import Path
           stats=json.loads(Path("data/stats.json").read_text())
           # Explicit follow-ups may use any completed catalog pass, not a
           # hard-coded historical run that will eventually rotate out of stats.
           rows=[r for r in stats.get("runs",[]) if r.get("kind")=="archive-run"]
-          requested=os.environ.get("CATALOG_RUN_ID", "")
-          if requested:
-              rows=[r for r in rows if str(r.get("workflowRunUrl", "")).rstrip("/").endswith("/actions/runs/"+requested)]
           if not rows or not any(int((r.get("exploration") or {}).get("pagesCompleted") or 0)>0 and (int((r.get("exploration") or {}).get("pagesCompleted") or 0) >= 2500 or (r.get("exploration") or {}).get("naturalEnd") is True) and not (r.get("exploration") or {}).get("errors") for r in rows):
               raise SystemExit("The requested catalog crawl has no published completed pages; refusing to start follow-up.")
           PY
@@ -70,23 +66,38 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Fresh quota check and bounded Character API budget
         id: guard
+        env:
+          AUTO_COVERAGE: ${{ github.event_name == 'schedule' && 'true' || 'false' }}
         run: |
           python scripts/r2_guard_adaptive.py --github-output "$GITHUB_OUTPUT" --status-file data/r2-usage.json
           python - <<'PY'
           import json, os, sys
           from pathlib import Path
           sys.path.insert(0,"scripts")
-          from coverage_sweep import safe_budget
-          budget=safe_budget(json.loads(Path("data/r2-usage.json").read_text()),json.loads(Path("config.json").read_text()))
+          from coverage_sweep import safe_budget, automatic_coverage_decision
+          from datetime import datetime, timezone
+          config=json.loads(Path("config.json").read_text())
+          budget=safe_budget(json.loads(Path("data/r2-usage.json").read_text()),config)
+          automatic=os.environ.get("AUTO_COVERAGE")=="true"
+          if automatic and budget >= 500:
+              from storage_r2 import R2ArchiveStore
+              store=R2ArchiveStore(config)
+              state=store.load_state()
+              audit=store.get_json(store.key("indexes","discovery-id-audit.json"),None)
+              allowed,reason=automatic_coverage_decision(audit,(state.get("coverageSweep") or {}).get("lastRunAt"),datetime.now(timezone.utc))
+              print("Automatic coverage: "+reason)
+              budget=min(budget,20000) if allowed else 0
           if budget < 500:
-              raise SystemExit("Insufficient safe quota for another detailed sweep batch; stopping campaign.")
+              if not automatic:
+                  raise SystemExit("Insufficient safe quota for another detailed sweep batch; stopping campaign.")
+              budget=0
           with open(os.environ["GITHUB_OUTPUT"],"a") as f:
               f.write(f"budget={budget}\n")
           print(f"Detailed sweep batch: up to {budget:,} checks, 90-minute crawl limit.")
           PY
       - name: Gather detailed bot files and refresh rolling Archive corpus
         id: crawl
-        if: steps.guard.outputs.mode == 'r2'
+        if: steps.guard.outputs.mode == 'r2' && steps.guard.outputs.budget != '0'
         env:
           SPICYCHAT_ARCHIVE_COVERAGE_BUDGET: ${{ steps.guard.outputs.budget }}
         run: python scripts/r2_accel_runner.py archive --summary-file "$RUNNER_TEMP/archive-summary.md"

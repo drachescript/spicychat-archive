@@ -248,7 +248,7 @@ def publishable_counts(c):
     return dict(sorted(c.items()))
 
 def lorebook_activation_sample(record, tokenizers=None):
-    """Bounded lexical what-if, not native activation, from public attached books.
+    """Bounded lexical what-if, not native activation, from public stored books.
     No keyword strings, entry content or IDs are returned.
     """
     stats = Stats(tokenizers=tokenizers)

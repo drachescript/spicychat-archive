@@ -24,7 +24,7 @@ def quota_budget(status,config,requested):
     if status.get("selectedMode")!="r2" or status.get("r2ReadAllowed") is not True:return 0
     if not all(type(u.get(k)) is int and u[k]>=0 for k in ("classA","classB","storageBytes")):return 0
     if u["classA"]+50000>=int(g.get("class_a_pause") or 950000) or u["storageBytes"]+100000000>=int(g.get("storage_pause_bytes") or 9400000000):return 0
-    return max(0,min(20000,requested,(int(g.get("class_b_pause") or 6000000)-u["classB"]-500000)//4))
+    return max(0,min(30000,requested,(int(g.get("class_b_pause") or 6000000)-u["classB"]-500000)//4))
 def inventory(store,kind,shard):
     prefix=store.key(PREFIX[kind],shard)+"/";token=None;out=[]
     for _ in range(100):
@@ -69,7 +69,7 @@ def analyze_shard(store,kind,shard,items,old,tokenizers,deadline,budget):
 def relationship_counts(store,tokenizers):
     # Only explicitly observed relationships; IDs and content stay in process.
     c=Counter(); rows=load(DATA/"public-relationships.json").get("observations",[])
-    seen=set(); sampled_books=set()
+    seen=set()
     for row in rows[:200]:
         b=row.get("bot") or {};book=row.get("book") or {};bid=b.get("id");lid=book.get("id");kind=book.get("type")
         if kind not in ("lorebook","rulebook"):continue
@@ -80,9 +80,6 @@ def relationship_counts(store,tokenizers):
         bot=store.get_json(store.key("bots",bid[:2],bid+".json"),None)
         bk=store.get_json(store.key(PREFIX[kind],lid[:2],lid+".json"),None)
         if not isinstance(bot,dict) or not isinstance(bk,dict):continue
-        if kind=="lorebook" and lid not in sampled_books:
-            from character_optimization_research import lorebook_activation_sample
-            merge(c,lorebook_activation_sample(bk,tokenizers));sampled_books.add(lid)
         bs=Stats();a=bs.bot(bot);d=bs.record(kind,bk)
         if not a or not d:continue
         c["relationships/"+kind+"/pairsWithText"]+=1
@@ -92,6 +89,35 @@ def relationship_counts(store,tokenizers):
         shared=set().union(*(units(v) for v in a.values())) & set().union(*(units(v) for v in d[:80]))
         if shared:c["relationships/"+kind+"/crossCreationOverlapPairs"]+=1;c["relationships/"+kind+"/crossCreationExactUnits"]+=len(shared)
     return c
+def select_public_lorebook_sample(rows, limit=384):
+    """Stable hash-ranked sample; no attachment requirement or popularity bias."""
+    ids={str(row.get("id") or "").lower() for row in rows
+         if isinstance(row,dict) and row.get("status")=="public"
+         and type(row.get("numEntries")) is int and row["numEntries"]>0}
+    ids={x for x in ids if re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}",x)}
+    return len(ids), sorted(ids,key=lambda x:hashlib.sha256(("activation-v2:"+x).encode()).digest())[:max(0,min(384,limit))]
+
+def public_lorebook_activation(store,tokenizers):
+    from character_optimization_research import lorebook_activation_sample
+    payload=store.get_json(store.key("indexes","lorebooks.json"),None)
+    if not isinstance(payload,dict) or not isinstance(payload.get("lorebooks"),list):
+        raise RuntimeError("Public Lorebook index unavailable; keep last research publication")
+    population, ids=select_public_lorebook_sample(payload["lorebooks"])
+    c=Counter();p="activationSample/activeLorebook/"
+    c[p+"eligibleIndexedBooks"]=population
+    c[p+"selectedBooks"]=len(ids)
+    def one(lid):
+        r=store.get_json(store.key("lorebooks",lid[:2],lid+".json"),None)
+        if not isinstance(r,dict) or r.get("id")!=lid:
+            return Counter({p+"unreadableBooks":1})
+        try:
+            return lorebook_activation_sample(r,tokenizers)
+        except (TypeError,ValueError,AttributeError,RecursionError,UnicodeError):
+            return Counter({p+"unreadableBooks":1})
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        for counts in pool.map(one,ids):c.update(counts)
+    return c
+
 def catalog_metadata(store,tokenizers):
     stats=Stats(tokenizers=tokenizers)
     payload=store.get_json(store.key("indexes","rulebooks.json"),{}) or {}
@@ -157,11 +183,14 @@ def compact(guide,report):
     n=c.get(p+"entriesPerExactKeyword/count",0)
     if n:
         g["researchFindings"].append({"id":"lorebook-lexical-activation-sample",
+            "eligibleIndexedBooks":c.get(p+"eligibleIndexedBooks",0),
+            "selectedBooks":c.get(p+"selectedBooks",0),
+            "unreadableBooks":c.get(p+"unreadableBooks",0),
             "booksWithEntries":c.get(p+"booksWithEntries",0),"keywordGroups":n,
             "sharedKeywordGroups":c.get(p+"sharedKeywordGroups",0),
             "meanEntriesPerExactKeyword":round(c.get(p+"entriesPerExactKeyword/sum",0)/n,2),
             "meanEstimatedEntryTokensPerKeyword":round(c.get(p+"entryTokenSum/qol/sum",0)/n,2),
-            "note":"Bounded sample of attached public Lorebooks, first 200 entries and 20 keywords per entry; exact normalized keyword match only, sum of entry token estimates, not native activation or runtime context cost."})
+            "note":"Stable hash-ranked sample of up to 384 indexed public Lorebooks, first 200 entries and 20 keywords per entry; exact normalized keyword match only, sum of entry token estimates, not native activation or runtime context cost."})
     g["limitations"]=[x for x in guide["limitations"] if x!="No corpus results until a validated research run publishes them."]
     return g
 def validate(g,r):
@@ -184,7 +213,10 @@ def main():
     state=store.get_json(state_key,None) or {"analysisVersion":VERSION,"cursor":0,"shards":{},"counts":{}}
     if state.get("analysisVersion")!=VERSION:raise ValueError("Research checkpoint version mismatch")
     totals=Counter(state["counts"])
+    # Keep the existing corpus checkpoint intact. Reserve time and reads for
+    # the independent bounded Lorebook sample and existing catalog aggregates.
     deadline=time.monotonic()+min(1800,max(60,args.seconds));changed=False;used=0;visited=0
+    saved_cursor=state["cursor"]
     while visited<64 and time.monotonic()<deadline:
         pos=int(state["cursor"])%len(SHARDS);kind,shard=SHARDS[pos];key=kind+"/"+shard
         items=inventory(store,kind,shard)
@@ -204,12 +236,16 @@ def main():
             state["shards"][key]={"fingerprint":obj["fingerprint"],"records":obj["records"],"checkpoint":checkpoint}
             state["counts"]=publishable_counts(totals);changed=True
         state["cursor"]=(pos+1)%len(SHARDS);used+=n;visited+=1
-        if did or visited%8==0:store.put_json(state_key,state,public=False)
+        if did or visited%8==0:
+            store.put_json(state_key,state,public=False);saved_cursor=state["cursor"]
         if used>=budget:break
-    store.put_json(state_key,state,public=False);store.flush_usage(force=True)
+    if state["cursor"]!=saved_cursor:
+        store.put_json(state_key,state,public=False)
+    store.flush_usage(force=True)
     print(f"Research visited {visited} shards, read {used} records; {len(state['shards'])}/{len(SHARDS)} shards covered")
     counts=Counter(state["counts"])
     merge(counts,relationship_counts(store,tokenizers));merge(counts,catalog_metadata(store,tokenizers))
+    merge(counts,public_lorebook_activation(store,tokenizers))
     report=aggregate_report(state,counts,tiktoken.__version__)
     previous=load(DATA/"character-optimization-research.json")
     if report["coverage"]["analyzedRecords"]<=0:

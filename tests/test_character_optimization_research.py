@@ -58,3 +58,30 @@ class ResearchTests(unittest.TestCase):
         self.assertNotIn("gate",json.dumps(publishable_counts(c)))
         r["status"]["current"]="deleted"
         self.assertFalse(lorebook_activation_sample(r))
+
+    def test_direct_lorebook_sample_is_bounded_and_stable(self):
+        from publish_character_optimization import select_public_lorebook_sample, public_lorebook_activation
+        ids=["11111111-1111-4111-8111-%012d"%i for i in range(4)]
+        rows=[{"id":x,"status":"public","numEntries":2} for x in ids]
+        rows += [{"id":ids[0],"status":"public","numEntries":2},
+                 {"id":"22222222-2222-4222-8222-222222222222","status":"not-public","numEntries":1}]
+        n, selected=select_public_lorebook_sample(rows,2)
+        self.assertEqual(n,4)
+        self.assertEqual(len(selected),2)
+        self.assertEqual((n,selected),select_public_lorebook_sample(list(reversed(rows)),2))
+        class Store:
+            def key(self,*p):return "/".join(p)
+            def get_json(self,key,default):
+                if key=="indexes/lorebooks.json":return {"lorebooks":rows}
+                lid=key.rsplit("/",1)[-1][:-5]
+                return {"id":lid,"status":{"current":"public"},"detail":{"entries":[{"content":"one two","keywords":["gate"]}]}}
+        c=public_lorebook_activation(Store(),{"cl100k_base":Tokenizer()})
+        p="activationSample/activeLorebook/"
+        self.assertEqual(c[p+"selectedBooks"],4)
+        self.assertEqual(c[p+"entriesPerExactKeyword/count"],4)
+        self.assertNotIn("gate",json.dumps(publishable_counts(c)))
+    def test_expanded_research_budget_preserves_quota_reserve(self):
+        status={"selectedMode":"r2","r2ReadAllowed":True,"usage":{"classA":100,"classB":100,"storageBytes":100}}
+        self.assertEqual(quota_budget(status,{},50000),30000)
+        status["usage"]["classB"]=5500000
+        self.assertEqual(quota_budget(status,{},30000),0)

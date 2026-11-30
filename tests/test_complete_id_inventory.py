@@ -143,3 +143,15 @@ class AvailabilityBreakdownTests(unittest.TestCase):
             "indexedMissingNotConfirmedUnavailable":1,
             "observedStoredConfirmedUnavailable":1,
         })
+
+    def test_storage_sizes_and_count_gap_are_evidence_only(self):
+        store=FakeStore([{"Contents":[{"Key":botkey("aa00"),"Size":123},{"Key":botkey("bb11"),"Size":456}],"IsTruncated":False}])
+        ids,listing=audit.inventory_bot_file_ids(store)
+        self.assertEqual(listing["canonicalBotStoredBytes"],579)
+        self.assertEqual(listing["canonicalBotObjectsWithSize"],2)
+        r={"observedDiscoveryIds":100}
+        m={"totalBots":100,"publicIndexBots":90,"deletedBots":8,"missingBots":1}
+        d=audit.public_count_diagnostic(r,m)
+        self.assertEqual(d["signedDifference"],2)
+        self.assertFalse(d["isIdentifiedIDList"])
+        self.assertIsNone(audit.public_count_diagnostic(r,{**m,"totalBots":101})["signedDifference"])

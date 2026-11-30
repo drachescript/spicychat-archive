@@ -60,7 +60,8 @@ def verified_summary(report: object) -> dict:
         **{key: report[key] for key in COUNTS},
         "observedWithoutStoredFile": report.get("observedWithoutStoredFile"),
         **({"availabilityBreakdown": breakdown} if breakdown is not None else {}),
-        "listing": {"r2ListPages": extra.get("r2ListPages")},
+        "listing": {k: extra[k] for k in ("r2ListPages","canonicalBotObjectsWithSize","canonicalBotStoredBytes") if k in extra},
+        **({"publicCountDiagnostic": report["publicCountDiagnostic"]} if isinstance(report.get("publicCountDiagnostic"),dict) else {}),
     }
 
 

@@ -1,7 +1,7 @@
 name: Publish character optimization research
 on:
   schedule:
-    - cron: "23 */8 * * *"
+    - cron: "23 */6 * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -19,7 +19,7 @@ concurrency:
 jobs:
   research:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 60
     env:
       CLOUDFLARE_R2_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
       CLOUDFLARE_R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
@@ -50,7 +50,7 @@ jobs:
         run: python scripts/r2_guard_adaptive.py --github-output "$GITHUB_OUTPUT" --status-file "$RUNNER_TEMP/research-quota.json"
       - name: Research bounded stored-record batch
         if: steps.guard.outputs.mode == 'r2'
-        run: python scripts/publish_character_optimization.py --quota "$RUNNER_TEMP/research-quota.json" --max-records 20000 --seconds 1500
+        run: python scripts/publish_character_optimization.py --quota "$RUNNER_TEMP/research-quota.json" --max-records 30000 --seconds 1800
       - name: Publish validated aggregate JSON only
         if: success()
         shell: bash

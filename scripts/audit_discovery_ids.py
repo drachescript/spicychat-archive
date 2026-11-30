@@ -81,6 +81,7 @@ def inventory_bot_file_ids(store: R2ArchiveStore, *, max_pages: int = MAX_LIST_P
     token: str | None = None
     ids: set[str] = set()
     pages = objects = irregular = duplicate = 0
+    stored_bytes = sized_objects = 0
     while True:
         if pages >= max_pages:
             raise RuntimeError(
@@ -105,6 +106,9 @@ def inventory_bot_file_ids(store: R2ArchiveStore, *, max_pages: int = MAX_LIST_P
                 continue
             if bot_id in ids:
                 duplicate += 1
+            if bot_id not in ids and type(obj.get('Size')) is int and obj['Size'] >= 0:
+                stored_bytes += obj['Size']
+                sized_objects += 1
             ids.add(bot_id)
         if not page.get("IsTruncated"):
             break
@@ -117,6 +121,8 @@ def inventory_bot_file_ids(store: R2ArchiveStore, *, max_pages: int = MAX_LIST_P
         "r2KeysVisitedUnderBotPrefix": objects,
         "ignoredNoncanonicalBotKeys": irregular,
         "duplicateCanonicalBotKeys": duplicate,
+        "canonicalBotObjectsWithSize": sized_objects,
+        "canonicalBotStoredBytes": stored_bytes,
     }
 
 
@@ -205,6 +211,25 @@ def build_audit(
     return report
 
 
+def public_count_diagnostic(report, manifest):
+    """Compare snapshot totals, never infer IDs from the public count."""
+    tracked=report.get("observedDiscoveryIds")
+    public=manifest.get("publicIndexBots")
+    unavailable=manifest.get("deletedBots")
+    if not all(type(x) is int and x>=0 for x in (tracked,public,unavailable)):
+        return {"status":"insufficient-count-evidence"}
+    matching=manifest.get("totalBots")==tracked
+    return {"status":"arithmetic-only", "inventoryTracked":tracked,
+            "manifestTracked":manifest.get("totalBots"), "matchingTrackedTotals":matching,
+            "publicCount":public,"manifestUnavailable":unavailable,
+            "publicObservedAt":manifest.get("publicIndexLastObservedAt"),
+            "publicCountSource":manifest.get("publicIndexCountSource"),
+            "manifestGeneratedAt":manifest.get("generatedAt"),
+            "signedDifference":tracked-public-unavailable if matching else None,
+            "pendingVerificationBots":manifest.get("missingBots"),
+            "isIdentifiedIDList":False,"fullLiveMembershipVerified":False}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dry-run", action="store_true", help="Calculate results without publishing to R2")
@@ -236,6 +261,7 @@ def main() -> int:
         materialized_index_generated_at=(store.get_json(store.key("indexes", "text-search.json"), {}) or {}).get("generatedAt"),
         archive_snapshot_at=manifest.get("generatedAt"),
     )
+    report["publicCountDiagnostic"] = public_count_diagnostic(report, manifest)
     print(
         f"Complete per-ID Archive inventory: {report['observedDiscoveryIds']:,} observed; "
         f"{report['storedBotFileIds']:,} stored JSON objects; "

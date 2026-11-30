@@ -2,6 +2,7 @@
 Absence of a file never establishes SpicyChat deletion or visibility.
 """
 import re
+from datetime import datetime, timezone, timedelta
 UUID = re.compile(r"^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
 
 def select_missing(order, stored, excluded, cursor, limit, *, eligible=None):
@@ -50,3 +51,23 @@ def valid_breakdown(report):
     return (data[keys[0]] + data[keys[1]] == report.get("observedWithoutStoredFile")
             and data[keys[2]] + data[keys[3]] == report.get("indexedWithoutStoredFile")
             and data[keys[4]] <= report["storedBotFileIds"])
+
+def automatic_coverage_decision(audit, last_run_at, now):
+    """Fail closed for stale/invalid coverage. No public-count arithmetic."""
+    if not isinstance(audit,dict) or audit.get("complete") is not True or audit.get("readOnly") is not True or not valid_breakdown(audit):
+        return False, "missing or invalid verified coverage"
+    def stamp(value):
+        try:
+            d=datetime.fromisoformat(str(value).replace("Z","+00:00"))
+            return d if d.tzinfo else None
+        except (TypeError,ValueError):
+            return None
+    checked=stamp(audit.get("generatedAt"))
+    if checked is None or not timedelta(0)<=now-checked<=timedelta(hours=48):
+        return False,"verified coverage is stale"
+    if audit["availabilityBreakdown"]["observedMissingNotConfirmedUnavailable"]<5000:
+        return False,"fewer than 5,000 remaining candidates"
+    last=stamp(last_run_at)
+    if last_run_at and (last is None or now-last<timedelta(hours=12)):
+        return False,"coverage cooldown"
+    return True,"coverage candidates and cooldown allow a bounded batch"

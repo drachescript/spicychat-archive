@@ -1,3 +1,5 @@
 2026-11-27 UTC: retry the requested detailed coverage campaign after its preflight regression failure. The original catalog completed 2,500 pages; no coverage batch began. Keep the existing quota checks, request limits, and writer lock.
 
 2026-11-28: user requested continued missing-file coverage and a fresh inventory. Run the guarded six-batch coverage campaign with missing files prioritized across the full available batch. Keep shared writer lock, rate and quota limits, and existing deletion verification.
+
+2026-11-30: user-requested continuation after six successful coverage batches. Run another explicit guarded six-batch campaign; keep previous cursors, fresh quota checks, writer lock, and independent deletion verification. Recurring maintenance is separately limited to one daily batch.

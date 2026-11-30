@@ -32,7 +32,7 @@ export function projectResearch(g,r){
    if(type==="rulebookCatalogOnly")row.structure={reportedRules:distribution(p+"/numRules"),reportedVisibleMeters:distribution(p+"/numVisibleMeters"),definitionsAnalyzed:0};
    if(type==="lorebook"&&status==="active"){
     const q="activationSample/activeLorebook", groups=distribution(q+"/entriesPerExactKeyword");
-    row.structure.lexicalActivationSample=groups?{booksWithEntries:n(q+"/booksWithEntries"),truncatedBooks:n(q+"/truncatedBooks"),truncatedKeywordEntries:n(q+"/truncatedKeywordEntries"),sharedKeywordGroups:n(q+"/sharedKeywordGroups"),entriesPerExactKeyword:groups,estimatedEntryTokenSum:distribution(q+"/entryTokenSum/qol"),referenceEntryTokenSum:Object.fromEntries(["cl100k_base","o200k_base"].map(k=>[k,distribution(q+"/entryTokenSum/"+k)])),note:"Bounded attached public Lorebook sample; exact normalized keyword match, not native runtime activation or context cost."}:null;
+    row.structure.lexicalActivationSample=groups?{eligibleIndexedBooks:n(q+"/eligibleIndexedBooks"),selectedBooks:n(q+"/selectedBooks"),unreadableBooks:n(q+"/unreadableBooks"),booksWithEntries:n(q+"/booksWithEntries"),truncatedBooks:n(q+"/truncatedBooks"),truncatedKeywordEntries:n(q+"/truncatedKeywordEntries"),sharedKeywordGroups:n(q+"/sharedKeywordGroups"),entriesPerExactKeyword:groups,estimatedEntryTokenSum:distribution(q+"/entryTokenSum/qol"),referenceEntryTokenSum:Object.fromEntries(["cl100k_base","o200k_base"].map(k=>[k,distribution(q+"/entryTokenSum/"+k)])),note:"Stable hash-ranked sample of up to 384 indexed public Lorebooks; exact normalized keyword match, not native runtime activation or context cost."}:null;
    }
    cohorts[type][status]=row;
   }

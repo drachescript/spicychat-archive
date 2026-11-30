@@ -34,3 +34,18 @@ class CoverageSweepTests(unittest.TestCase):
         rows, positions = select_missing([a,b,b,c], set(), set(), 0, 4, eligible={b,c})
         self.assertEqual(rows,[b,c])
         self.assertEqual(positions,[2,0])
+
+    def test_automatic_coverage_gate(self):
+        from coverage_sweep import automatic_coverage_decision
+        from datetime import datetime, timezone
+        now=datetime(2026,11,30,12,tzinfo=timezone.utc)
+        row={"complete":True,"readOnly":True,"generatedAt":"2026-11-30T06:00:00Z",
+             "observedWithoutStoredFile":6000,"indexedWithoutStoredFile":0,"storedBotFileIds":100,
+             "availabilityBreakdown":{"source":"saved-authoritative-unavailable-index",
+                "observedMissingConfirmedUnavailable":0,"observedMissingNotConfirmedUnavailable":6000,
+                "indexedMissingConfirmedUnavailable":0,"indexedMissingNotConfirmedUnavailable":0,
+                "observedStoredConfirmedUnavailable":0}}
+        self.assertTrue(automatic_coverage_decision(row,"2026-11-29T12:00:00Z",now)[0])
+        self.assertFalse(automatic_coverage_decision(row,"2026-11-30T06:00:00Z",now)[0])
+        self.assertFalse(automatic_coverage_decision({**row,"generatedAt":"2026-11-26T00:00:00Z"},None,now)[0])
+        self.assertFalse(automatic_coverage_decision({},None,now)[0])

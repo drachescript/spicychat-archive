@@ -1,0 +1,109 @@
+name: Export Archive media backup
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/export-media-backup.yml"
+permissions:
+  contents: read
+concurrency:
+  group: spicychat-archive-writer
+  cancel-in-progress: false
+  queue: max
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      CLOUDFLARE_R2_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
+      CLOUDFLARE_R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
+      CLOUDFLARE_R2_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Test export
+        run: python -m unittest discover -s tests -p test_export_media_backup.py -v
+      - name: Fresh R2 quota guard
+        run: python scripts/r2_guard_adaptive.py --status-file "$RUNNER_TEMP/media-export-quota.json"
+      - name: Export and verify exact media bytes
+        id: export
+        run: |
+          python scripts/export_media_backup.py --quota "$RUNNER_TEMP/media-export-quota.json" --output "$RUNNER_TEMP/media-backup"
+          for i in 01 02 03 04 05 06; do
+            if test -f "$RUNNER_TEMP/media-backup/archive-media-$i.zip"; then echo "part_$i=true" >> "$GITHUB_OUTPUT"; fi
+          done
+      - name: Upload manifest and SHA256 checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: media-backup-manifest
+          path: |
+            ${{ runner.temp }}/media-backup/media-backup-manifest.json
+            ${{ runner.temp }}/media-backup/SHA256SUMS
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload media part 01
+        if: ${{ steps.export.outputs.part_01 == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: archive-media-01
+          path: ${{ runner.temp }}/media-backup/archive-media-01.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload media part 02
+        if: ${{ steps.export.outputs.part_02 == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: archive-media-02
+          path: ${{ runner.temp }}/media-backup/archive-media-02.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload media part 03
+        if: ${{ steps.export.outputs.part_03 == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: archive-media-03
+          path: ${{ runner.temp }}/media-backup/archive-media-03.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload media part 04
+        if: ${{ steps.export.outputs.part_04 == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: archive-media-04
+          path: ${{ runner.temp }}/media-backup/archive-media-04.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload media part 05
+        if: ${{ steps.export.outputs.part_05 == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: archive-media-05
+          path: ${{ runner.temp }}/media-backup/archive-media-05.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload media part 06
+        if: ${{ steps.export.outputs.part_06 == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: archive-media-06
+          path: ${{ runner.temp }}/media-backup/archive-media-06.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - name: Backup summary
+        run: |
+          echo '### Media backup exported and verified' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Download every ZIP part and the manifest/checksum artifact before requesting removal. Retention: 7 days. No R2 data deleted.' >> "$GITHUB_STEP_SUMMARY"

@@ -11,6 +11,7 @@ import argparse
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 import hashlib
+import gzip
 import json
 from pathlib import Path
 import re
@@ -84,6 +85,8 @@ def object_metadata(obj):
 
 def inventory(store, p, max_pages=MAX_LIST_PAGES):
     categories=defaultdict(lambda: {"objects":0,"bytes":0})
+    samples=defaultdict(list)
+    media_shape=Counter()
     bots=set()
     shards={}
     locators=[]
@@ -106,6 +109,14 @@ def inventory(store, p, max_pages=MAX_LIST_PAGES):
             categories[label]["bytes"]+=size
             total_objects+=1
             total_bytes+=size
+            if label in {"lorebookObjects","rankings","otherIndexes","textSearchIndexes","discoveryLocators","researchCheckpoints"} and key.endswith(".json"):
+                samples[label].append((key,size))
+            if label=="media":
+                relative=key[len(p["media_prefix"]):]
+                match=re.fullmatch(r"([0-9a-f]{2})/([0-9a-f]{64})\.[a-zA-Z0-9]{1,10}",relative)
+                kind="contentAddressed" if match and match.group(2).startswith(match.group(1)) else "unrecognized"
+                media_shape[kind+"Objects"]+=1
+                media_shape[kind+"Bytes"]+=size
             if label=="botObjects":
                 bid=key.rsplit("/",1)[-1].removesuffix(".json")
                 if UUID.fullmatch(bid) and key==store.bot_key(bid):
@@ -125,7 +136,7 @@ def inventory(store, p, max_pages=MAX_LIST_PAGES):
     if sum(x["bytes"] for x in categories.values())!=total_bytes or sum(x["objects"] for x in categories.values())!=total_objects:
         raise RuntimeError("Storage category totals do not reconcile")
     return {"categories":dict(sorted(categories.items())), "objects":total_objects,
-            "bytes":total_bytes,"listPages":pages},bots,shards,locators,journals
+            "bytes":total_bytes,"listPages":pages,"mediaKeyShape":dict(media_shape)},bots,shards,locators,journals,samples
 
 
 def read_locators(store, locators, journals, shards, p, standalone_ids=()):
@@ -219,6 +230,41 @@ def structurally_contains(new, old):
     return type(new) is type(old) and new==old
 
 
+def historical_value_evidence(old,new):
+    """Count original lastKnown fields still equal or present in same-path history.
+    No inference from similar text, and no claim of full record equivalence.
+    """
+    c=Counter()
+    def leaves(value,prefix=""):
+        if isinstance(value,dict):
+            for k,v in value.items():
+                yield from leaves(v,prefix+"."+k if prefix else k)
+        else:
+            yield prefix,value
+    known=dict(leaves(new.get("lastKnown") or {}))
+    history=defaultdict(list)
+    for e in new.get("fieldHistory") or []:
+        if isinstance(e,dict) and isinstance(e.get("path"),str):
+            history[e["path"]].extend(e[k] for k in ("from","to") if k in e)
+    for path,value in leaves(old.get("lastKnown") or {}):
+        c["originalLastKnownFields"]+=1
+        if path in known and structurally_contains(known[path],value):
+            c["originalFieldsInLastKnown"]+=1
+        elif any(structurally_contains(v,value) for v in history[path]):
+            c["originalFieldsInSamePathHistory"]+=1
+        else:
+            c["originalFieldsWithoutExactEvidence"]+=1
+    return c
+
+
+def compression_evidence(value):
+    raw=json.dumps(value,ensure_ascii=False,separators=(",",":")).encode()
+    a=len(gzip.compress(raw,compresslevel=6,mtime=0))
+    b=len(gzip.compress(raw,compresslevel=9,mtime=0))
+    return {"rawJsonBytes":len(raw),"gzip6Bytes":a,"gzip9Bytes":b,
+            "gzip9PositiveReductionBytes":max(0,a-b)}
+
+
 def sample_shards(store, groups, shards, refs, bots):
     """Check actual record membership, not just locator index membership."""
     output={}
@@ -238,6 +284,7 @@ def sample_shards(store, groups, shards, refs, bots):
             ids=set(row["records"])
             materialized=ids & bots
             c["readableShards"]+=1
+            c.update(compression_evidence(row))
             c["actualMembers"]+=len(ids)
             c["actualMembersWithStandalone"]+=len(materialized)
             c["actualMembersWithoutLocatorToThisShard"]+=len(ids-refs.get(key,set()))
@@ -257,6 +304,7 @@ def sample_shards(store, groups, shards, refs, bots):
                     preserved+=1
                 else:
                     c["differentRecordsRequireHistoryReview"]+=1
+                    c.update(historical_value_evidence(row["records"][bid],standalone))
                     if structurally_contains(standalone,row["records"][bid]):
                         c["structurallyContainedDifferentRecords"]+=1
                         preserved+=1
@@ -271,15 +319,45 @@ def sample_shards(store, groups, shards, refs, bots):
     return output
 
 
+def sample_other_objects(store,samples):
+    result={}
+    for label,objects in sorted(samples.items()):
+        sizes=dict(objects)
+        keys=stable_sample(sizes,8)
+        c=Counter(selectedObjects=len(keys))
+        for key in keys:
+            c["listedBytes"]+=sizes[key]
+            # Avoid unbounded decompression and oversized research work.
+            if sizes[key]>2_000_000:
+                c["skippedLargeObjects"]+=1
+                continue
+            value=store.get_json(key,None)
+            if not isinstance(value,(dict,list)):
+                c["unreadableObjects"]+=1
+                continue
+            c["readableObjects"]+=1
+            c.update(compression_evidence(value))
+            if label=="lorebookObjects" and isinstance(value,dict):
+                versions=value.get("versions")
+                if isinstance(versions,list):
+                    c["versionSnapshots"]+=len(versions)
+                    snapshots=[v.get("snapshot") for v in versions if isinstance(v,dict) and "snapshot" in v]
+                    hashes=[hashlib.sha256(json.dumps(v,sort_keys=True,ensure_ascii=False,separators=(",",":")).encode()).digest() for v in snapshots]
+                    c["exactRepeatedSnapshots"]+=len(hashes)-len(set(hashes))
+        result[label]=dict(c)
+    return result
+
+
 def audit(store,config):
     p=prefixes(config)
-    layout,bots,shards,locators,journals=inventory(store,p)
+    layout,bots,shards,locators,journals,samples=inventory(store,p)
     refs,journal_shards,locator_stats=read_locators(store,locators,journals,shards,p,bots)
     groups,overlap=locator_groups(shards,refs,bots,journal_shards)
     return {"schemaVersion":1,"status":"completed","generatedAt":datetime.now(timezone.utc).isoformat(),
             "readOnly":True,"layout":layout,"canonicalStandaloneBotObjects":len(bots),
             "discoveryShardObjects":len(shards),"locatorEvidence":locator_stats,
             "locatorOverlap":overlap,"actualShardSamples":sample_shards(store,groups,shards,refs,bots),
+            "otherCategorySamples":sample_other_objects(store,samples),
             "limitations":[
                 "LIST object bytes exclude provider metadata and billing overhead.",
                 "Writer queue serializes Archive jobs, not necessarily external clients; LIST is not an atomic bucket snapshot.",
@@ -288,6 +366,9 @@ def audit(store,config):
                 "Different records require history/provenance review; difference alone does not establish data loss.",
                 "Structural containment requires equal scalar values and ordered lists; it is a conservative signal, not proof of equivalent history or safe deletion.",
                 "Fully compared shard counts apply only to sampled shards whose entire membership fits the comparison cap.",
+                "Historical matches are same-path lastKnown or fieldHistory values only; source and timestamp equivalence are not established.",
+                "Compression figures compare synthetic re-encoding in memory; no object is rewritten and sampled results are not bucket-wide savings estimates.",
+                "Media key shapes inventory binary objects only; no object deletion or URL reachability test is performed.",
                 "Bytes in overlapping shards are exposure for investigation, not verified reclaimable bytes. No deletion or rewrite performed."]}
 
 

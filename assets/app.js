@@ -200,8 +200,15 @@ function badge(status){
   return `<span class="badge ${esc(s)}">${esc(label)}</span>`;
 }
 
+// Original URLs only. Old indexes may still contain archived binary URLs.
+function isArchivedMedia(v){
+  if(!v)return false;
+  const s=String(v).trim();
+  if(/^\/?(?:archive\/)?media\//i.test(s))return true;
+  try{const u=new URL(s,location.href);return (u.hostname==='data.spicychatarchive.drache.uk'||u.origin===location.origin)&&/^\/(?:archive\/)?media\//i.test(u.pathname);}catch{return false;}
+}
 function imgHtml(primary,fallback,{blur=false,alt=''}={}){
-  const p=resolveAvatar(primary), f=resolveAvatar(fallback);
+  const p=isArchivedMedia(primary)?'':resolveAvatar(primary), f=isArchivedMedia(fallback)?'':resolveAvatar(fallback);
   if(!p&&!f)return '<div class="art-placeholder">No image</div>';
   const src=p||f;
   const fallbackAttr=f&&f!==src?` data-fallback="${esc(f)}"`:'';
@@ -270,7 +277,7 @@ function card(bot, blurNsfw){
     <div class="art">${imgHtml(bot.avatar,bot.avatarFallback,{blur:blurNsfw&&bot.isNsfw,alt:displayName})}${badge(bot.status)}</div>
     <div class="body"><h3 data-card-name${rawName!==displayName?` title="${esc(rawName)}"`:''}>${esc(displayName)}</h3><div class="creator${bot.creator?' creator-link':''}"${bot.creator?` data-creator-link="${esc(bot.creator)}" title="Open creator archive"`:''}>${bot.creator?`@${esc(bot.creator)}`:'Unknown creator'}</div>
     <div class="title" data-card-title${rawTitle!==displayTitle?` title="${esc(rawTitle)}"`:''}>${esc(displayTitle)}</div><div class="translation-note" hidden></div>${roleHints?`<div class="title-role-hints" aria-label="Role clues from title">${roleHints}</div>`:''}<div class="taglist">${tags}</div>
-    <div class="meta"><span>${fmt(bot.messages)} msgs</span><span>${bot.rating==null?'—':`★ ${esc(bot.rating)}`}</span>${first}<span>${bot.avatarArchived?'image archived':'CDN image'}</span></div></div>
+    <div class="meta"><span>${fmt(bot.messages)} msgs</span><span>${bot.rating==null?'—':`★ ${esc(bot.rating)}`}</span>${first}<span>${(bot.avatar&&!isArchivedMedia(bot.avatar)||bot.avatarFallback&&!isArchivedMedia(bot.avatarFallback))?'Image link':'No image link'}</span></div></div>
   </a></article>`;
 }
 
@@ -1061,8 +1068,9 @@ async function botPage(){
 
   const requestedSnapshot=requestedAt?versionSnapshot(record,requestedAt):null;
   const snapshotValue=keys=>{if(!requestedSnapshot)return bestFieldAny(record,keys);for(const key of keys){if(meaningfulFieldValue(requestedSnapshot[key]))return requestedSnapshot[key];}return null;};
-  const cdn=resolveAvatar(lk.avatar_url||lk.avatar||lk.image),archived=archivedAvatar(record,runtime);
-  const primary=status==='deleted'?(archived||cdn):(cdn||archived),fallback=status==='deleted'?cdn:archived;
+  const original=lk.avatar_url||lk.avatar||lk.image||record.avatarArchive?.originalUrl;
+  const primary=isArchivedMedia(original)?'':original,fallback=record.avatarArchive?.originalUrl||'';
+  const archived=false;
   const currentTitle=normalizeDisplayText(requestedAt?(snapshotValue(['title','description'])||''):(bestField(record,'title')||bestField(record,'description')||''));
   const fieldSpecs=[
     {label:'Title',keys:['description'],skip:value=>normalizeDisplayText(value)===currentTitle},

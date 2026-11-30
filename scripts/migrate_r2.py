@@ -52,6 +52,8 @@ def upload_media(store: R2ArchiveStore) -> tuple[int, int, int]:
     files = [p for p in source.rglob("*") if p.is_file()] if source.exists() else []
     if not files:
         return 0, 0, 0
+    if store.media_limit_bytes == 0:
+        return len(files), 0, len(files)
 
     def one(path: Path):
         rel = path.relative_to(source)
@@ -268,6 +270,8 @@ def main() -> int:
     legacy.write_json_if_changed(ROOT / "data" / "runtime.json", runtime)
 
     if args.prune_local:
+        if media_quota_skipped:
+            raise RuntimeError("Local pruning blocked: some media were not migrated")
         prune_local()
 
     summary = (

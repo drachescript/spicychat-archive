@@ -251,7 +251,7 @@ def creator_bot_meta(record: dict[str, Any]) -> dict[str, Any]:
     lk = last_known(record)
     avatar = record.get("avatarArchive") or {}
     metrics = (record.get("metrics") or {}).get("latest") or {}
-    source_avatar = lk.get("avatar_url") or lk.get("avatar") or lk.get("image")
+    source_avatar = lk.get("avatar_url") or lk.get("avatar") or lk.get("image") or avatar.get("originalUrl")
     lorebooks = lk.get("lorebooks")
     has_lorebooks = lk.get("has_lorebooks")
     if not isinstance(has_lorebooks, bool):
@@ -270,9 +270,9 @@ def creator_bot_meta(record: dict[str, Any]) -> dict[str, Any]:
         "tags": lk.get("tags") if isinstance(lk.get("tags"), list) else [],
         "historicalTags": previous_bot_tags(record),
         "isNsfw": is_nsfw(record),
-        "avatar": avatar.get("publicUrl") or source_avatar,
-        "avatarFallback": source_avatar,
-        "avatarArchived": bool(avatar.get("publicUrl")),
+        "avatar": source_avatar,
+        "avatarFallback": None,
+        "avatarArchived": False,
         "messages": metrics.get("num_messages"),
         "rating": metrics.get("rating_score"),
         "savedMask": int(field_mask(record) or 0),
@@ -461,9 +461,9 @@ def restored_row(record: dict[str, Any]) -> dict[str, Any] | None:
         "creator": creator_name(record),
         "tags": lk.get("tags") if isinstance(lk.get("tags"), list) else [],
         "isNsfw": is_nsfw(record),
-        "avatar": avatar.get("publicUrl") or lk.get("avatar_url") or lk.get("avatar") or lk.get("image"),
-        "avatarFallback": lk.get("avatar_url") or lk.get("avatar") or lk.get("image"),
-        "avatarArchived": bool(avatar.get("publicUrl")),
+        "avatar": lk.get("avatar_url") or lk.get("avatar") or lk.get("image") or avatar.get("originalUrl"),
+        "avatarFallback": None,
+        "avatarArchived": False,
         "restoredAt": latest.get("from"),
         "restoreCount": len(restored),
         "firstSeenAt": record.get("firstSeenAt"),

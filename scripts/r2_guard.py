@@ -205,6 +205,7 @@ def main() -> int:
     r2 = storage.get("r2") or {}
     guard = storage.get("quota_guard") or {}
     configured_mode = str(storage.get("mode") or "auto").lower()
+    media_disabled = not bool((config.get("crawler") or {}).get("image_archive_enabled", True)) or r2.get("media_limit_bytes") == 0
     status_path = Path(args.status_file)
     prior = read_json(status_path, {})
 
@@ -222,7 +223,7 @@ def main() -> int:
         emit_output(args.github_output, {
             "mode": "legacy", "reason": "pre-migration", "replay_write_budget": 0,
             "explore_pages": int(config.get("crawler", {}).get("explore_pages_per_run", 12)),
-            "disable_images": "false", "r2_read_allowed": "true",
+            "disable_images": "true" if media_disabled else "false", "r2_read_allowed": "true",
         })
         return 0
 
@@ -271,7 +272,7 @@ def main() -> int:
         emit_output(args.github_output, {
             "mode": selected, "reason": "metrics-unavailable", "replay_write_budget": 0,
             "explore_pages": 0 if selected == "github" else default_pages,
-            "disable_images": "true" if selected == "github" else "false",
+            "disable_images": "true" if selected == "github" or media_disabled else "false",
             "r2_read_allowed": "false" if selected == "github" else "true",
         })
         if args.migration_check and selected != "r2":
@@ -304,7 +305,7 @@ def main() -> int:
 
     selected = "github" if reasons else "r2"
     read_allowed = b < read_disable_b
-    disable_images = s >= image_pause_storage or a >= max(0, pause_a - 50_000)
+    disable_images = media_disabled or s >= image_pause_storage or a >= max(0, pause_a - 50_000)
 
     # Leave enough Class A room for state/index objects and a normal scan. This
     # is only used when replaying Git fallback journals back to R2.

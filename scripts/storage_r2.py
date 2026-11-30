@@ -100,7 +100,7 @@ class R2ArchiveStore:
         # Keep a deliberate buffer below Cloudflare R2's 10 GB-month free storage tier.
         self.hard_limit_bytes = int(r2.get("hard_limit_bytes") or 9_000_000_000)
         self.warning_bytes = int(r2.get("warning_bytes") or 8_000_000_000)
-        self.media_limit_bytes = int(r2.get("media_limit_bytes") or 2_000_000_000)
+        self.media_limit_bytes = max(0, int(r2.get("media_limit_bytes", 2_000_000_000)))
         self.usage_checkpoint_writes = max(25, int(r2.get("usage_checkpoint_writes") or 250))
         self._usage_lock = threading.Lock()
         self._usage: dict[str, Any] | None = None
@@ -352,6 +352,8 @@ class R2ArchiveStore:
         category: str = "data",
         known_new: bool = False,
     ) -> None:
+        if (category == "media" or key.startswith(self.media_prefix + "/")) and self.media_limit_bytes == 0:
+            raise StorageQuotaExceeded("Media archiving disabled: links-only policy")
         body = gzip.compress(data, compresslevel=6) if gzip_content else data
         old_size = 0 if known_new else self._head_size(key)
         delta, media_delta, was_new = self._reserve_usage(
@@ -632,6 +634,8 @@ class R2ArchiveStore:
         return key, digest
 
     def save_image(self, content: bytes, content_type: str, source_url: str = "") -> dict[str, Any]:
+        if self.media_limit_bytes == 0:
+            raise StorageQuotaExceeded("Media archiving disabled: links-only policy")
         key, digest = self.media_key_for(content, content_type, source_url)
         if not self.exists(key):
             self.put_bytes(

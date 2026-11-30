@@ -70,7 +70,7 @@ function versionChoices(record){
   if(record?.firstSeenAt&&!times.includes(record.firstSeenAt))rows.push({value:record.firstSeenAt,label:'First captured · '+shortDate(record.firstSeenAt)});
   return rows;
 }
-function imageUrl(record,evidence){const archived=record?.avatarArchive?.publicUrl;if(archived)return archived;return textValue(evidence.image||'');}
+function imageUrl(record,evidence){return textValue(evidence.image||record?.avatarArchive?.originalUrl||'');}
 function resetEditorFromEvidence(){
   state.drafts={};state.generated={};state.generatedProvenance={};state.confidence={};state.editor={};state.provenance={};
   for(const def of FIELD_DEFS){const raw=state.archiveEvidence[def.key];state.editor[def.key]=def.key==='tags'&&Array.isArray(raw)?raw.join(', '):textValue(raw);state.provenance[def.key]=meaningful(raw)?'archived':'missing';}
@@ -528,7 +528,7 @@ function bindEditorOnly(){
  document.querySelector('#recovery-copy-fields')?.addEventListener('click',()=>void copyFields());
 }
 
-function editorFieldObject(){const out={};for(const def of FIELD_DEFS){let value=state.editor[def.key]??'';if(def.key==='tags')value=String(value).split(',').map(x=>x.trim()).filter(Boolean);out[def.key]=value;}if(state.provenance.image==='archived'&&state.record?.avatarArchive?.publicUrl)out.image=imageUrl(state.record,state.archiveEvidence);return out;}
+function editorFieldObject(){const out={};for(const def of FIELD_DEFS){let value=state.editor[def.key]??'';if(def.key==='tags')value=String(value).split(',').map(x=>x.trim()).filter(Boolean);out[def.key]=value;}if(state.provenance.image==='archived')out.image=imageUrl(state.record,state.archiveEvidence);return out;}
 function conversationSummaryForExport(){const c=state.conversation;if(!c)return null;return {sourceName:c.sourceName,messageCount:c.messages.length,counts:c.counts,detectedGreeting:c.detectedGreeting};}
 function legacyMetadata(){
  const description=textValue(bestField(state.record,['description'])).trim();

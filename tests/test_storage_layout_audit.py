@@ -77,3 +77,13 @@ class StorageLayoutTests(unittest.TestCase):
         self.assertEqual(r["idsWithConflictingShardTargets"],1)
         self.assertEqual(r["referencesToAbsentShardsWithStandalone"],1)
         self.assertFalse(r["referenceConsistencyVerified"])
+
+    def test_history_evidence_and_compression(self):
+        from audit_storage_layout import historical_value_evidence, compression_evidence
+        old={"lastKnown":{"name":"before","title":"same","missing":"lost"}}
+        new={"lastKnown":{"name":"after","title":"same"},"fieldHistory":[{"path":"name","from":"before","to":"after"}]}
+        c=historical_value_evidence(old,new)
+        self.assertEqual(c["originalFieldsInLastKnown"],1)
+        self.assertEqual(c["originalFieldsInSamePathHistory"],1)
+        self.assertEqual(c["originalFieldsWithoutExactEvidence"],1)
+        self.assertGreater(compression_evidence(old)["gzip6Bytes"],0)

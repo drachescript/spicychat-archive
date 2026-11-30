@@ -86,8 +86,8 @@ def _cloud_summary(record: dict[str, Any]) -> dict[str, Any]:
         "firstSeenAt": record.get("firstSeenAt"),
         "lastSeenAt": record.get("lastSeenAt"),
         "isNsfw": bool(lk.get("is_nsfw") or lk.get("avatar_is_nsfw")),
-        "avatar": avatar.get("publicUrl") or legacy.normalize_avatar_url(lk.get("avatar_url") or lk.get("avatar") or lk.get("image")),
-        "avatarArchived": bool(avatar.get("publicUrl") or avatar.get("r2Key")),
+        "avatar": legacy.normalize_avatar_url(lk.get("avatar_url") or lk.get("avatar") or lk.get("image") or avatar.get("originalUrl")),
+        "avatarArchived": False,
         "messages": metrics.get("num_messages"),
         "messages24h": metrics.get("num_messages_24h"),
         "rating": metrics.get("rating_score"),
@@ -499,7 +499,8 @@ def configure_cloud(config: dict[str, Any], store: R2ArchiveStore):
     legacy.enrich_queue = cloud_enrich_queue
 
     def cloud_archive_images(client, config, at: str, state: dict[str, Any]):
-        if not config["crawler"].get("image_archive_enabled", True):
+        if not config["crawler"].get("image_archive_enabled", True) or store.media_limit_bytes == 0:
+            state["priorityImages"] = []
             return {"processed": 0, "saved": 0, "failed": 0, "quotaPaused": False}
         budget = int(config["crawler"].get("image_budget", 100))
         policy = str(config["crawler"].get("image_archive_policy") or "priority-only").lower()

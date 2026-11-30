@@ -85,3 +85,16 @@ class ResearchTests(unittest.TestCase):
         self.assertEqual(quota_budget(status,{},50000),30000)
         status["usage"]["classB"]=5500000
         self.assertEqual(quota_budget(status,{},30000),0)
+
+    def test_context_evidence_is_not_runtime_measurement(self):
+        from publish_character_optimization import context_evidence, apply_context_evidence
+        e=context_evidence()
+        self.assertEqual(e["confirmedBehavior"]["creatorPlaceholders"],"counted before substitution")
+        self.assertIsNone(e["measurements"]["activeRulebookTokens"])
+        self.assertIsNone(e["measurements"]["availableConversationContext"])
+        g={"researchFindings":[],"limitations":["Native tokenizer, field scope and substitution behavior are not confirmed."],"recommendations":[{"id":"budget"},{"id":"rulebook"}]}
+        apply_context_evidence(g)
+        apply_context_evidence(g)
+        self.assertEqual(len(g["researchFindings"]),1)
+        self.assertEqual(len(g["limitations"]),1)
+        self.assertIn("potential",g["recommendations"][0]["description"])

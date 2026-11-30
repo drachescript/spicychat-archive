@@ -139,6 +139,47 @@ def aggregate_report(state,counts,version):
         audit=load(DATA/"archive-coverage.json")
         coverage["inventoryReference"]={k:audit.get(k) for k in ("generatedAt","observedDiscoveryIds","storedBotFileIds")}
     return {"schemaVersion":1,"generatedAt":now(),"researchStatus":"complete-pass" if coverage["complete"] else "partial","coverage":coverage,"counts":publishable_counts(counts),"analysisVersion":VERSION,"tokenizerLibraryVersion":version}
+def context_evidence():
+    return {
+        "id":"native-context-behavior",
+        "evidenceType":"support-statement-reported-by-project-owner",
+        "confirmedBehavior":{
+            "chatModelTokenizers":"vary-by-model; some shared",
+            "creatorFields":"support reports all fields except title",
+            "creatorPlaceholders":"counted before substitution",
+            "chatPlaceholders":"counted after substitution",
+            "chatbotAndPersona":"added at chat initialization",
+            "lorebookAndRulebook":"dynamically added and removed as needed; maximum allocation limited"
+        },
+        "unknown":["exact tokenizer identities and creator tokenizer selection",
+                   "explicit name and tag inclusion; alternate greeting handling",
+                   "archived token_count provenance and matching measurement scope",
+                   "separate or shared dynamic budgets, numeric caps, model/tier/context dependence",
+                   "activation and eviction granularity, ordering and retention",
+                   "system, memory and other reserved overhead; remaining conversation capacity"],
+        "measurements":{
+            "creationTokens":"native reported count or explicitly labeled local estimate",
+            "initialContext":"chatbot and persona at initialization; not a persistence guarantee",
+            "potentialLorebookTokens":"stored entry text total; not active usage",
+            "potentialRulebookTokens":"stored rule text total; not active usage",
+            "activeLorebookTokens":None,"activeRulebookTokens":None,
+            "availableConversationContext":None
+        },
+        "note":"Support clarification reported by project owner, not a corpus measurement or independently verified runtime trace. Do not infer permanent inclusion, allocation size or exact native counts."
+    }
+
+def apply_context_evidence(g):
+    g["researchFindings"]=[x for x in g.get("researchFindings",[]) if x.get("id")!="native-context-behavior"]+[context_evidence()]
+    obsolete="Native tokenizer, field scope and substitution behavior are not confirmed."
+    limitation="Support reports model-dependent tokenizers, creator fields except title, pre-substitution creator counting, post-substitution chat counting, and limited dynamic Lorebook/Rulebook allocation. Exact encodings, creator tokenizer, specific field inclusion, archived metric scope and context caps remain unknown."
+    g["limitations"]=list(dict.fromkeys([x for x in g.get("limitations",[]) if x!=obsolete]+[limitation]))
+    for r in g["recommendations"]:
+        if r["id"]=="budget":
+            r["description"]="Distinguish native creation count, initial chatbot/persona content, potential Lorebook/Rulebook content, and actual dynamic inclusion. Never sum potential content as permanently occupied context or estimate remaining context without measured allocations."
+        if r["id"]=="rulebook":
+            r["description"]="Flag similar rules; never automatically merge conditions, priorities, thresholds or state effects. Keep critical character behavior in the core definition where appropriate; support reports dynamic Rulebook inclusion, with exact activation and eviction unknown."
+    return g
+
 def compact(guide,report):
     c=report["counts"];g=dict(guide)
     g.update(guideVersion=int(guide["guideVersion"])+1,generatedAt=report["generatedAt"],researchStatus=report["researchStatus"],datasetCoverage=report["coverage"])
@@ -192,7 +233,7 @@ def compact(guide,report):
             "meanEstimatedEntryTokensPerKeyword":round(c.get(p+"entryTokenSum/qol/sum",0)/n,2),
             "note":"Stable hash-ranked sample of up to 384 indexed public Lorebooks, first 200 entries and 20 keywords per entry; exact normalized keyword match only, sum of entry token estimates, not native activation or runtime context cost."})
     g["limitations"]=[x for x in guide["limitations"] if x!="No corpus results until a validated research run publishes them."]
-    return g
+    return apply_context_evidence(g)
 def validate(g,r):
     import jsonschema
     jsonschema.validate(g,load(DATA/"character-optimization-guide.schema.json"))
@@ -250,7 +291,9 @@ def main():
     previous=load(DATA/"character-optimization-research.json")
     if report["coverage"]["analyzedRecords"]<=0:
         print("No stored records analyzed yet; keeping previous guide.");return
-    if previous.get("counts")==report["counts"] and previous.get("coverage")==report["coverage"] and previous.get("tokenizerLibraryVersion")==report["tokenizerLibraryVersion"]:
+    current_guide=load(DATA/"character-optimization-guide.json")
+    has_current_context_evidence=any(x==context_evidence() for x in current_guide.get("researchFindings",[]))
+    if has_current_context_evidence and previous.get("counts")==report["counts"] and previous.get("coverage")==report["coverage"] and previous.get("tokenizerLibraryVersion")==report["tokenizerLibraryVersion"]:
         print("No meaningful research change; guide unchanged.");return
     g=compact(load(DATA/"character-optimization-guide.json"),report)
     validate(g,report)

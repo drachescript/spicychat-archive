@@ -21,7 +21,8 @@ def report(tokenizers):
                        "referenceTokens":{name:len(tok.encode_ordinary(v)) for name,tok in tokenizers.items()}}
                       for k,v in PROBES.items()],
             "limitations":["Reference encoding counts do not establish native tokenizer identity.",
-                           "Compare only controlled native measurements with explicit field, model, and counting scope."]}
+                           "Compare only controlled native measurements with explicit field, model, and counting scope.",
+                           "Support reports creator counting before placeholder replacement and chat counting after replacement; these standalone probes do not reproduce runtime context."]}
 
 def main():
     import tiktoken

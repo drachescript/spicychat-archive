@@ -1,0 +1,260 @@
+#!/usr/bin/env python3
+"""Read-only bucket layout and discovery-shard overlap audit.
+
+Object existence and locator overlap are NOT evidence of historical equivalence.
+This program only LISTs and GETs R2 objects; no content, IDs or object keys are
+published. The report is written to a local file for the workflow artifact.
+"""
+from __future__ import annotations
+
+import argparse
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
+import hashlib
+import json
+from pathlib import Path
+import re
+
+MAX_LIST_PAGES = 2400
+MAX_JOURNALS = 128
+SAMPLES_PER_GROUP = 12
+RECORD_SAMPLES_PER_SHARD = 4
+UUID = re.compile(r"^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
+HEX = re.compile(r"^[0-9a-f]{2}\.json$")
+
+
+def prefixes(config):
+    r = (config.get("storage") or {}).get("r2") or {}
+    return {k: str(r.get(k) or default).strip("/") + "/" for k, default in {
+        "bot_prefix":"bots", "media_prefix":"media", "rankings_prefix":"rankings",
+        "meta_prefix":"_meta", "discovery_shard_prefix":"discovery/shards",
+        "discovery_index_prefix":"indexes/discovery"}.items()}
+
+
+def category(key, p):
+    for field, label in (("bot_prefix","botObjects"),("media_prefix","media"),
+                         ("rankings_prefix","rankings"),("discovery_shard_prefix","discoveryShards"),
+                         ("discovery_index_prefix","discoveryLocators")):
+        if key.startswith(p[field]):
+            return label
+    if key.startswith(p["meta_prefix"]):
+        rest = key[len(p["meta_prefix"]):]
+        if rest.startswith("character-optimization-"):
+            return "researchCheckpoints"
+        if rest.startswith("discovery-locator-journal/"):
+            return "discoveryLocatorJournals"
+        if rest.startswith("discovery-journal/"):
+            return "discoveryIdJournals"
+        return "otherCrawlerMetadata"
+    if key.startswith("indexes/text-search"):
+        return "textSearchIndexes"
+    if key.startswith("indexes/"):
+        return "otherIndexes"
+    if key.startswith("lorebooks/"):
+        return "lorebookObjects"
+    if key.startswith("rulebooks/"):
+        return "rulebookObjects"
+    return "otherObjects"
+
+
+def quota_allows(status, config):
+    u=status.get("usage") or {}
+    g=(config.get("storage") or {}).get("quota_guard") or {}
+    return (status.get("selectedMode")=="r2" and status.get("r2ReadAllowed") is True
+            and all(type(u.get(k)) is int and u[k]>=0 for k in ("classA","classB","storageBytes"))
+            and u["classA"]+MAX_LIST_PAGES+25000 < int(g.get("class_a_pause") or 950000)
+            and u["classB"]+2000+50000 < int(g.get("class_b_pause") or 6000000))
+
+
+def inventory(store, p, max_pages=MAX_LIST_PAGES):
+    categories=defaultdict(lambda: {"objects":0,"bytes":0})
+    bots=set()
+    shards={}
+    locators=[]
+    journals=[]
+    total_objects=total_bytes=pages=0
+    token=None
+    tokens=set()
+    while True:
+        if pages>=max_pages:
+            raise RuntimeError("Bucket inventory page cap reached; refusing partial totals")
+        args={"Bucket":store.bucket,"MaxKeys":1000}
+        if token:
+            args["ContinuationToken"]=token
+        page=store.s3.list_objects_v2(**args)
+        pages+=1
+        for obj in page.get("Contents") or []:
+            key,size=obj.get("Key"),obj.get("Size")
+            if not isinstance(key,str) or not key or type(size) is not int or size<0:
+                raise RuntimeError("Invalid bucket inventory object metadata")
+            label=category(key,p)
+            categories[label]["objects"]+=1
+            categories[label]["bytes"]+=size
+            total_objects+=1
+            total_bytes+=size
+            if label=="botObjects":
+                bid=key.rsplit("/",1)[-1].removesuffix(".json")
+                if UUID.fullmatch(bid) and key==store.bot_key(bid):
+                    bots.add(bid)
+            elif label=="discoveryShards" and key.endswith(".json"):
+                shards[key]=size
+            elif label=="discoveryLocators" and HEX.fullmatch(key[len(p["discovery_index_prefix"]):]):
+                locators.append(key)
+            elif label=="discoveryLocatorJournals" and key.endswith(".json"):
+                journals.append(key)
+        if not page.get("IsTruncated"):
+            break
+        token=page.get("NextContinuationToken")
+        if not isinstance(token,str) or not token or token in tokens:
+            raise RuntimeError("Bucket inventory continuation token missing or repeated")
+        tokens.add(token)
+    return {"categories":dict(sorted(categories.items())), "objects":total_objects,
+            "bytes":total_bytes,"listPages":pages},bots,shards,locators,journals
+
+
+def read_locators(store, locators, journals, shards, p):
+    """Aggregate live references from both locator files and pending journals."""
+    refs=defaultdict(set)
+    missing_shard_refs=0
+    invalid=0
+    invalid_files=0
+    journal_shards=set()
+    def add(bid,key,expected_prefix=None):
+        nonlocal missing_shard_refs,invalid
+        if (not isinstance(bid,str) or not UUID.fullmatch(bid)
+                or (expected_prefix is not None and not bid.startswith(expected_prefix))
+                or not isinstance(key,str) or not key.startswith(p["discovery_shard_prefix"])):
+            invalid+=1
+            return
+        if key not in shards:
+            missing_shard_refs+=1
+            return
+        refs[key].add(bid)
+    for key in sorted(locators):
+        row=store.get_json(key,None)
+        prefix=key.rsplit("/",1)[-1][:2]
+        if (not isinstance(row,dict) or row.get("schemaVersion")!=1
+                or row.get("prefix")!=prefix or not isinstance(row.get("bots"),dict)
+                or row.get("count")!=len(row["bots"])):
+            invalid_files+=1
+            continue
+        for bid,shard in row["bots"].items():
+            add(bid,shard,prefix)
+    examined_journals=sorted(journals)[:MAX_JOURNALS]
+    for key in examined_journals:
+        row=store.get_json(key,None)
+        if (not isinstance(row,dict) or row.get("schemaVersion")!=1
+                or not isinstance(row.get("ids"),list) or not isinstance(row.get("shard"),str)):
+            invalid_files+=1
+            continue
+        journal_shards.add(row["shard"])
+        for bid in row["ids"]:
+            add(bid,row["shard"])
+    stats={"locatorFiles":len(locators),"journalFiles":len(journals),
+           "journalsRead":len(examined_journals),"invalidFiles":invalid_files,
+           "invalidReferenceRows":invalid,"referencesToAbsentShards":missing_shard_refs,
+           "allListedLocatorFilesReadable":invalid_files==0 and invalid==0 and len(examined_journals)==len(journals)}
+    return refs,journal_shards,stats
+
+
+def locator_groups(shards, refs, bots, journal_shards):
+    groups=defaultdict(list)
+    stats=defaultdict(lambda: {"shards":0,"bytes":0,"referencedMembers":0,"membersWithStandalone":0,"pendingJournalShards":0})
+    for key,size in shards.items():
+        members=refs.get(key,set())
+        materialized=len(members & bots)
+        label=("noKnownLocator" if not members else
+               "allReferencedMembersHaveStandalone" if materialized==len(members) else
+               "someReferencedMembersHaveStandalone" if materialized else
+               "noReferencedMembersHaveStandalone")
+        groups[label].append(key)
+        s=stats[label]
+        s["shards"]+=1
+        s["bytes"]+=size
+        s["referencedMembers"]+=len(members)
+        s["membersWithStandalone"]+=materialized
+        s["pendingJournalShards"]+=int(key in journal_shards)
+    return groups,dict(sorted(stats.items()))
+
+
+def stable_sample(keys, limit):
+    return sorted(keys,key=lambda k:hashlib.sha256(("storage-audit-v1:"+k).encode()).digest())[:limit]
+
+
+def sample_shards(store, groups, shards, refs, bots):
+    """Check actual record membership, not just locator index membership."""
+    output={}
+    for label,keys in sorted(groups.items()):
+        c=Counter()
+        for key in stable_sample(keys,SAMPLES_PER_GROUP):
+            c["selectedShards"]+=1
+            row=store.get_json(key,None)
+            if (not isinstance(row,dict) or row.get("schemaVersion")!=1
+                    or not isinstance(row.get("records"),dict)
+                    or row.get("count")!=len(row["records"])
+                    or not all(isinstance(k,str) and UUID.fullmatch(k)
+                               and isinstance(v,dict) and v.get("id")==k
+                               for k,v in row["records"].items())):
+                c["invalidOrUnreadableShards"]+=1
+                continue
+            ids=set(row["records"])
+            materialized=ids & bots
+            c["readableShards"]+=1
+            c["actualMembers"]+=len(ids)
+            c["actualMembersWithStandalone"]+=len(materialized)
+            c["actualMembersWithoutLocatorToThisShard"]+=len(ids-refs.get(key,set()))
+            c["locatorMembersAbsentFromPayload"]+=len(refs.get(key,set())-ids)
+            if ids and ids==materialized:
+                c["allActualMembersHaveStandaloneShards"]+=1
+                c["allActualMembersHaveStandaloneShardBytes"]+=shards[key]
+            for bid in stable_sample(materialized,RECORD_SAMPLES_PER_SHARD):
+                c["recordComparisonsAttempted"]+=1
+                standalone=store.get_json(store.bot_key(bid),None)
+                if not isinstance(standalone,dict) or standalone.get("id")!=bid:
+                    c["standaloneUnreadable"]+=1
+                elif standalone==row["records"][bid]:
+                    c["exactRecordMatches"]+=1
+                else:
+                    c["differentRecordsRequireHistoryReview"]+=1
+        output[label]=dict(c)
+    return output
+
+
+def audit(store,config):
+    p=prefixes(config)
+    layout,bots,shards,locators,journals=inventory(store,p)
+    refs,journal_shards,locator_stats=read_locators(store,locators,journals,shards,p)
+    groups,overlap=locator_groups(shards,refs,bots,journal_shards)
+    return {"schemaVersion":1,"status":"completed","generatedAt":datetime.now(timezone.utc).isoformat(),
+            "readOnly":True,"layout":layout,"canonicalStandaloneBotObjects":len(bots),
+            "discoveryShardObjects":len(shards),"locatorEvidence":locator_stats,
+            "locatorOverlap":overlap,"actualShardSamples":sample_shards(store,groups,shards,refs,bots),
+            "limitations":[
+                "LIST object bytes exclude provider metadata and billing overhead.",
+                "Writer queue serializes Archive jobs, not necessarily external clients; LIST is not an atomic bucket snapshot.",
+                "Locator overlap is not proof of full shard membership or historical equivalence.",
+                "Actual shard membership and exact-record equality are bounded deterministic samples, not a complete proof.",
+                "Different records require history/provenance review; difference alone does not establish data loss.",
+                "Bytes in overlapping shards are exposure for investigation, not verified reclaimable bytes. No deletion or rewrite performed."]}
+
+
+def main():
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--quota",type=Path,required=True)
+    ap.add_argument("--output",type=Path,required=True)
+    args=ap.parse_args()
+    import archive
+    config=archive.load_config()
+    status=json.loads(args.quota.read_text(encoding="utf-8"))
+    if not quota_allows(status,config):
+        report={"schemaVersion":1,"status":"skipped","reason":"insufficient fresh quota headroom","readOnly":True}
+    else:
+        from storage_r2 import R2ArchiveStore
+        report=audit(R2ArchiveStore(config),config)
+    raw=json.dumps(report,indent=2,sort_keys=True,allow_nan=False)+"\n"
+    args.output.write_text(raw,encoding="utf-8")
+    print(raw,end="")
+
+
+if __name__=="__main__":
+    main()

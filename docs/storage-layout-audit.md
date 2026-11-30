@@ -1,0 +1,25 @@
+# Storage layout investigation
+
+The current immutable discovery shards are written before locator journals and
+discovery-order checkpoints. A standalone materialized record takes precedence
+at read time, but no retirement of its original shard member occurs.
+
+Run the **Audit Archive storage layout** workflow for a complete bounded R2 LIST
+byte/object inventory by category and a locator overlap report. It checks all
+listed locator index files and up to 128 pending locator journals, and samples up
+to 12 actual shard bodies per overlap category with up to four standalone
+record comparisons per shard. Only aggregate evidence is emitted; no IDs,
+object keys, or record text are published. The report excludes provider metadata
+overhead. The shared writer queue and fresh quota guard remain in effect.
+
+A shard whose referenced IDs all have standalone files is only a candidate for
+further review. Actual shard membership may differ from locator membership;
+a standalone file may not preserve every original observation, field or source
+snapshot. No deletion, pointer rewrite, history trimming, or recompression is
+authorized by this audit.
+
+Before proposing cleanup, reconcile complete shard payload membership with
+standalone records and durable locators/journals, verify every historical
+observation is preserved or independently backed up, account for public reader
+caching and crash recovery, and require a separate reversible migration plan.
+No candidate byte count is treated as verified reclaimable storage.

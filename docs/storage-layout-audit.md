@@ -23,3 +23,7 @@ standalone records and durable locators/journals, verify every historical
 observation is preserved or independently backed up, account for public reader
 caching and crash recovery, and require a separate reversible migration plan.
 No candidate byte count is treated as verified reclaimable storage.
+
+## Evidence improvements
+
+The audit separates fingerprint and discovery-order metadata where recognized, reports locator conflicts and missing targets with/without standalone files, and distinguishes exact record equality from conservative recursive structural containment. Ordered lists must match completely. A fully compared shard is counted only when all payload members have standalone files and every member fits the sample comparison limit. These measurements are diagnostic, not a deletion plan; no reclaimable byte total is asserted. Invalid listing metadata fails closed with a category-specific error without logging object keys.

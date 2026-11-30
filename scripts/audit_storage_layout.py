@@ -45,6 +45,10 @@ def category(key, p):
             return "discoveryLocatorJournals"
         if rest.startswith("discovery-journal/"):
             return "discoveryIdJournals"
+        if rest.startswith("bot-fingerprints"):
+            return "fingerprintMetadata"
+        if rest.startswith("discovery-order") or rest.startswith("discovered-ids"):
+            return "discoveryOrderMetadata"
         return "otherCrawlerMetadata"
     if key.startswith("indexes/text-search"):
         return "textSearchIndexes"
@@ -66,6 +70,18 @@ def quota_allows(status, config):
             and u["classB"]+2000+50000 < int(g.get("class_b_pause") or 6000000))
 
 
+def object_metadata(obj):
+    """Validate S3 metadata without exposing object keys or content in logs."""
+    if not isinstance(obj,dict):
+        raise RuntimeError("Invalid bucket inventory object row")
+    key,size=obj.get("Key"),obj.get("Size")
+    if not isinstance(key,str) or not key:
+        raise RuntimeError("Invalid bucket inventory object key")
+    if isinstance(size,bool) or not isinstance(size,int) or size<0:
+        raise RuntimeError("Invalid bucket inventory object size")
+    return key,int(size)
+
+
 def inventory(store, p, max_pages=MAX_LIST_PAGES):
     categories=defaultdict(lambda: {"objects":0,"bytes":0})
     bots=set()
@@ -84,9 +100,7 @@ def inventory(store, p, max_pages=MAX_LIST_PAGES):
         page=store.s3.list_objects_v2(**args)
         pages+=1
         for obj in page.get("Contents") or []:
-            key,size=obj.get("Key"),obj.get("Size")
-            if not isinstance(key,str) or not key or type(size) is not int or size<0:
-                raise RuntimeError("Invalid bucket inventory object metadata")
+            key,size=object_metadata(obj)
             label=category(key,p)
             categories[label]["objects"]+=1
             categories[label]["bytes"]+=size
@@ -108,26 +122,35 @@ def inventory(store, p, max_pages=MAX_LIST_PAGES):
         if not isinstance(token,str) or not token or token in tokens:
             raise RuntimeError("Bucket inventory continuation token missing or repeated")
         tokens.add(token)
+    if sum(x["bytes"] for x in categories.values())!=total_bytes or sum(x["objects"] for x in categories.values())!=total_objects:
+        raise RuntimeError("Storage category totals do not reconcile")
     return {"categories":dict(sorted(categories.items())), "objects":total_objects,
             "bytes":total_bytes,"listPages":pages},bots,shards,locators,journals
 
 
-def read_locators(store, locators, journals, shards, p):
+def read_locators(store, locators, journals, shards, p, standalone_ids=()):
     """Aggregate live references from both locator files and pending journals."""
     refs=defaultdict(set)
     missing_shard_refs=0
     invalid=0
     invalid_files=0
     journal_shards=set()
+    absent_with_standalone=0
+    targets_by_id={}
+    conflicting_ids=set()
     def add(bid,key,expected_prefix=None):
-        nonlocal missing_shard_refs,invalid
+        nonlocal missing_shard_refs,invalid,absent_with_standalone
         if (not isinstance(bid,str) or not UUID.fullmatch(bid)
                 or (expected_prefix is not None and not bid.startswith(expected_prefix))
                 or not isinstance(key,str) or not key.startswith(p["discovery_shard_prefix"])):
             invalid+=1
             return
+        prior=targets_by_id.setdefault(bid,key)
+        if prior!=key:
+            conflicting_ids.add(bid)
         if key not in shards:
             missing_shard_refs+=1
+            absent_with_standalone+=int(bid in standalone_ids)
             return
         refs[key].add(bid)
     for key in sorted(locators):
@@ -153,7 +176,11 @@ def read_locators(store, locators, journals, shards, p):
     stats={"locatorFiles":len(locators),"journalFiles":len(journals),
            "journalsRead":len(examined_journals),"invalidFiles":invalid_files,
            "invalidReferenceRows":invalid,"referencesToAbsentShards":missing_shard_refs,
-           "allListedLocatorFilesReadable":invalid_files==0 and invalid==0 and len(examined_journals)==len(journals)}
+           "referencesToAbsentShardsWithStandalone":absent_with_standalone,
+           "referencesToAbsentShardsWithoutStandalone":missing_shard_refs-absent_with_standalone,
+           "distinctReferencedIds":len(targets_by_id),"idsWithConflictingShardTargets":len(conflicting_ids),
+           "allListedLocatorFilesReadable":invalid_files==0 and invalid==0 and len(examined_journals)==len(journals),
+           "referenceConsistencyVerified":invalid_files==0 and invalid==0 and missing_shard_refs==0 and not conflicting_ids and len(examined_journals)==len(journals)}
     return refs,journal_shards,stats
 
 
@@ -179,6 +206,17 @@ def locator_groups(shards, refs, bots, journal_shards):
 
 def stable_sample(keys, limit):
     return sorted(keys,key=lambda k:hashlib.sha256(("storage-audit-v1:"+k).encode()).digest())[:limit]
+
+
+def structurally_contains(new, old):
+    """Strict recursive preservation check; lists must match in order and full.
+    This is only a structural signal, never a historical-equivalence proof.
+    """
+    if isinstance(old,dict):
+        return isinstance(new,dict) and all(k in new and structurally_contains(new[k],v) for k,v in old.items())
+    if isinstance(old,list):
+        return isinstance(new,list) and len(new)==len(old) and all(structurally_contains(a,b) for a,b in zip(new,old))
+    return type(new) is type(old) and new==old
 
 
 def sample_shards(store, groups, shards, refs, bots):
@@ -207,15 +245,28 @@ def sample_shards(store, groups, shards, refs, bots):
             if ids and ids==materialized:
                 c["allActualMembersHaveStandaloneShards"]+=1
                 c["allActualMembersHaveStandaloneShardBytes"]+=shards[key]
-            for bid in stable_sample(materialized,RECORD_SAMPLES_PER_SHARD):
+            selected=stable_sample(materialized,RECORD_SAMPLES_PER_SHARD)
+            preserved=0
+            for bid in selected:
                 c["recordComparisonsAttempted"]+=1
                 standalone=store.get_json(store.bot_key(bid),None)
                 if not isinstance(standalone,dict) or standalone.get("id")!=bid:
                     c["standaloneUnreadable"]+=1
                 elif standalone==row["records"][bid]:
                     c["exactRecordMatches"]+=1
+                    preserved+=1
                 else:
                     c["differentRecordsRequireHistoryReview"]+=1
+                    if structurally_contains(standalone,row["records"][bid]):
+                        c["structurallyContainedDifferentRecords"]+=1
+                        preserved+=1
+                    else:
+                        c["originalStructureNotFullyPresent"]+=1
+            if ids and ids==materialized and len(selected)==len(ids):
+                c["fullyComparedShardBodies"]+=1
+                if preserved==len(ids):
+                    c["fullyComparedStructurallyPreservedShards"]+=1
+                    c["fullyComparedStructurallyPreservedShardBytes"]+=shards[key]
         output[label]=dict(c)
     return output
 
@@ -223,7 +274,7 @@ def sample_shards(store, groups, shards, refs, bots):
 def audit(store,config):
     p=prefixes(config)
     layout,bots,shards,locators,journals=inventory(store,p)
-    refs,journal_shards,locator_stats=read_locators(store,locators,journals,shards,p)
+    refs,journal_shards,locator_stats=read_locators(store,locators,journals,shards,p,bots)
     groups,overlap=locator_groups(shards,refs,bots,journal_shards)
     return {"schemaVersion":1,"status":"completed","generatedAt":datetime.now(timezone.utc).isoformat(),
             "readOnly":True,"layout":layout,"canonicalStandaloneBotObjects":len(bots),
@@ -235,6 +286,8 @@ def audit(store,config):
                 "Locator overlap is not proof of full shard membership or historical equivalence.",
                 "Actual shard membership and exact-record equality are bounded deterministic samples, not a complete proof.",
                 "Different records require history/provenance review; difference alone does not establish data loss.",
+                "Structural containment requires equal scalar values and ordered lists; it is a conservative signal, not proof of equivalent history or safe deletion.",
+                "Fully compared shard counts apply only to sampled shards whose entire membership fits the comparison cap.",
                 "Bytes in overlapping shards are exposure for investigation, not verified reclaimable bytes. No deletion or rewrite performed."]}
 
 

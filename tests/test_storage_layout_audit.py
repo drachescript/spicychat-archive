@@ -2,7 +2,7 @@ import sys
 import unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from audit_storage_layout import audit, inventory, prefixes, quota_allows
+from audit_storage_layout import audit, inventory, prefixes, quota_allows, object_metadata, structurally_contains, read_locators
 
 A="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 B="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
@@ -24,11 +24,12 @@ class Store:
 class StorageLayoutTests(unittest.TestCase):
     def test_overlap_and_actual_members_are_separate(self):
         a={"id":A,"firstSeenAt":"old"};b={"id":B};c={"id":C}
-        s=Store([{"Contents":[{"Key":f"bots/aa/{A}.json","Size":10},
-            {"Key":S1,"Size":30},{"Key":S2,"Size":40},{"Key":S3,"Size":50},
-            {"Key":"indexes/discovery/aa.json","Size":5},
-            {"Key":"indexes/discovery/bb.json","Size":6},
-            {"Key":"media/aa/example.webp","Size":100}],"IsTruncated":False}],
+        pairs=[(f"bots/aa/{A}.json",10),(S1,30),(S2,40),(S3,50),
+               ("indexes/discovery/aa.json",5),("indexes/discovery/bb.json",6),
+               ("media/aa/example.webp",100)]
+        entries=[dict(Key=key,Size=size) for key,size in pairs]
+        self.assertEqual(sum(object_metadata(row)[1] for row in entries),241)
+        s=Store([{"Contents":entries,"IsTruncated":False}],
             {"indexes/discovery/aa.json":{"schemaVersion":1,"prefix":"aa","count":1,"bots":{A:S1}},
              "indexes/discovery/bb.json":{"schemaVersion":1,"prefix":"bb","count":1,"bots":{B:S2}},
              S1:{"schemaVersion":1,"count":2,"records":{A:a,C:c}},
@@ -43,6 +44,7 @@ class StorageLayoutTests(unittest.TestCase):
         self.assertEqual(group["actualMembersWithoutLocatorToThisShard"],1)
         self.assertEqual(group.get("allActualMembersHaveStandaloneShards",0),0)
         self.assertEqual(group["differentRecordsRequireHistoryReview"],1)
+        self.assertEqual(group["structurallyContainedDifferentRecords"],1)
         self.assertNotIn(A,str(r))
         self.assertTrue(r["readOnly"])
     def test_incomplete_listing_fails(self):
@@ -54,3 +56,24 @@ class StorageLayoutTests(unittest.TestCase):
         self.assertTrue(quota_allows(status,{}))
         status["usage"]["classA"]=940000
         self.assertFalse(quota_allows(status,{}))
+
+    def test_invalid_metadata_is_rejected_without_leaking_keys(self):
+        for row in ({"Key":"secret","Size":True},{"Key":"secret","Size":-1},
+                    {"Key":"secret","Size":"10"},{"Key":"secret"}, {"Size":10},None):
+            with self.subTest(row=row):
+                with self.assertRaises(RuntimeError) as e:object_metadata(row)
+                self.assertNotIn("secret",str(e.exception))
+    def test_structural_containment_is_conservative(self):
+        self.assertTrue(structurally_contains({"a":{"b":1,"c":2}},{"a":{"b":1}}))
+        self.assertFalse(structurally_contains({"a":[1,2]},{"a":[1]}))
+        self.assertFalse(structurally_contains({"a":True},{"a":1}))
+        self.assertFalse(structurally_contains({"a":2},{"a":1}))
+    def test_locator_conflict_and_missing_target_are_not_consistent(self):
+        loc="indexes/discovery/aa.json"
+        journal="_meta/discovery-locator-journal/j.json"
+        store=Store([], {loc:{"schemaVersion":1,"prefix":"aa","count":1,"bots":{A:S1}},
+                         journal:{"schemaVersion":1,"ids":[A],"shard":S2}})
+        _,_,r=read_locators(store,[loc],[journal],{S1:30},prefixes({}),{A})
+        self.assertEqual(r["idsWithConflictingShardTargets"],1)
+        self.assertEqual(r["referencesToAbsentShardsWithStandalone"],1)
+        self.assertFalse(r["referenceConsistencyVerified"])

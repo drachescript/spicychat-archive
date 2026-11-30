@@ -10,14 +10,14 @@ C="cccccccc-cccc-4ccc-8ccc-cccccccccccc"
 S1="discovery/shards/day/one.json"
 S2="discovery/shards/day/two.json"
 S3="discovery/shards/day/three.json"
-class S3:
+class FakeS3:
     def __init__(self,pages):self.pages=list(pages)
     def list_objects_v2(self,**kwargs):return self.pages.pop(0)
 
 class Store:
     bucket="test"
     def __init__(self,pages,rows=None):
-        self.s3=S3(pages);self.rows=rows or {}
+        self.s3=FakeS3(pages);self.rows=rows or {}
     def bot_key(self,bid):return f"bots/{bid[:2]}/{bid}.json"
     def get_json(self,key,default):return self.rows.get(key,default)
 

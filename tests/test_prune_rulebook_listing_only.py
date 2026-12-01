@@ -83,7 +83,7 @@ class MetadataPruneTests(unittest.TestCase):
         store.meta_prefix = "_meta"
         store._usage_lock = threading.Lock()
         store._usage = {"totalBytes": 1000, "mediaBytes": 0, "objects": 6,
-                        "month": "2026-11", "writesThisMonth": 12}
+                        "month": store._month_key(), "writesThisMonth": 12}
         store._usage_dirty_writes = 0
         store.s3 = Mock()
         store._head_size = Mock(return_value=450)

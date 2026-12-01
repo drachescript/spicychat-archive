@@ -29,3 +29,7 @@ All checksum checks must succeed. Do not delete media merely because export
 started. Removal is a separate operation after verified offsite receipt;
 it must be scoped to the exact media keys with current inventory comparison,
 not any other R2 data. The original remote image URLs may expire.
+
+## Approved removal (2026-12-01)
+
+The owner confirmed the offsite backup. The one-time removal workflow is pinned to backup run 46459955838 and artifact 15413354995 (outer ZIP SHA-256 verified before extracting the manifest). It requires the original 16,602 objects / 1,999,994,650 bytes, validates the checksum list, matches all live media keys, sizes and ETags, and checks each batch response. It uses the shared writer queue and fresh quota guard. Only `media/` objects in that approved inventory are deleted; original URL and historical metadata stay in JSON. No external writer should access the media namespace during removal. The usage ledger is reconciled after deletion, including on partial failure. Manual resume explicitly permits only an unchanged subset of that same backup, never new or modified objects. The provider's billed storage figures may lag the live object inventory.

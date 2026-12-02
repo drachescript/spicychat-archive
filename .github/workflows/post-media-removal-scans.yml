@@ -14,12 +14,9 @@ jobs:
     if: github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # The already-running removal holds this lock. Acquire it only after
-    # removal has released it; do not hold it while the dispatched scans run.
-    concurrency:
-      group: spicychat-archive-writer
-      cancel-in-progress: false
-      queue: max
+    # This coordinator only reads GitHub run receipts and dispatches workflows.
+    # It must not acquire the R2 writer lock. The successful removal receipt
+    # is its barrier; dispatched writers acquire their own FIFO lock.
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: drachescript/spicychat-archive

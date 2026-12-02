@@ -14,6 +14,7 @@ from uuid import UUID
 
 MAX_DEFINITIONS = 100
 MAX_CANDIDATES = 60
+MAX_PROFILE_REVIEWS = 12
 TOPICS = {
     "persistent-state": (5, r"\b(continuity|persistent|scene state|story state|current location|character presence|story memory|story journal|story tracking|scene tracking)\b"),
     "npc-and-agency": (5, r"\b(npc|npcs|player agency|user agency|independent characters|character autonomy|narrator|game master)\b"),
@@ -62,6 +63,32 @@ def candidate(row):
             "definitionVisibility":visibility(row),"contentSaved":row.get("contentSaved") is True,
             "topics":sorted(topics),"relevanceScore":score,
             "evidence":"public-listing-lexical-lead"}
+
+def profile_review_plan(leads, observations):
+    """Public metadata only; no receipt grants access to a private definition."""
+    portable = re.compile(r"\b(universal|general.purpose|core roleplay|continuity|world kernel|story framework|roleplay engine)\b",re.I)
+    priority=sorted(leads,key=lambda c:(
+        not bool(portable.search(c["name"])),
+        -c["relevanceScore"],c["id"]))
+    out=[]
+    for c in priority:
+        if c["contentSaved"] or c["definitionVisibility"]=="private":
+            continue
+        receipt=observations.get(c["id"])
+        state="needs-native-profile-review"
+        if isinstance(receipt,dict) and receipt.get("sourceUrl")==c["sourceUrl"] and isinstance(receipt.get("observedAt"),str) and receipt["observedAt"]:
+            value=receipt.get("outcome")
+            if value in ("shared-export-available","shared-preview-only","private-definition","profile-unavailable"):
+                state=value
+        # A newer explicit private catalog state always excludes the candidate.
+        # Observations are review leads only, never permission to fetch content.
+        out.append({"id":c["id"],"name":c["name"],"sourceUrl":c["sourceUrl"],
+                    "portableTitleHint":bool(portable.search(c["name"])),
+                    "reviewStatus":state,"catalogVisibility":c["definitionVisibility"],
+                    "nextAction":"supply-authorized-export" if state=="shared-export-available" else
+                                 "record-public-profile-evidence" if state=="needs-native-profile-review" else "no-automatic-acquisition"})
+    return out[:MAX_PROFILE_REVIEWS]
+
 
 def structural_summary(definition):
     # This is descriptive inspection, not native schema validation.
@@ -130,7 +157,7 @@ def reliability(definition, receipt):
             result[key]={"status":item["status"],"basis":"curated-version-matched-receipt"}
     return result
 
-def report(store, index, receipts, *, max_definitions=MAX_DEFINITIONS):
+def report(store, index, receipts, *, max_definitions=MAX_DEFINITIONS, profile_observations=None):
     from rulebook_archive import rulebook_key, has_saved_public_rule_content
     if not isinstance(index,dict) or index.get("lastScanComplete") is not True or not isinstance(index.get("rulebooks"),list):
         raise ValueError("Complete public Rulebook catalog required")
@@ -172,6 +199,7 @@ def report(store, index, receipts, *, max_definitions=MAX_DEFINITIONS):
                         "definitionCap":max_definitions,"candidateLeads":len(leads),
                         "returnedCandidateLeads":min(MAX_CANDIDATES,len(leads))},
             "candidates":leads[:MAX_CANDIDATES],"definitionObservations":samples,
+            "profileReviewQueue":profile_review_plan(leads,profile_observations or {}),
             "limitations":["Listing matches are research leads, not a quality ranking or proof of shared content.",
                            "Unknown visibility is never permission to retrieve a definition.",
                            "Only current-public explicitly shared saved content is inspected; historical/private definitions are excluded.",
@@ -201,7 +229,10 @@ def main():
     receipt_data=json.loads((BASE/"data/rulebook-research-evidence.json").read_text())
     if receipt_data.get("schemaVersion")!=1 or not isinstance(receipt_data.get("receipts"),dict):
         raise ValueError("Invalid curated evidence file")
-    result=report(store,index,receipt_data["receipts"])
+    profiles=receipt_data.get("profileObservations",{})
+    if not isinstance(profiles,dict):
+        raise ValueError("Invalid profile observations")
+    result=report(store,index,receipt_data["receipts"],profile_observations=profiles)
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(result["coverage"],indent=2),flush=True)

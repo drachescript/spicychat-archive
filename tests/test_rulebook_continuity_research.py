@@ -51,3 +51,13 @@ class RulebookResearchTests(unittest.TestCase):
         self.assertEqual(s["alwaysActiveInstructionCoverage"],"not-evaluated")
     def test_partial_index_rejected(self):
         with self.assertRaises(ValueError):r.report(Mock(),{"lastScanComplete":False,"rulebooks":[]},{})
+
+    def test_profile_review_prioritizes_portable_and_never_authorizes_fetch(self):
+        a=r.candidate({**listing(A,"unknown",False),"name":"Universal Roleplay Engine"})
+        b=r.candidate({**listing(B,"unknown",False),"name":"Character romance"})
+        evidence={A:{"sourceUrl":a["sourceUrl"],"observedAt":"2026-12-02","outcome":"shared-export-available"}}
+        plan=r.profile_review_plan([b,a],evidence)
+        self.assertEqual(plan[0]["id"],A)
+        self.assertEqual(plan[0]["nextAction"],"supply-authorized-export")
+        self.assertEqual(plan[1]["reviewStatus"],"needs-native-profile-review")
+        self.assertEqual(r.profile_review_plan([a],{A:{**evidence[A],"sourceUrl":"https://wrong.example"}})[0]["reviewStatus"],"needs-native-profile-review")

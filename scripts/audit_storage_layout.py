@@ -18,8 +18,8 @@ import re
 
 MAX_LIST_PAGES = 2400
 MAX_JOURNALS = 128
-SAMPLES_PER_GROUP = 12
-RECORD_SAMPLES_PER_SHARD = 4
+SAMPLES_PER_GROUP = 20
+RECORD_SAMPLES_PER_SHARD = 8
 UUID = re.compile(r"^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
 HEX = re.compile(r"^[0-9a-f]{2}\.json$")
 
@@ -319,11 +319,46 @@ def sample_shards(store, groups, shards, refs, bots):
     return output
 
 
+def snapshot_roundtrip_evidence(value):
+    """Measure a reversible in-memory snapshot-table representation.
+    Preserve all version metadata, ordering and repeated observations.
+    Never save this representation or change the live record schema.
+    """
+    versions=value.get("versions")
+    if not isinstance(versions,list) or not versions or any(not isinstance(v,dict) or "snapshot" not in v for v in versions):
+        return {}
+    if "_researchSnapshotTable" in value or any("_researchSnapshotRef" in v for v in versions):
+        return {"snapshotRoundtripSkipped":1}
+    table=[]
+    lookup={}
+    encoded=[]
+    for version in versions:
+        raw=json.dumps(version["snapshot"],sort_keys=True,ensure_ascii=False,separators=(",",":"),allow_nan=False)
+        if raw not in lookup:
+            lookup[raw]=len(table)
+            table.append(version["snapshot"])
+        encoded.append({**{k:v for k,v in version.items() if k!="snapshot"},"_researchSnapshotRef":lookup[raw]})
+    compact={**value,"versions":encoded,"_researchSnapshotTable":table}
+    restored={k:v for k,v in compact.items() if k!="_researchSnapshotTable"}
+    restored["versions"]=[{**{k:v for k,v in row.items() if k!="_researchSnapshotRef"},"snapshot":table[row["_researchSnapshotRef"]]} for row in encoded]
+    def canonical(v):
+        return json.dumps(v,sort_keys=True,ensure_ascii=False,separators=(",",":"),allow_nan=False)
+    if canonical(restored)!=canonical(value):
+        raise RuntimeError("Snapshot table roundtrip lost data")
+    original=len(gzip.compress(canonical(value).encode(),compresslevel=6,mtime=0))
+    proposed=len(gzip.compress(canonical(compact).encode(),compresslevel=6,mtime=0))
+    return {"snapshotRoundtripVerified":1,"snapshotRoundtripVersions":len(versions),
+            "snapshotRoundtripUniqueSnapshots":len(table),
+            "snapshotOriginalGzip6Bytes":original,"snapshotTableGzip6Bytes":proposed,
+            "snapshotTablePositiveReductionBytes":max(0,original-proposed),
+            "snapshotTableGrowthBytes":max(0,proposed-original)}
+
+
 def sample_other_objects(store,samples):
     result={}
     for label,objects in sorted(samples.items()):
         sizes=dict(objects)
-        keys=stable_sample(sizes,8)
+        keys=stable_sample(sizes,24 if label=="lorebookObjects" else 8)
         c=Counter(selectedObjects=len(keys))
         for key in keys:
             c["listedBytes"]+=sizes[key]
@@ -338,6 +373,7 @@ def sample_other_objects(store,samples):
             c["readableObjects"]+=1
             c.update(compression_evidence(value))
             if label=="lorebookObjects" and isinstance(value,dict):
+                c.update(snapshot_roundtrip_evidence(value))
                 versions=value.get("versions")
                 if isinstance(versions,list):
                     c["versionSnapshots"]+=len(versions)
@@ -368,6 +404,7 @@ def audit(store,config):
                 "Fully compared shard counts apply only to sampled shards whose entire membership fits the comparison cap.",
                 "Historical matches are same-path lastKnown or fieldHistory values only; source and timestamp equivalence are not established.",
                 "Compression figures compare synthetic re-encoding in memory; no object is rewritten and sampled results are not bucket-wide savings estimates.",
+                "Lorebook snapshot-table roundtrip compares canonical JSON with every version and its metadata intact; it is a prototype, not a reader-compatible migration.",
                 "Media key shapes inventory binary objects only; no object deletion or URL reachability test is performed.",
                 "Bytes in overlapping shards are exposure for investigation, not verified reclaimable bytes. No deletion or rewrite performed."]}
 

@@ -10,6 +10,7 @@ on:
       - "scripts/character_optimization_research.py"
       - "scripts/publish_character_optimization.py"
       - "requirements-research.txt"
+      - ".github/character-optimization-research-trigger.txt"
 permissions:
   contents: write
 concurrency:

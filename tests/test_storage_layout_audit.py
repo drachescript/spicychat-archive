@@ -87,3 +87,17 @@ class StorageLayoutTests(unittest.TestCase):
         self.assertEqual(c["originalFieldsInSamePathHistory"],1)
         self.assertEqual(c["originalFieldsWithoutExactEvidence"],1)
         self.assertGreater(compression_evidence(old)["gzip6Bytes"],0)
+
+    def test_snapshot_table_roundtrip_preserves_repeated_observations(self):
+        from audit_storage_layout import snapshot_roundtrip_evidence
+        row={"versions":[{"at":"one","source":"a","snapshot":{"entries":["same"]}},
+                         {"at":"two","source":"b","snapshot":{"entries":["same"]}},
+                         {"at":"three","source":"a","snapshot":{"entries":["different"]}}],"history":[{"at":"one"}]}
+        import copy
+        before=copy.deepcopy(row)
+        result=snapshot_roundtrip_evidence(row)
+        self.assertEqual(result["snapshotRoundtripVerified"],1)
+        self.assertEqual(result["snapshotRoundtripVersions"],3)
+        self.assertEqual(result["snapshotRoundtripUniqueSnapshots"],2)
+        self.assertEqual(row,before)
+        self.assertEqual(snapshot_roundtrip_evidence({"versions":[{}]}),{})

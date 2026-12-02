@@ -15,6 +15,7 @@ from uuid import UUID
 MAX_DEFINITIONS = 100
 MAX_CANDIDATES = 60
 MAX_PROFILE_REVIEWS = 12
+PRIORITY_IDS = ["4719254d-079e-5912-b9ca-0265fb398f76","52b55972-47ff-5215-92fc-12beb0ab27f1","0bbbe559-ce37-5de0-9412-7432a1c7dab2","a2855afd-f890-5d5a-bb55-b5fbcf73306c","1b626c0c-5c19-50d1-99f8-778eed592723"]
 TOPICS = {
     "persistent-state": (5, r"\b(continuity|persistent|scene state|story state|current location|character presence|story memory|story journal|story tracking|scene tracking)\b"),
     "npc-and-agency": (5, r"\b(npc|npcs|player agency|user agency|independent characters|character autonomy|narrator|game master)\b"),
@@ -56,7 +57,7 @@ def candidate(row):
         if meter.get("kind")=="text" and "text-meter" not in topics:
             topics.append("text-meter")
     score=sum(TOPICS[t][0] for t in topics)
-    if score<3:
+    if score<3 and row["id"] not in PRIORITY_IDS:
         return None
     return {"id":row["id"],"name":str(row.get("name") or "")[:200],
             "sourceUrl":"https://spicychat.ai/rulebook/"+row["id"],
@@ -67,7 +68,9 @@ def candidate(row):
 def profile_review_plan(leads, observations):
     """Public metadata only; no receipt grants access to a private definition."""
     portable = re.compile(r"\b(universal|general.purpose|core roleplay|continuity|world kernel|story framework|roleplay engine)\b",re.I)
+    priority_order={id:i for i,id in enumerate(PRIORITY_IDS)}
     priority=sorted(leads,key=lambda c:(
+        priority_order.get(c["id"],len(PRIORITY_IDS)),
         not bool(portable.search(c["name"])),
         -c["relevanceScore"],c["id"]))
     out=[]
@@ -106,6 +109,9 @@ def structural_summary(definition):
         counts["tellModelEnabled"]+=int(meter.get("tellModel") is True)
         if kind=="text":
             counts["textTellModelEnabled"]+=int(meter.get("tellModel") is True)
+            counts["textMetersWithDetectionHint"]+=int(isinstance(meter.get("detectHint"),str) and bool(meter["detectHint"].strip()))
+            counts["textMetersExplicitlyPlayerEditable"]+=int(meter.get("userEditable") is True)
+            counts["textMetersWithExplicitAiFlag"]+=int(isinstance(meter.get("ai"),dict) and type(meter["ai"].get("on")) is bool)
         for key in ("raises","lowers"):
             for value in meter.get(key,[]) if isinstance(meter.get(key),list) else []:
                 add_text(value,hints)
@@ -136,9 +142,14 @@ def structural_summary(definition):
     counts["repeatedExactInfluenceTexts"]=len(influence)-len(set(influence))
     counts["movementOrHintTextFields"]=len(hints)
     lengths=[len(t) for t in influence]
+    unique_chars=sum(len(t) for t in set(influence))
     return {"meters":len(meters),"meterTypes":dict(sorted(types.items())),
             "counts":dict(sorted(counts.items())),
-            "influenceTextCharacters":{"total":sum(lengths),"max":max(lengths,default=0)},
+            "definitionCanonicalJsonBytes":len(json.dumps(definition,sort_keys=True,ensure_ascii=False,separators=(",",":")).encode()),
+            "influenceTextCharacters":{"total":sum(lengths),"max":max(lengths,default=0),"unique":unique_chars,"exactDuplicateCharacters":sum(lengths)-unique_chars},
+            "movementOrHintCharacters":sum(len(t) for t in hints),
+            "nativeActivePromptTokens":None,
+            "nativeActivePromptMeasurementStatus":"not-observed",
             "topicsFromDefinitionText":sorted(matches(" ".join(influence+hints))),
             "alwaysActiveInstructionCoverage":"not-evaluated"}
 
@@ -168,7 +179,8 @@ def report(store, index, receipts, *, max_definitions=MAX_DEFINITIONS, profile_o
     if index.get("publicNow")!=len(public) or index.get("totalListingsObserved")!=len(catalog):
         raise ValueError("Catalog counts do not reconcile")
     leads=[c for r in public if (c:=candidate(r)) is not None]
-    leads.sort(key=lambda c:(-c["relevanceScore"],c["definitionVisibility"]!="shared",c["id"]))
+    priority_order={id:i for i,id in enumerate(PRIORITY_IDS)}
+    leads.sort(key=lambda c:(priority_order.get(c["id"],len(PRIORITY_IDS)),-c["relevanceScore"],c["definitionVisibility"]!="shared",c["id"]))
     eligible=[r for r in public if visibility(r)=="shared" and r.get("contentSaved") is True]
     eligible.sort(key=lambda r:r["id"])
     samples=[]
@@ -200,6 +212,11 @@ def report(store, index, receipts, *, max_definitions=MAX_DEFINITIONS, profile_o
                         "returnedCandidateLeads":min(MAX_CANDIDATES,len(leads))},
             "candidates":leads[:MAX_CANDIDATES],"definitionObservations":samples,
             "profileReviewQueue":profile_review_plan(leads,profile_observations or {}),
+            "researchPlan":{"contract":"archive.rulebook-continuity-research-plan.v1","path":"data/rulebook-continuity-research-plan.json","baseline":"v2.3 unchanged"},
+            "priorityCandidateStatus":[{"id":id,"catalogStatus":next((r.get("status","unknown") for r in catalog if r["id"]==id),"not-in-catalog"),
+                "catalogVisibility":next((visibility(r) for r in catalog if r["id"]==id),"unknown"),
+                "savedContentFlag":any(r["id"]==id and r.get("contentSaved") is True for r in catalog),
+                "definitionInspected":any(v["id"]==id for v in samples)} for id in PRIORITY_IDS],
             "limitations":["Listing matches are research leads, not a quality ranking or proof of shared content.",
                            "Unknown visibility is never permission to retrieve a definition.",
                            "Only current-public explicitly shared saved content is inspected; historical/private definitions are excluded.",

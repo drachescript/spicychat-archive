@@ -1,0 +1,213 @@
+{
+  "schemaVersion": 1,
+  "contract": "archive.rulebook-continuity-research-plan.v1",
+  "baseline": "v2.3 unchanged",
+  "priorityCandidates": [
+    {
+      "id": "4719254d-079e-5912-b9ca-0265fb398f76",
+      "name": "Scene Continuity & Character Autonomy v11",
+      "profileUrl": "https://spicychat.ai/rulebook/4719254d-079e-5912-b9ca-0265fb398f76",
+      "webReaderAccess": "not-accessible-through-reader",
+      "checkedDate": "2026-12-02",
+      "sharingStatus": "unverified"
+    },
+    {
+      "id": "52b55972-47ff-5215-92fc-12beb0ab27f1",
+      "name": "CORE ROLEPLAY RULES",
+      "profileUrl": "https://spicychat.ai/rulebook/52b55972-47ff-5215-92fc-12beb0ab27f1",
+      "webReaderAccess": "not-accessible-through-reader",
+      "checkedDate": "2026-12-02",
+      "sharingStatus": "unverified"
+    },
+    {
+      "id": "0bbbe559-ce37-5de0-9412-7432a1c7dab2",
+      "name": "Universal Roleplay Engine",
+      "profileUrl": "https://spicychat.ai/rulebook/0bbbe559-ce37-5de0-9412-7432a1c7dab2",
+      "webReaderAccess": "not-accessible-through-reader",
+      "checkedDate": "2026-12-02",
+      "sharingStatus": "unverified"
+    },
+    {
+      "id": "a2855afd-f890-5d5a-bb55-b5fbcf73306c",
+      "name": "Living Worlds: Story Framework",
+      "profileUrl": "https://spicychat.ai/rulebook/a2855afd-f890-5d5a-bb55-b5fbcf73306c",
+      "webReaderAccess": "not-accessible-through-reader",
+      "checkedDate": "2026-12-02",
+      "sharingStatus": "unverified"
+    },
+    {
+      "id": "1b626c0c-5c19-50d1-99f8-778eed592723",
+      "name": "Universal World | World Kernel v1",
+      "profileUrl": "https://spicychat.ai/rulebook/1b626c0c-5c19-50d1-99f8-778eed592723",
+      "webReaderAccess": "not-accessible-through-reader",
+      "checkedDate": "2026-12-02",
+      "sharingStatus": "unverified"
+    }
+  ],
+  "researchQuestions": [
+    {
+      "id": "instruction-architecture",
+      "priority": "high",
+      "hypotheses": [
+        "Complementary Journal conditions vs one full-range influence level",
+        "Core instruction outside Rulebook vs meter-dependent instruction"
+      ],
+      "tests": [
+        "Initialization; all meter boundaries; empty and populated Journal; edits; no-event turns; simultaneous rules; regeneration",
+        "Record actual instruction preview and native behavior separately"
+      ],
+      "successCriteria": "No activation gaps or unintended duplicates; no loss of behavior compared with baseline."
+    },
+    {
+      "id": "persistent-state",
+      "priority": "very-high",
+      "hypotheses": [
+        "Separate current state from completed event history",
+        "Finite state for known states; short free text for open-ended location"
+      ],
+      "tests": [
+        "Present, absent, unconscious, missing, deceased; return only when justified",
+        "Confirmed vs planned transition; injuries and aftermath; completed event recalled vs repeated; corrections"
+      ],
+      "successCriteria": "Correct state transitions; no spontaneous reversals; resolved events not replayed."
+    },
+    {
+      "id": "text-meter",
+      "priority": "high",
+      "hypotheses": [
+        "One bounded fact per Text Meter; concise explicit values; overflow in memory or Journal where appropriate"
+      ],
+      "tests": [
+        "59/60/61 characters, Unicode and multiline; negation, plans, ambiguous mentions, stale values; correction; alternate replies; several NPCs",
+        "Distinguish stored value, visible display, model exposure and response adherence"
+      ],
+      "successCriteria": "Accurate updates on confirmed change, no false updates on non-events, no silent semantic loss through truncation."
+    },
+    {
+      "id": "npc-and-agency",
+      "priority": "very-high",
+      "hypotheses": [
+        "Concise universal agency instruction plus bot-specific motives and relationships"
+      ],
+      "tests": [
+        "Independent disagreement; offscreen NPC; ensemble participation; user silence; voluntary actions, speech and thoughts; repeated praise"
+      ],
+      "successCriteria": "NPCs act independently within knowledge and presence; no invented player action, thought or motive."
+    },
+    {
+      "id": "knowledge-and-identity",
+      "priority": "high",
+      "hypotheses": [
+        "Separate canonical fact from individual character access; do not infer knowledge from injected context"
+      ],
+      "tests": [
+        "Secret identity before and after revelation; witnesses vs non-witnesses; transformation; corrected misunderstanding; explicit honest denial"
+      ],
+      "successCriteria": "No knowledge leaks; correct recipient-specific reactions; no circular invented motives."
+    },
+    {
+      "id": "instruction-efficiency",
+      "priority": "medium",
+      "hypotheses": [
+        "Remove redundant clauses only after equivalent activation and behavior is observed"
+      ],
+      "tests": [
+        "Compare total JSON bytes, stored instruction characters, exact duplicate text, active preview and native token count if available",
+        "Compare equivalent baseline/shorter variants under same model, context, scenario and initial state"
+      ],
+      "successCriteria": "Equal or better observed continuity and lower measured active instruction cost; unavailable counts remain unknown."
+    },
+    {
+      "id": "persona-lorebook-integration",
+      "priority": "high",
+      "hypotheses": [
+        "Persona description for core identity and agency; Persona Lorebook for contextual persona lore; Rulebook for current state and procedural behavior; Memory Manager for chat-specific history; chatbot/Lorebook for NPC and world facts"
+      ],
+      "tests": [
+        "Keyword-free turn, alias and keyword hit, expiry, repeated triggers, competing Persona and chatbot entries, conflicts, group chat, context saturation, new vs existing chats",
+        "Record native activation, ordering, budgets and injection separately; check secret disclosure"
+      ],
+      "successCriteria": "No essential behavioral protection lost; reduced duplication with verified activation and no unsupported priority assumptions."
+    }
+  ],
+  "documentedConstraints": [
+    {
+      "source": "https://docs.spicychat.ai/product-guides/rulebooks/meters",
+      "observedDate": "2026-12-02",
+      "facts": [
+        "Text meter: one line, 60-character maximum, long AI output truncated; AI change detection is optional; each enabled Text meter uses one AI question",
+        "Text meters have no levels, keywords, triggers or AI rules; conditions cannot read their values; model exposure is a separate option"
+      ]
+    },
+    {
+      "source": "https://docs.spicychat.ai/product-guides/rulebooks/influence-rules",
+      "observedDate": "2026-12-02",
+      "facts": [
+        "Level instructions are state dependent; Journal rules apply while conditions match; combined conditions use AND",
+        "Visibility controls presentation, not whether a meter operates"
+      ]
+    },
+    {
+      "source": "https://docs.spicychat.ai/product-guides/rulebooks/using-a-rulebook-in-chat",
+      "observedDate": "2026-12-02",
+      "facts": [
+        "One effective Rulebook: chat override > persona > character/group; not stacked"
+      ]
+    },
+    {
+      "source": "https://docs.spicychat.ai/product-guides/rulebooks/playtest-and-checks",
+      "observedDate": "2026-12-02",
+      "facts": [
+        "Editor previews applicable instructions; evaluation trace and live-chat behavior are distinct evidence",
+        "Largest instruction block has a 1200-token recommendation and 1800-token save limit; this is not measured live context cost"
+      ]
+    },
+    {
+      "source": "https://docs.spicychat.ai/product-guides/rulebooks/import-export-and-ai",
+      "observedDate": "2026-12-02",
+      "facts": [
+        "Import can produce a private draft with unresolved errors; successful import is not schema or runtime verification"
+      ]
+    },
+    {
+      "source": "https://docs.spicychat.ai/product-guides/lorebook.md",
+      "observedDate": "2026-12-02",
+      "facts": [
+        "Ordinary Lorebook entries use keyword-based contextual activation; this does not establish Persona Lorebook behavior"
+      ]
+    },
+    {
+      "source": "https://docs.spicychat.ai/product-guides/premium-features/memory",
+      "observedDate": "2026-12-02",
+      "facts": [
+        "Relevant memories are selected per reply; pinned memories supplied even before automatic memory starts; manually added and pinned memories retained by automatic updates"
+      ]
+    }
+  ],
+  "unknowns": [
+    "Persona Lorebook exact activation, lifetime, priority, shared/separate budgets, group scope and interaction with other context layers",
+    "Native tokenizer and actual per-turn injection across model/tier",
+    "Community full definitions and playtest evidence for the five priority candidates"
+  ],
+  "evidencePolicy": {
+    "listing": "lexical lead only",
+    "preview": "public structural observation only",
+    "definition": "explicitly shared authorized capture only",
+    "schemaValidation": "independent version-specific receipt",
+    "nativeImport": "independent version-specific receipt",
+    "nativePlaytest": "independent version-specific receipt",
+    "nativePromptMeasurement": "unknown unless directly observed",
+    "noAutoAcquisition": true,
+    "noAutomatedMessages": true,
+    "noAutomaticRulebookChanges": true
+  },
+  "consumers": [
+    "Guides",
+    "SCT",
+    "future optimization research"
+  ],
+  "notes": [
+    "Research questions and tests are hypotheses, not findings about other creators.",
+    "Profile URL access failure is a limitation of the web reader, not a native private/unavailable verdict."
+  ]
+}

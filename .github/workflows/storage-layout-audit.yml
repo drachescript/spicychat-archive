@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "scripts/audit_storage_layout.py"
+      - "scripts/storage_r2.py"
+      - "tests/test_r2_read_retry.py"
       - ".github/workflows/storage-layout-audit.yml"
 permissions:
   contents: read
@@ -31,7 +33,9 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
       - name: Test read-only audit
-        run: python -m unittest discover -s tests -p test_storage_layout_audit.py -v
+        run: |
+          python -m unittest discover -s tests -p test_storage_layout_audit.py -v
+          python -m unittest discover -s tests -p test_r2_read_retry.py -v
       - name: Fresh R2 quota check
         id: guard
         run: python scripts/r2_guard_adaptive.py --github-output "$GITHUB_OUTPUT" --status-file "$RUNNER_TEMP/storage-layout-quota.json"

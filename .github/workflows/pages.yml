@@ -169,17 +169,32 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for attempt in {1..12}; do
-            if count="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "github-pages" and .expired == false)] | length' 2>/dev/null)"; then
-              if [[ "$count" =~ ^[0-9]+$ ]] && (( count > 0 )); then
-                echo "GitHub Pages artifact is registered (attempt $attempt)."
+          # A single positive response is not enough: deploy-pages may hit a
+          # different backend that still reports zero artifacts. Require a
+          # stable, unique artifact ID across four spaced observations.
+          previous=""
+          stable=0
+          for attempt in {1..24}; do
+            id="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "github-pages" and .expired == false)] | if length == 1 then .[0].id else empty end' 2>/dev/null || true)"
+            if [[ "$id" =~ ^[0-9]+$ ]]; then
+              if [[ "$id" == "$previous" ]]; then
+                stable=$((stable + 1))
+              else
+                stable=1
+                previous="$id"
+              fi
+              if (( stable >= 4 )); then
+                echo "GitHub Pages artifact $id remained visible across four checks."
                 exit 0
               fi
+            else
+              previous=""
+              stable=0
             fi
-            echo "Pages artifact upload succeeded; waiting for GitHub artifact listing (attempt $attempt/12)."
+            echo "Waiting for stable Pages artifact visibility (attempt $attempt/24, stable $stable/4)."
             sleep 5
           done
-          echo "::error::Uploaded Pages artifact is not visible to GitHub's artifact API after retries."
+          echo "::error::Uploaded Pages artifact did not achieve stable visibility; refusing deployment."
           exit 1
 
       - name: Deploy to GitHub Pages

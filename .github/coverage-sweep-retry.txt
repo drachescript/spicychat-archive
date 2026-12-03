@@ -5,3 +5,5 @@
 2026-11-30: user-requested continuation after six successful coverage batches. Run another explicit guarded six-batch campaign; keep previous cursors, fresh quota checks, writer lock, and independent deletion verification. Recurring maintenance is separately limited to one daily batch.
 
 2026-12-02: owner requested continuation after successful six-batch sweep, latest inventory 101,041 unresolved missing-file candidates. Resume existing cursors and bounded six-batch campaign, fresh quota checks for every batch. No image uploads, no availability shortcuts, no forced quota override.
+
+2026-12-03: owner approved continuation from latest inventory (84,907 discovered IDs without verified stored files, including 1,765 indexed IDs without files). Resume existing guarded six-batch campaign with saved cursors, fresh per-batch quotas, shared writer lock, inventory reconciliation, and no media writes or inferred deletions.

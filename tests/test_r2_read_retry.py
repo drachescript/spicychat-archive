@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from botocore.exceptions import ClientError, ReadTimeoutError
+from botocore.exceptions import ClientError, ReadTimeoutError, ResponseStreamingError, IncompleteReadError
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -44,6 +44,30 @@ class R2ReadRetryTests(unittest.TestCase):
         broken["Body"].close.assert_called_once()
         complete["Body"].close.assert_called_once()
         sleep.assert_called_once()
+
+    @patch("storage_r2.time.sleep")
+    def test_truncated_streams_retry_with_fresh_get(self, sleep):
+        for error in (ResponseStreamingError(error="truncated stream"),
+                      IncompleteReadError(actual_bytes=5, expected_bytes=10)):
+            with self.subTest(error=type(error).__name__):
+                broken = streaming_response(b"", failure=error)
+                complete = streaming_response(b'{"complete":true}', gzipped=True)
+                store = store_with_reads(broken, complete)
+                self.assertEqual(store.get_json("indexes/test"), {"complete": True})
+                self.assertEqual(store.s3.get_object.call_count, 2)
+                broken["Body"].close.assert_called_once()
+                complete["Body"].close.assert_called_once()
+
+    @patch("storage_r2.time.sleep")
+    def test_repeated_stream_errors_fail_closed(self, sleep):
+        attempts = [streaming_response(b"", failure=ResponseStreamingError(error="truncated")) for _ in range(3)]
+        store = store_with_reads(*attempts)
+        with self.assertRaises(ResponseStreamingError):
+            store.get_json("indexes/test", {"wrong": "default"})
+        self.assertEqual(store.s3.get_object.call_count, 3)
+        self.assertEqual(sleep.call_count, 2)
+        for attempt in attempts:
+            attempt["Body"].close.assert_called_once()
 
     @patch("storage_r2.time.sleep")
     def test_repeated_timeouts_fail_closed_after_three_attempts(self, sleep):

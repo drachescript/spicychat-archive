@@ -88,7 +88,9 @@ def combined_estimate(attachments, *, budget=None, separator_overhead=None,
             if type(n) is not int or n < 0:
                 raise ValueError("Invalid estimated token count")
             entry = identity(row)
-            key = (book, entry) if isinstance(book, str) and book.strip() and entry else None
+            # Unreliable editor/local fallback IDs are not native identity evidence.
+            reliable = attachment.get("identityReliable", True) is True and row.get("identityReliable", True) is True
+            key = (book, entry) if reliable and isinstance(book, str) and book.strip() and entry else None
             created = native_value(row, CREATED)
             if identity_dedup and key is not None and key in by_id:
                 item = by_id[key]

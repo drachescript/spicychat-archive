@@ -1,59 +1,76 @@
+import json
+import re
 import sys
 import unittest
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from lorebook_context_research import combined_estimate, exact_keyword_candidates, metadata_sample
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT/"scripts"))
+from lorebook_context_research import combined_estimate, exact_keyword_candidates, metadata_sample, evidence
+
+FIXTURES = json.loads((ROOT/"data/lorebook-context-fixtures.json").read_text(encoding="utf-8"))
 
 def entry(id, n, day, content="same"):
     return {"id":id,"estimatedTokens":n,"createdAt":f"2026-01-{day:02d}T00:00:00Z","content":content}
-def attachment(origin, book, *entries):
-    return {"origin":origin,"lorebookId":book,"entries":list(entries)}
 
 class CombinedLorebookTests(unittest.TestCase):
-    def test_identity_not_content_and_origin_totals(self):
-        x=entry("a",10,1)
-        rows=[attachment("persona","book",x,entry("b",10,2)),
-              attachment("chatbot","book",x),attachment("chatbot","other",x)]
-        r=combined_estimate(rows,budget=25)
-        self.assertEqual(r["entryPayloadTokens"],30)
-        self.assertEqual(r["identityDuplicatesRemoved"],1)
-        self.assertEqual(r["originPayloadTokens"],{"personaOnly":10,"chatbotOnly":10,"bothOrigins":10})
-        self.assertEqual(r["selectionStatus"],"overflow-precedence-unknown")
-        self.assertIsNone(r["nativeVerifiedTokens"])
-        self.assertIsNone(r["estimatedTotalTokens"])
-    def test_older_newer_scenarios_and_overhead(self):
-        rows=[attachment("persona","a",entry("x",8,1)),attachment("chatbot","b",entry("y",8,2))]
-        a=combined_estimate(rows,budget=10,separator_overhead=2,precedence="older-first")
-        b=combined_estimate(rows,budget=10,separator_overhead=2,precedence="newer-first")
-        self.assertEqual(a["selectedOriginPayloadTokens"]["personaOnly"],8)
-        self.assertEqual(b["selectedOriginPayloadTokens"]["chatbotOnly"],8)
-        self.assertEqual(a["estimatedTotalTokens"],18)
-        self.assertEqual(a["selectedPayloadTokens"],8)
-    def test_overhead_larger_than_budget_and_dedup_comparison(self):
-        self.assertEqual(combined_estimate([],budget=1,separator_overhead=2)["selectionStatus"],"assumed-overhead-exceeds-budget")
-        x=entry("x",8,1)
-        rows=[attachment("persona","a",x),attachment("chatbot","a",x)]
-        self.assertEqual(combined_estimate(rows,identity_dedup=False)["entryPayloadTokens"],16)
-        self.assertEqual(combined_estimate(rows)["entryPayloadTokens"],8)
-    def test_missing_identity_and_ties_not_inferred(self):
-        x={"estimatedTokens":8,"content":"same"}
-        rows=[attachment("persona","a",x),attachment("chatbot","a",x)]
-        r=combined_estimate(rows,budget=8,precedence="older-first")
-        self.assertEqual(r["matchedEntries"],2)
-        self.assertIsNone(r["selectedEntries"])
-        self.assertEqual(r["entriesWithoutIdentity"],2)
-        tied=[attachment("persona","a",entry("x",8,1)),attachment("chatbot","b",entry("y",8,1))]
-        self.assertIsNone(combined_estimate(tied,budget=8,precedence="newer-first")["selectedEntries"])
-    def test_multiple_keyword_hits_match_once_and_overlap(self):
-        rows=[attachment("persona","a",{"id":"x","content":"one two","keywords":["Gate","road"]}),
-              attachment("chatbot","b",{"id":"y","content":"one two","keywords":["gate"]})]
-        selected=exact_keyword_candidates(rows,["gate","road"],lambda t:len(t.split()))
-        r=combined_estimate(selected)
-        self.assertEqual(r["matchedEntries"],2)
-        self.assertEqual(r["entryPayloadTokens"],4)
-    def test_conflicting_identity_not_silently_merged(self):
-        rows=[attachment("persona","a",entry("x",8,1,"one")),attachment("chatbot","a",entry("x",8,1,"two"))]
-        with self.assertRaises(ValueError):combined_estimate(rows)
+    def assert_subset(self, actual, expected):
+        for key, value in expected.items():
+            self.assertIn(key, actual)
+            if isinstance(value, dict):
+                self.assert_subset(actual[key], value)
+            else:
+                self.assertEqual(actual[key], value, key)
+
+    def test_portable_fixture_contract(self):
+        self.assertEqual(FIXTURES["schemaVersion"], 1)
+        self.assertEqual(FIXTURES["contract"], "spicychat-lorebook-context-fixtures-v1")
+        self.assertIs(FIXTURES["synthetic"], True)
+        ids = [c["id"] for group in ("allocationCases", "errorCases", "lexicalCases", "placeholderCases") for c in FIXTURES[group]]
+        self.assertEqual(len(set(ids)), len(ids))
+        self.assertLess((ROOT/"data/lorebook-context-fixtures.json").stat().st_size, 65536)
+
+    def test_portable_allocation_vectors(self):
+        for case in FIXTURES["allocationCases"]:
+            with self.subTest(case=case["id"]):
+                actual = combined_estimate(case["attachments"], **case["options"])
+                self.assert_subset(actual, FIXTURES["commonExpected"])
+                self.assert_subset(actual, case["expected"])
+                self.assertEqual(sum(actual["originPayloadTokens"].values()), actual["entryPayloadTokens"])
+                if actual["selectedPayloadTokens"] is not None:
+                    self.assertEqual(sum(actual["selectedOriginPayloadTokens"].values()), actual["selectedPayloadTokens"])
+                self.assertIsNone(actual["nativeVerifiedTokens"])
+
+    def test_portable_error_vectors(self):
+        for case in FIXTURES["errorCases"]:
+            with self.subTest(case=case["id"]):
+                with self.assertRaises(ValueError) as raised:
+                    combined_estimate(case["attachments"], **case["options"])
+                message = str(raised.exception)
+                category = "conflicting-observations" if message.startswith("Conflicting ") else "invalid-scenario"
+                self.assertEqual(category, case["expectedError"])
+
+    def test_portable_lexical_vectors(self):
+        for case in FIXTURES["lexicalCases"]:
+            with self.subTest(case=case["id"]):
+                matched = exact_keyword_candidates(case["attachments"], case["triggers"], lambda t: len(t.split()))
+                self.assert_subset(combined_estimate(matched), case["expected"])
+
+    def test_portable_placeholder_stage(self):
+        # A test-only literal substitution stub, NOT a new runtime matcher/resolver.
+        for case in FIXTURES["placeholderCases"]:
+            with self.subTest(case=case["id"]):
+                rendered = re.sub(r"\{\{(char|user)\}\}", lambda m:case["substitutions"][m.group(1)], case["template"])
+                self.assertEqual(rendered, case["expectedRendered"])
+                self.assertEqual(len(case["template"].split()), case["expectedLiteralTokens"])
+                self.assertEqual(len(rendered.split()), case["expectedRenderedTokens"])
+                row = {"id":case["entryId"], "content":rendered, "estimatedTokens":len(rendered.split()),"createdAt":"2026-01-01T00:00:00Z"}
+                actual = combined_estimate([{"origin":case["origin"],"lorebookId":case["lorebookId"],"entries":[row]}],**case["options"])
+                self.assert_subset(actual, case["expected"])
+                self.assert_subset(actual, FIXTURES["commonExpected"])
+
+    def test_portable_evidence_assertions(self):
+        self.assert_subset(evidence(), FIXTURES["evidenceAssertions"])
+
     def test_metadata_preserves_unknown_and_detects_observed_order_change(self):
         a=entry("a",2,1);b=entry("b",2,2)
         a["updatedAt"]="2026-01-01T00:00:00Z"

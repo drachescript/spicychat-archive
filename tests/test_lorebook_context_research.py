@@ -29,6 +29,12 @@ class CombinedLorebookTests(unittest.TestCase):
         self.assertEqual(b["selectedOriginPayloadTokens"]["chatbotOnly"],8)
         self.assertEqual(a["estimatedTotalTokens"],18)
         self.assertEqual(a["selectedPayloadTokens"],8)
+    def test_overhead_larger_than_budget_and_dedup_comparison(self):
+        self.assertEqual(combined_estimate([],budget=1,separator_overhead=2)["selectionStatus"],"assumed-overhead-exceeds-budget")
+        x=entry("x",8,1)
+        rows=[attachment("persona","a",x),attachment("chatbot","a",x)]
+        self.assertEqual(combined_estimate(rows,identity_dedup=False)["entryPayloadTokens"],16)
+        self.assertEqual(combined_estimate(rows)["entryPayloadTokens"],8)
     def test_missing_identity_and_ties_not_inferred(self):
         x={"estimatedTokens":8,"content":"same"}
         rows=[attachment("persona","a",x),attachment("chatbot","a",x)]

@@ -147,6 +147,18 @@ class LorebookArchiveTests(unittest.TestCase):
         self.assertEqual(snapshot["entries"][0]["activationDuration"], 5)
         self.assertNotIn("archiveEntryOrder",lorebooks.public_snapshot({"id":"book-1"},{"entries":rows}))
 
+    def test_order_only_changes_do_not_duplicate_definition_snapshots(self):
+        listing={"id":"book-1","name":"Book"}
+        entries=[{"id":"a","content":"first"},{"id":"b","content":"second"}]
+        detail={**listing,"entries":entries,"archiveEntryOrder":{"source":"public-entry-search-returned-hits","positions":[0,1]}}
+        old,_=lorebooks.build_or_update_record(None,listing=listing,detail=detail,at="2026-12-01T00:00:00Z")
+        new,changed=lorebooks.build_or_update_record(old,listing=listing,detail={**detail,"archiveEntryOrder":{"source":"public-entry-search-returned-hits","positions":[1,0]}},at="2026-12-02T00:00:00Z")
+        self.assertTrue(changed)
+        self.assertEqual(len(new["versions"]),1)
+        self.assertTrue(new["history"][-1]["orderOnly"])
+        self.assertEqual(new["history"][-1]["to"]["positions"],[1,0])
+        self.assertEqual(new["detail"]["archiveEntryOrder"]["positions"],[1,0])
+
     def test_fetch_public_detail_retries_typesense_result_error(self):
         class Client:
             typesense_key = "lorebook-key"

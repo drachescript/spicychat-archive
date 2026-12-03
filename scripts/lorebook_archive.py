@@ -226,13 +226,20 @@ def build_or_update_record(
         # nothing" event. Subsequent snapshots produce readable field history.
         if existing is not None:
             record.setdefault("history", []).extend(diff_snapshot(old_snapshot, new_snapshot, at))
-        record.setdefault("versions", []).append(
-            {
-                "at": at,
-                "source": source,
-                "snapshot": deepcopy(new_snapshot),
-            }
-        )
+        order_only = (existing is not None and old_status == "public"
+                      and {k:v for k,v in old_snapshot.items() if k != "archiveEntryOrder"}
+                      == {k:v for k,v in new_snapshot.items() if k != "archiveEntryOrder"})
+        if order_only:
+            # Retain the compact order delta against the unchanged sorted entry
+            # array. Do not duplicate an entire definition for a search-order change.
+            event = record["history"][-1]
+            event["orderOnly"] = True
+            event["source"] = source
+            event["entriesHash"] = stable_hash(new_snapshot.get("entries", []))
+        else:
+            record.setdefault("versions", []).append(
+                {"at": at, "source": source, "snapshot": deepcopy(new_snapshot)}
+            )
         record["lastChangeAt"] = at
 
     record["listing"] = deepcopy(listing)

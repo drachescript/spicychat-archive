@@ -61,11 +61,13 @@ def exact_keyword_candidates(attachments, triggers, count_tokens):
 
 
 def combined_estimate(attachments, *, budget=None, separator_overhead=None,
-                      precedence="unknown", overflow_policy="stop"):
+                      precedence="unknown", overflow_policy="stop", identity_dedup=True):
     """Estimate from already matched/active entry candidates, not native selection.
     Budget and total separator overhead are caller-supplied scenario parameters.
     Missing native identity is never inferred from content, timestamps or position.
     """
+    if type(identity_dedup) is not bool:
+        raise ValueError("Invalid identity deduplication scenario")
     if precedence not in ("unknown", "older-first", "newer-first"):
         raise ValueError("Unknown precedence scenario")
     if overflow_policy not in ("stop", "skip"):
@@ -88,7 +90,7 @@ def combined_estimate(attachments, *, budget=None, separator_overhead=None,
             entry = identity(row)
             key = (book, entry) if isinstance(book, str) and book.strip() and entry else None
             created = native_value(row, CREATED)
-            if key is not None and key in by_id:
+            if identity_dedup and key is not None and key in by_id:
                 item = by_id[key]
                 if item["tokens"] != n or (item["created"] is not None and created is not None and item["created"] != created):
                     raise ValueError("Conflicting observations for same entry identity")
@@ -122,7 +124,9 @@ def combined_estimate(attachments, *, budget=None, separator_overhead=None,
     selected = None
     selection = "budget-not-supplied"
     if capacity is not None:
-        if payload <= capacity:
+        if separator_overhead is not None and separator_overhead > budget:
+            selection = "assumed-overhead-exceeds-budget"
+        elif payload <= capacity:
             selected = merged
             selection = "fits-assumed-overhead" if separator_overhead is not None else "payload-fits-overhead-unknown"
         elif precedence == "unknown":
@@ -152,7 +156,8 @@ def combined_estimate(attachments, *, budget=None, separator_overhead=None,
             "selectionStatus": selection, "selectedEntries": None if selected is None else len(selected),
             "selectedPayloadTokens": None if selected is None else sum(x["tokens"] for x in selected),
             "selectedOriginPayloadTokens": None if selected is None else contribution(selected),
-            "precedence": precedence, "overflowPolicy": overflow_policy}
+            "precedence": precedence, "overflowPolicy": overflow_policy,
+            "identityDeduplicationAssumed": identity_dedup}
 
 
 def metadata_sample(record):
@@ -202,7 +207,11 @@ def metadata_sample(record):
             if isinstance(pos, list) and all(type(x) is int for x in pos) and sorted(pos) == list(range(len(entries))):
                 observed = tuple(identity(entries[i]) for i in sorted(range(len(entries)), key=lambda i: pos[i]))
         return by_id, observed
-    current, _ = read(detail, True)
+    read(detail, True)
+    # Order-only transitions are stored in compact history, not full new snapshots.
+    for event in (record.get("history") or [])[-10:]:
+        if isinstance(event, dict) and event.get("field") == "archiveEntryOrder" and event.get("orderOnly") is True:
+            counts["historicalOrderOnlyEvents"] += 1
     previous = None
     for version in (record.get("versions") or [])[-10:]:
         if not isinstance(version, dict) or not str(version.get("source") or "").startswith("typesense:lorebooks_public"):
@@ -217,6 +226,9 @@ def metadata_sample(record):
             old, old_order = previous
             for ident in old.keys() & rows.keys():
                 counts["historicalSameIdentityComparisons"] += 1
+                if isinstance(old[ident].get("content"), str) and isinstance(rows[ident].get("content"), str):
+                    counts["historicalSameIdentityContentPairs"] += 1
+                    counts["historicalSameIdentityContentChanges"] += int(old[ident]["content"] != rows[ident]["content"])
                 for label, fields in (("Creation", CREATED), ("Modification", UPDATED)):
                     a, b = native_value(old[ident], fields), native_value(rows[ident], fields)
                     if a is not None and b is not None:
@@ -241,7 +253,7 @@ def evidence():
                     "exact allocation and separator formatting/token cost"],
         "estimateContract": {"mode": "combined-provisional", "nativeVerifiedTokens": None,
                              "sharedBudgetDefault": None, "separatorOverheadDefault": None,
-                             "precedenceDefault": "unknown", "deduplicateBy": ["lorebookId", "entryId"],
+                             "precedenceDefault": "unknown", "identityDeduplicationDefault": "provisional-enabled-configurable", "deduplicateBy": ["lorebookId", "entryId"],
                              "originBuckets": ["personaOnly", "chatbotOnly", "bothOrigins"],
                              "independentIdenticalTextDeduplicated": False},
         "privacy": "Public Archive only; no private Persona data or associations; local scenario inputs are not collected."

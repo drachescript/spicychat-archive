@@ -261,6 +261,9 @@ def lorebook_activation_sample(record, tokenizers=None):
     entries = detail.get("entries")
     if not isinstance(entries, list):
         return stats.c
+    from lorebook_context_research import metadata_sample
+    for key, value in metadata_sample(record).items():
+        stats.add("lorebookContextMetadataSample", key, value)
     groups = {}
     stats.add(p, "booksWithEntries")
     if len(entries) > 200:

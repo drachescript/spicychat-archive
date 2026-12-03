@@ -35,6 +35,8 @@ from storage_r2 import R2ArchiveStore
 
 SCHEMA_VERSION = 1
 INDEX_SCHEMA_VERSION = 1
+from lorebook_context_research import ACTIVATION_FIELDS
+
 HISTORY_FIELDS = (
     "name",
     "description",
@@ -47,6 +49,9 @@ HISTORY_FIELDS = (
     "status",
     "visibility",
     "version",
+    "createdAt",
+    "updatedAt",
+    "archiveEntryOrder",
 )
 
 
@@ -121,16 +126,17 @@ def public_snapshot(listing: dict[str, Any], detail: dict[str, Any] | None) -> d
                 {
                     key: deepcopy(entry.get(key))
                     for key in (
-                        "id",
+                        "id", "entry_id", "entryId", "lorebook_id", "lorebookId",
                         "name",
                         "keywords",
                         "content",
                         "version",
                         "is_nsfw",
                         "status",
-                        "sortPriority",
-                        "createdAt",
-                        "updatedAt",
+                        "sortPriority", "priority",
+                        "createdAt", "created_at",
+                        "updatedAt", "updated_at",
+                        *ACTIVATION_FIELDS,
                     )
                     if key in entry
                 }
@@ -422,7 +428,7 @@ def lorebook_entry_search(
     }
 
 
-def _stable_entry_sort(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _stable_entry_sort(entries: list[dict[str, Any]], *, include_positions=False):
     def key(entry: dict[str, Any]) -> tuple[float, str, str]:
         raw_priority = entry.get("sortPriority")
         if raw_priority is None:
@@ -437,7 +443,9 @@ def _stable_entry_sort(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
             str(entry.get("id") or entry.get("entry_id") or ""),
         )
 
-    return sorted(entries, key=key)
+    ordered = sorted(enumerate(entries), key=lambda pair: key(pair[1]))
+    rows = [row for _, row in ordered]
+    return (rows, [i for i, _ in ordered]) if include_positions else rows
 
 
 def fetch_public_detail(
@@ -527,7 +535,10 @@ def fetch_public_detail(
                 continue
 
             detail = deepcopy(listing)
-            detail["entries"] = _stable_entry_sort(entries)
+            detail["entries"], positions = _stable_entry_sort(entries, include_positions=True)
+            # Positions correspond to stored rows; they describe returned search hits,
+            # not native injection order or priority. No reconstructed legacy order.
+            detail["archiveEntryOrder"] = {"source": "public-entry-search-returned-hits", "positions": positions}
             # Preserve the public listing count when present; otherwise make the
             # archived detail self-describing.
             if "num_entries" not in detail:

@@ -72,7 +72,7 @@ jobs:
               assert set(data["metrics"]) == {"messageCount","ratingScoreRaw","ratingScoreInterpretation"}
               if kind in ("rulebook", "lorebook") and status == 200 and data["result"] == "found":
                   assert data["metrics"]["messageCount"]["state"] == "not-applicable"
-                  assert data["metrics"]["ratingScoreRaw"]["state"] == "not-applicable"
+                  assert data["metrics"]["ratingScoreRaw"]["state"] == "not-collected"
               print(f"{kind}: HTTP {status}, {data['result']}")
               return status, data["result"]
           status, health = get("/health")

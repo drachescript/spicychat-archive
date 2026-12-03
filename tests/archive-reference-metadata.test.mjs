@@ -45,6 +45,7 @@ test('book catalog lookup never loads definitions or turns fallback counts into 
     {id:ID,status:'not-public',name:ID,description:'',tags:[],numRules:0,lastSeenAt:at,publicDefinition:'SECRET'}]}});
   const r=await h.get('rulebook');assert.equal(r.status,200);const text=await r.text(),j=JSON.parse(text);
   assert.equal(j.metadata.name.state,'ambiguous');assert.equal(j.metadata.tags.state,'ambiguous');
+  assert.equal(j.metadata.description.state,'ambiguous');
   assert.equal(j.metrics.messageCount.state,'not-applicable');assert.equal(j.availability.lastObservedAt,null);
   assert.equal(j.availability.currentVerified,'unknown');assert.equal(j.availability.lastObservedStatus,'not-public');
   assert.doesNotMatch(text,/SECRET|numRules/);assert.deepEqual(h.reads,['indexes/rulebooks.json']);
@@ -71,4 +72,17 @@ test('metric history bounded and invalid numbers ignored',async()=>{
   const h=await harness({[botKey]:{...record,metrics:{history:rows}}});
   const j=await (await h.get()).json();assert.equal(j.history.truncated,true);assert.equal(j.history.observations.length,100);
   assert.equal(j.metrics.messageCount.value,119);assert.equal(j.metrics.ratingScoreRaw.value,11.9);
+});
+
+test('explicit public detail snapshot does not retroactively verify older detail metrics',async()=>{
+  const h=await harness({[botKey]:{...record,
+    sources:{typesense:{lastSeenAt:at},'character-api':{lastSeenAt:at}},
+    current:{...record.current,'character-api':{visibility:'public',description:'Public detail'}},
+    metrics:{history:[{source:'character-api',at:'2026-12-01T00:00:00Z',num_messages:9988},
+      {source:'character-api',at,num_messages:0}]}}});
+  const j=await (await h.get()).json();
+  assert.equal(j.metadata.description.nativeSource,'character-api');
+  assert.equal(j.metrics.messageCount.value,0);
+  assert.equal(j.metrics.messageCount.nativeSource,'character-api');
+  assert.equal(j.history.observations.length,1);
 });

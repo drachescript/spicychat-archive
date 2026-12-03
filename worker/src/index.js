@@ -1293,20 +1293,20 @@ function refBot(record,id) {
     const normalize=key==="tags"?refTags:key.endsWith("At")?refIso:refString;
     for(const snap of snapshots){
       const field=fields.find(k=>normalize(snap.row[k])!==null);
-      if(field){out.metadata[key]=refObservation(normalize(snap.row[field]),"archive-public-crawler",snap.at,field);break;}
+      if(field){out.metadata[key]={...refObservation(normalize(snap.row[field]),"archive-public-crawler",snap.at,field),nativeSource:snap.source};break;}
     }
   }
   // Metric rows preserve their own source and timestamps. Do not use
   // metrics.latest: imported values and missing source dates are ambiguous.
   const history=Array.isArray(record.metrics?.history)?record.metrics.history:[];
   const allowed=history.filter(x=>x && REF_SOURCES.has(x.source) && refIso(x.at) &&
-    (x.source!=="character-api" || snapshots.some(s=>s.source==="character-api"))).sort((a,b)=>refIso(a.at).localeCompare(refIso(b.at)));
+    (x.source!=="character-api" || snapshots.some(s=>s.source==="character-api" && s.at===refIso(x.at)))).sort((a,b)=>refIso(a.at).localeCompare(refIso(b.at)));
   const points=[];
   for(const row of allowed){
     for(const [field,nativeField,normalize] of [["messageCount","num_messages",refCount],["ratingScoreRaw","rating_score",refNumber]]){
       const value=normalize(row[nativeField]);
       if(value===null)continue;
-      out.metrics[field]=refObservation(value,"archive-public-crawler",row.at,nativeField);
+      out.metrics[field]={...refObservation(value,"archive-public-crawler",row.at,nativeField),nativeSource:row.source};
       points.push({observedAt:refIso(row.at),source:"archive-public-crawler",nativeSource:row.source,field,value});
     }
   }
@@ -1398,7 +1398,8 @@ async function refCatalog(env,type){
       // Keep only bounded public metadata, not entire index rows.
       const projected={id:row.id,status:row.status};
       for(const k of ["name","description","creator","creatorId","tags","createdAt","updatedAt","firstSeenAt","lastSeenAt","lastChangeAt","statusSince"]){
-        if(Object.hasOwn(row,k))projected[k]=k==="tags"?refTags(row[k]):refString(row[k]);
+        if(Object.hasOwn(row,k))projected[k]=k==="tags"?refTags(row[k]):
+          typeof row[k]==="string" && row[k].length<=6000?row[k]:null;
       }
       rows.set(row.id,projected);
     }

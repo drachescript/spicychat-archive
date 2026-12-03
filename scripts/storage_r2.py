@@ -26,7 +26,7 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import (
     ClientError, ConnectionClosedError, ConnectTimeoutError,
-    EndpointConnectionError, ReadTimeoutError,
+    EndpointConnectionError, ReadTimeoutError, ResponseStreamingError, IncompleteReadError,
 )
 from urllib3.exceptions import ReadTimeoutError as Urllib3ReadTimeoutError
 
@@ -313,6 +313,7 @@ class R2ArchiveStore:
         retryable = (
             ReadTimeoutError, ConnectTimeoutError, ConnectionClosedError,
             EndpointConnectionError, Urllib3ReadTimeoutError, TimeoutError,
+            ResponseStreamingError, IncompleteReadError,
         )
         max_attempts = 3
         for attempt in range(1, max_attempts + 1):

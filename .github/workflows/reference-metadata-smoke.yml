@@ -32,7 +32,8 @@ jobs:
           def get(path):
               for attempt in range(3):
                   try:
-                      response = urllib.request.urlopen(BASE + path, timeout=20)
+                      request = urllib.request.Request(BASE + path, headers={"Accept":"application/json","User-Agent":"SpicyChat-Archive-Contract-Smoke/1.0"})
+                      response = urllib.request.urlopen(request, timeout=20)
                   except urllib.error.HTTPError as exc:
                       response = exc
                   except (urllib.error.URLError, TimeoutError):
@@ -47,7 +48,14 @@ jobs:
                       else:
                           raw = response.read(131073)
                           assert len(raw) <= 131072, "Response exceeds metadata bound"
-                          return status, json.loads(raw)
+                          media = response.headers.get_content_type()
+                          print(f"Worker {path}: HTTP {status}, content-type {media}, bytes {len(raw)}", flush=True)
+                          if media != "application/json":
+                              raise RuntimeError(f"Non-JSON response from {path}: HTTP {status}, content-type {media}")
+                          try:
+                              return status, json.loads(raw)
+                          except (ValueError, UnicodeError) as exc:
+                              raise RuntimeError(f"Invalid JSON from {path}: HTTP {status}") from exc
                   time.sleep(wait)
               raise RuntimeError("Worker retry budget exhausted")
           def check(kind, ident, expected):
@@ -87,7 +95,7 @@ jobs:
               f.write("\nNo credentials, private resources, native chat requests or definition bodies were used. A chatbot 404 is not positive historical enrichment evidence.\n")
           PY
       - name: Check native public Rulebook profile reachability only
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch'
         run: |
           python - <<'PY'
           import urllib.request, urllib.error, os

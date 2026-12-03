@@ -159,6 +159,17 @@ class LorebookArchiveTests(unittest.TestCase):
         self.assertEqual(new["history"][-1]["to"]["positions"],[1,0])
         self.assertEqual(new["detail"]["archiveEntryOrder"]["positions"],[1,0])
 
+    def test_order_delta_requires_saved_metadata_baseline(self):
+        listing={"id":"book-1","name":"Book"}
+        detail={**listing,"entries":[{"id":"a","created_at":"2026-01-01"},{"id":"b"}]}
+        old,_=lorebooks.build_or_update_record(None,listing=listing,detail=detail,at="2026-12-01T00:00:00Z")
+        del old["versions"][0]["snapshot"]["entries"][0]["created_at"]
+        new,changed=lorebooks.build_or_update_record(old,listing=listing,detail={**detail,"archiveEntryOrder":{"source":"public-entry-search-returned-hits","positions":[1,0]}},at="2026-12-02T00:00:00Z")
+        self.assertTrue(changed)
+        self.assertEqual(len(new["versions"]),2)
+        self.assertEqual(new["versions"][-1]["snapshot"]["entries"][0]["created_at"],"2026-01-01")
+        self.assertFalse(new["history"][-1].get("orderOnly",False))
+
     def test_fetch_public_detail_retries_typesense_result_error(self):
         class Client:
             typesense_key = "lorebook-key"

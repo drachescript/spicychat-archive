@@ -226,9 +226,16 @@ def build_or_update_record(
         # nothing" event. Subsequent snapshots produce readable field history.
         if existing is not None:
             record.setdefault("history", []).extend(diff_snapshot(old_snapshot, new_snapshot, at))
+        versions = record.get("versions") or []
+        last_version = versions[-1].get("snapshot") if versions and isinstance(versions[-1], dict) else None
+        def without_order(snapshot):
+            return {k:v for k,v in snapshot.items() if k != "archiveEntryOrder"}
+        # A compact delta must refer to an actual saved baseline, not just a
+        # re-projected legacy detail whose expanded metadata was never versioned.
         order_only = (existing is not None and old_status == "public"
-                      and {k:v for k,v in old_snapshot.items() if k != "archiveEntryOrder"}
-                      == {k:v for k,v in new_snapshot.items() if k != "archiveEntryOrder"})
+                      and isinstance(last_version, dict)
+                      and without_order(last_version) == without_order(old_snapshot)
+                      == without_order(new_snapshot))
         if order_only:
             # Retain the compact order delta against the unchanged sorted entry
             # array. Do not duplicate an entire definition for a search-order change.

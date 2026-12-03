@@ -1,0 +1,110 @@
+name: Verify live Archive reference metadata
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/reference-metadata-smoke.yml"
+  workflow_run:
+    workflows: ["Deploy Bot Status import endpoint"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: archive-reference-smoke
+  cancel-in-progress: false
+jobs:
+  smoke:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Verify public Worker contract without credentials
+        run: |
+          python - <<'PY'
+          import json, time, urllib.request, urllib.error, os
+          BASE = "https://spicychat-archive-import.dragongraf.workers.dev"
+          ROUTE = "/api/archive/reference/"
+          CANDIDATE = "4719254d-079e-5912-b9ca-0265fb398f76"
+          BOT = "75b9dbc8-ab04-422e-9943-e4d2339d102a"
+          MISSING = "ba2c6515-b5e0-4a45-8c69-85fc8ec6fa51"
+          def get(path):
+              for attempt in range(3):
+                  try:
+                      response = urllib.request.urlopen(BASE + path, timeout=20)
+                  except urllib.error.HTTPError as exc:
+                      response = exc
+                  except (urllib.error.URLError, TimeoutError):
+                      if attempt == 2:
+                          raise RuntimeError("Worker connection failed after bounded retries")
+                      time.sleep(5)
+                      continue
+                  with response:
+                      status = response.code
+                      if status in (429, 502, 503, 504) and attempt < 2:
+                          wait = 60 if status == 429 else 5
+                      else:
+                          raw = response.read(131073)
+                          assert len(raw) <= 131072, "Response exceeds metadata bound"
+                          return status, json.loads(raw)
+                  time.sleep(wait)
+              raise RuntimeError("Worker retry budget exhausted")
+          def check(kind, ident, expected):
+              status, data = get(ROUTE + kind + "/" + ident)
+              assert (status, data.get("result")) in expected, (kind, status, data.get("result"))
+              assert data.get("schemaVersion") == 1
+              assert data.get("contract") == "archive-reference-metadata-v1"
+              assert data.get("resource") == {"id": ident, "creationType": kind}
+              assert data["availability"]["currentVerified"] == "unknown"
+              assert data["metrics"]["ratingScoreInterpretation"] == "unverified"
+              assert len(data["history"]["observations"]) <= 100
+              assert set(data) == {"schemaVersion","contract","resource","result","servedAt","metadata","metrics","availability","archive","associations","history","coverage"}
+              assert set(data["metadata"]) == {"name","title","description","creatorUsername","creatorId","tags","createdAt","publishedAt","updatedAt"}
+              assert set(data["metrics"]) == {"messageCount","ratingScoreRaw","ratingScoreInterpretation"}
+              if kind in ("rulebook", "lorebook") and status == 200 and data["result"] == "found":
+                  assert data["metrics"]["messageCount"]["state"] == "not-applicable"
+                  assert data["metrics"]["ratingScoreRaw"]["state"] == "not-applicable"
+              print(f"{kind}: HTTP {status}, {data['result']}")
+              return status, data["result"]
+          status, health = get("/health")
+          assert status == 200 and health.get("referenceMetadataEndpoint") == ROUTE+"{creationType}/{uuid}"
+          results = [
+              ("Health", "HTTP 200, advertised route"),
+              ("Known Rulebook listing", str(check("rulebook", CANDIDATE, {(200,"found")}))),
+              ("Known public chatbot reference", str(check("chatbot", BOT, {(200,"found"),(404,"no-public-evidence")}))),
+              ("Absent Rulebook control", str(check("rulebook", MISSING, {(404,"no-public-evidence")}))),
+              ("Unsupported Persona", str(check("persona", CANDIDATE, {(200,"unsupported-type")}))),
+              ("Unsupported Group Chat", str(check("groupChat", CANDIDATE, {(200,"unsupported-type")}))),
+          ]
+          status, invalid = get(ROUTE+"rulebook/not-a-uuid")
+          assert status == 400 and invalid.get("error") == "invalid_reference"
+          results.append(("Invalid UUID", "HTTP 400"))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("## Live reference metadata smoke test\n\n")
+              for name, result in results:
+                  f.write(f"- {name}: {result}\n")
+              f.write("\nNo credentials, private resources, native chat requests or definition bodies were used. A chatbot 404 is not positive historical enrichment evidence.\n")
+          PY
+      - name: Check native public Rulebook profile reachability only
+        if: always()
+        run: |
+          python - <<'PY'
+          import urllib.request, urllib.error, os
+          ids = ("4719254d-079e-5912-b9ca-0265fb398f76","52b55972-47ff-5215-92fc-12beb0ab27f1","0bbbe559-ce37-5de0-9412-7432a1c7dab2","a2855afd-f890-5d5a-bb55-b5fbcf73306c","1b626c0c-5c19-50d1-99f8-778eed592723")
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
+              f.write("\n## Native public profile reachability (HEAD only)\n\n")
+              for ident in ids:
+                  url = "https://spicychat.ai/rulebook/" + ident
+                  try:
+                      with urllib.request.urlopen(urllib.request.Request(url,method="HEAD"),timeout=10) as r:
+                          result = f"HTTP {r.status}"
+                  except urllib.error.HTTPError as exc:
+                      result = f"HTTP {exc.code}"
+                      exc.close()
+                  except (urllib.error.URLError, TimeoutError):
+                      result = "unreachable from runner"
+                  print(f"{ident}: {result}")
+                  f.write(f"- {ident}: {result}\n")
+              f.write("\nHEAD reachability is not proof of listing status, sharing permission, or definition availability. No exports or page bodies were collected.\n")
+          PY

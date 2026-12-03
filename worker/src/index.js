@@ -1205,6 +1205,252 @@ async function handleCommunityTagLookup(request, env) {
   });
 }
 
+// Historical reference metadata only. No native requests, R2 writes, lists,
+// lastKnown fallbacks, definition text, or unverified import snapshots.
+const REF_CONTRACT = "archive-reference-metadata-v1";
+const REF_TYPES = new Set(["chatbot", "lorebook", "rulebook", "groupChat", "persona"]);
+const REF_SOURCES = new Set(PUBLIC_ARCHIVE_SOURCES);
+const REF_HISTORY_LIMIT = 100;
+const REF_RECORD_LIMIT = 8 * 1024 * 1024;
+const REF_CATALOG_LIMIT = 32 * 1024 * 1024;
+const REF_RESPONSE_LIMIT = 128 * 1024;
+const REF_BOOK_CACHE = new Map();
+const REF_PENDING = new Map();
+let refActive = 0, refWindow = 0, refReads = 0;
+
+function refIso(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T/.test(value) ||
+      !/(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return null;
+  const t = Date.parse(value);
+  return Number.isFinite(t) ? new Date(t).toISOString() : null;
+}
+function refString(v, limit = 6000) {
+  return typeof v === "string" && v.trim() && v.length <= limit ? v : null;
+}
+function refNumber(v) { return typeof v === "number" && Number.isFinite(v) ? v : null; }
+function refCount(v) { return Number.isSafeInteger(v) && v >= 0 ? v : null; }
+function refTags(v) {
+  return Array.isArray(v) && v.length <= 80 &&
+    v.every(x => typeof x === "string" && x.length <= 120) ? v : null;
+}
+function refObservation(value = null, source = null, at = null, field = null, state = null) {
+  return {value, state:state || (value === null ? "missing" : "observed"),
+    observedAt:refIso(at), source, nativeField:field, historical:value === null ? null : true};
+}
+function refLatest(values) { return values.map(refIso).filter(Boolean).sort().at(-1) || null; }
+function refAvailability() {
+  return {currentVerified:"unknown",currentVerifiedAt:null,lastObservedStatus:"unknown",
+    lastObservedAt:null,source:null,publicIndexMatch:null,historicallyPublic:null};
+}
+function refBase(type,id,result) {
+  return {schemaVersion:1,contract:REF_CONTRACT,resource:{id,creationType:type},
+    result,servedAt:new Date().toISOString(),
+    metadata:Object.fromEntries(["name","title","description","creatorUsername","creatorId","tags",
+      "createdAt","publishedAt","updatedAt"].map(k=>[k,refObservation()])),
+    metrics:{messageCount:refObservation(),ratingScoreRaw:refObservation(),ratingScoreInterpretation:"unverified"},
+    availability:refAvailability(),
+    archive:{firstSeenAt:null,lastSeenAt:null,lastChangeAt:null,standaloneRecordAvailable:null,
+      metadataHistoryAvailable:null,metricHistoryAvailable:null,indexGeneratedAt:null},
+    associations:{coverage:"not-collected",observations:[],
+      sourceUrl:"https://spicychatarchive.drache.uk/data/public-relationships.json"},
+    history:{coverage:"not-collected",truncated:false,observations:[]},
+    coverage:{availableFields:[],missingFields:[],ambiguousFields:[],notApplicableFields:[],
+      sources:[],limitations:["Historical observations only; no live native availability or ownership verification.",
+      "Relationships are available separately; no current attachment verification.",
+      "Missing evidence does not establish deletion, private status or zero."]}};
+}
+function refFinalize(out) {
+  const entries=[...Object.entries(out.metadata),...Object.entries(out.metrics).filter(([,v])=>v && typeof v==="object")];
+  for(const [key,obs] of entries) {
+    const target=obs.state==="observed"?"availableFields":obs.state==="ambiguous"?"ambiguousFields":
+      obs.state==="not-applicable"?"notApplicableFields":"missingFields";
+    out.coverage[target].push(key);
+    if(obs.source && !out.coverage.sources.includes(obs.source))out.coverage.sources.push(obs.source);
+  }
+  if(out.availability.source && !out.coverage.sources.includes(out.availability.source))out.coverage.sources.push(out.availability.source);
+  return out;
+}
+function refBot(record,id) {
+  const out=refBase("chatbot",id,"no-public-evidence");
+  if(!record || record.id!==id || !verifiedArchivedPublic(record)) return out;
+  // Only crawler snapshots that were public by source or explicit visibility.
+  // A detail snapshot lacking explicit public visibility is not used: it may
+  // be link-accessible without being indexed. No fallback to merged lastKnown.
+  const snapshots=Object.entries(record.current || {}).filter(([source,row])=>
+    REF_SOURCES.has(source) && row && typeof row==="object" && !Array.isArray(row) &&
+    (source==="character-api" ? row.visibility==="public" : (row.visibility==null || row.visibility==="public")) &&
+    row.type!=="META" && (!row.character_id || row.character_id===id))
+    .map(([source,row])=>({source,row,at:refIso(record.sources?.[source]?.lastSeenAt)}))
+    .sort((a,b)=>(b.at||"").localeCompare(a.at||""));
+  const publicEvents=(Array.isArray(record.availabilityHistory)?record.availabilityHistory:[])
+    .filter(x=>x?.status==="public" && REF_SOURCES.has(x.source) && refIso(x.from));
+  if(!publicEvents.length) return out;
+  out.result="found";
+  const mapping={name:["name"],title:["title"],description:["description"],creatorUsername:["creator_username"],
+    creatorId:["creator_id","creator_user_id"],tags:["tags"],createdAt:["createdAt","created_at"],
+    publishedAt:["publishedAt","published_at"],updatedAt:["updatedAt","updated_at"]};
+  for(const [key,fields] of Object.entries(mapping)){
+    const normalize=key==="tags"?refTags:key.endsWith("At")?refIso:refString;
+    for(const snap of snapshots){
+      const field=fields.find(k=>normalize(snap.row[k])!==null);
+      if(field){out.metadata[key]=refObservation(normalize(snap.row[field]),"archive-public-crawler",snap.at,field);break;}
+    }
+  }
+  // Metric rows preserve their own source and timestamps. Do not use
+  // metrics.latest: imported values and missing source dates are ambiguous.
+  const history=Array.isArray(record.metrics?.history)?record.metrics.history:[];
+  const allowed=history.filter(x=>x && REF_SOURCES.has(x.source) && refIso(x.at) &&
+    (x.source!=="character-api" || snapshots.some(s=>s.source==="character-api"))).sort((a,b)=>refIso(a.at).localeCompare(refIso(b.at)));
+  const points=[];
+  for(const row of allowed){
+    for(const [field,nativeField,normalize] of [["messageCount","num_messages",refCount],["ratingScoreRaw","rating_score",refNumber]]){
+      const value=normalize(row[nativeField]);
+      if(value===null)continue;
+      out.metrics[field]=refObservation(value,"archive-public-crawler",row.at,nativeField);
+      points.push({observedAt:refIso(row.at),source:"archive-public-crawler",nativeSource:row.source,field,value});
+    }
+  }
+  out.history={coverage:"partial",truncated:points.length>REF_HISTORY_LIMIT,observations:points.slice(-REF_HISTORY_LIMIT)};
+  const lastPublic=refLatest([...publicEvents.map(x=>x.from),...snapshots.map(s=>s.at)]);
+  const deletion=(record.availabilityHistory||[]).filter(x=>x?.status==="deleted"&&x.source==="character-api:repeated-404"&&refIso(x.from)).at(-1);
+  const deleted=record.status?.current==="deleted" && deletion;
+  out.availability={...refAvailability(),lastObservedStatus:deleted?"deleted":record.status?.current==="public"?"public":"unknown",
+    lastObservedAt:deleted?refIso(deletion.from):lastPublic,source:"archive-public-crawler",historicallyPublic:true};
+  out.archive={...out.archive,firstSeenAt:publicEvents.map(x=>refIso(x.from)).sort()[0]||null,
+    lastSeenAt:lastPublic,standaloneRecordAvailable:true,
+    metadataHistoryAvailable:null,metricHistoryAvailable:points.length>0?true:null};
+  out.coverage.limitations.push("Standalone bot files only; discovery-shard-only records and ranking snapshots are not read.",
+    "Crawler-source metadata only; unverified imports, merged lastKnown and definition fields are excluded.",
+    "Metric history is sparse, change-only, and capped at 100 points; original record history is itself bounded.");
+  return out;
+}
+function refBook(row,type,id,indexAt) {
+  const out=refBase(type,id,row?"found":"no-public-evidence");
+  if(!row)return out;
+  const at=refIso(row.lastSeenAt);
+  const source="archive-public-catalog";
+  const mapping={name:["name",refString],description:["description",refString],
+    creatorUsername:["creator",refString],creatorId:["creatorId",refString],
+    tags:["tags",refTags],createdAt:["createdAt",refIso],updatedAt:["updatedAt",refIso]};
+  for(const [key,[field,normalize]] of Object.entries(mapping)){
+    const value=normalize(row[field]);
+    const ambiguous=(key==="name" && value===id)||(key==="tags" && Array.isArray(value)&&!value.length)||
+      (typeof row[field]==="string" && row[field]==="");
+    out.metadata[key]=ambiguous?refObservation(null,source,at,field,"ambiguous"):refObservation(value,source,at,field);
+  }
+  out.metrics.messageCount=refObservation(null,null,null,null,"not-applicable");
+  out.metrics.ratingScoreRaw=refObservation(null,null,null,null,"not-collected");
+  out.availability={...refAvailability(),lastObservedStatus:row.status,
+    lastObservedAt:row.status==="public"?at:refIso(row.statusSince),source,historicallyPublic:true};
+  out.archive={...out.archive,firstSeenAt:refIso(row.firstSeenAt),lastSeenAt:at,
+    lastChangeAt:refIso(row.lastChangeAt),indexGeneratedAt:refIso(indexAt)};
+  out.coverage.limitations.push("Catalog projection only; fallback names, empty tags and descriptions can be ambiguous.",
+    "No full book records or definitions are loaded. Book counts omitted because legacy summaries may default missing values to zero.");
+  return out;
+}
+async function refReadJson(bucket,key,limit) {
+  const object=await bucket.get(key);
+  if(!object)return null;
+  if(typeof object.size==="number" && object.size>limit)throw Error("stored-object-limit");
+  if(!object.body)throw Error("missing-stream");
+  // Detect gzip by content, not HTTP metadata (R2 stores compressed JSON).
+  const reader=object.body.getReader();
+  let first=await reader.read(), prefix=first.value || new Uint8Array(), ended=first.done;
+  while(prefix.length<2 && !ended){
+    const next=await reader.read();ended=next.done;
+    const joined=new Uint8Array(prefix.length+(next.value?.length||0));joined.set(prefix);if(next.value)joined.set(next.value,prefix.length);prefix=joined;
+  }
+  let stored=prefix.length, sent=false;
+  if(stored>limit){await reader.cancel();throw Error("stored-object-limit");}
+  let stream=new ReadableStream({
+    async pull(controller){
+      if(!sent){sent=true;if(prefix.length)controller.enqueue(prefix);if(ended)controller.close();return;}
+      const next=await reader.read();
+      if(next.done){controller.close();return;}
+      stored+=next.value.length;
+      if(stored>limit){controller.error(Error("stored-object-limit"));await reader.cancel();return;}
+      controller.enqueue(next.value);
+    },
+    cancel(reason){return reader.cancel(reason);}
+  });
+  if(prefix[0]===31 && prefix[1]===139)stream=stream.pipeThrough(new DecompressionStream("gzip"));
+  const output=stream.getReader(), parts=[];let size=0;
+  try{
+    while(true){const {done,value}=await output.read();if(done)break;size+=value.length;
+      if(size>limit)throw Error("decoded-object-limit");parts.push(value);}
+  }catch(e){await output.cancel().catch(()=>{});throw e;}
+  const bytes=new Uint8Array(size);let offset=0;
+  for(const part of parts){bytes.set(part,offset);offset+=part.length;}
+  return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+}
+async function refCatalog(env,type){
+  const cached=REF_BOOK_CACHE.get(type);
+  if(cached && cached.expires>Date.now())return cached;
+  if(REF_PENDING.has("catalog:"+type))return REF_PENDING.get("catalog:"+type);
+  const job=(async()=>{
+    const key=type==="lorebook"?"lorebooks":"rulebooks";
+    const index=await refReadJson(env.ARCHIVE_BUCKET,"indexes/"+key+".json",REF_CATALOG_LIMIT);
+    if(index?.schemaVersion!==1 || !Array.isArray(index[key]) || index[key].length>50000 ||
+      !refIso(index.generatedAt))throw Error("catalog-unavailable");
+    const rows=new Map();
+    for(const row of index[key]){
+      if(!row || validArchiveBotId(row.id)!==row.id || !["public","not-public"].includes(row.status) || rows.has(row.id))throw Error("catalog-invalid");
+      // Keep only bounded public metadata, not entire index rows.
+      const projected={id:row.id,status:row.status};
+      for(const k of ["name","description","creator","creatorId","tags","createdAt","updatedAt","firstSeenAt","lastSeenAt","lastChangeAt","statusSince"]){
+        if(Object.hasOwn(row,k))projected[k]=k==="tags"?refTags(row[k]):refString(row[k]);
+      }
+      rows.set(row.id,projected);
+    }
+    const result={rows,generatedAt:index.generatedAt,expires:Date.now()+900000};
+    // One catalog retained at a time, avoiding simultaneous large indexes.
+    REF_BOOK_CACHE.clear();REF_BOOK_CACHE.set(type,result);return result;
+  })();
+  REF_PENDING.set("catalog:"+type,job);
+  try{return await job;}finally{REF_PENDING.delete("catalog:"+type);}
+}
+function refResponse(out,status,cacheSeconds=0){
+  const body=JSON.stringify(refFinalize(out));
+  if(new TextEncoder().encode(body).length>REF_RESPONSE_LIMIT)
+    return json({ok:false,error:"reference_response_too_large"},503);
+  return new Response(body,{status,headers:{"Content-Type":"application/json; charset=utf-8",
+    "Cache-Control":cacheSeconds?"public, max-age="+cacheSeconds:"no-store",
+    "X-Robots-Tag":"noindex, nofollow",...corsHeaders()}});
+}
+async function handleArchiveReference(request,env,type,rawId){
+  const id=validArchiveBotId(rawId);
+  const url=new URL(request.url);
+  if(!id || !REF_TYPES.has(type) || url.search || rawId.toLowerCase()!==id)
+    return json({ok:false,error:"invalid_reference"},400);
+  if(type==="groupChat"||type==="persona")return refResponse(refBase(type,id,"unsupported-type"),200);
+  const cache=globalThis.caches?.default;
+  const key=new Request(new URL("/api/archive/reference/"+type+"/"+id,request.url).href);
+  if(cache){try{const hit=await cache.match(key);if(hit)return hit;}catch{}}
+  const pendingKey=type+":"+id;
+  if(REF_PENDING.has(pendingKey))return (await REF_PENDING.get(pendingKey)).clone();
+  const now=Date.now();
+  if(now-refWindow>=60000){refWindow=now;refReads=0;}
+  // Local isolate budget only, not a globally enforced provider limit.
+  if(refActive>=2 || refReads>=30)
+    return new Response(JSON.stringify({ok:false,error:"reference_busy"}),{status:429,headers:{
+      "Content-Type":"application/json","Cache-Control":"no-store","Retry-After":"60",...corsHeaders()}});
+  refActive++;refReads++;
+  const job=(async()=>{
+    try{
+      let out;
+      if(type==="chatbot")out=refBot(await refReadJson(env.ARCHIVE_BUCKET,"bots/"+id.slice(0,2)+"/"+id+".json",REF_RECORD_LIMIT),id);
+      else{const cat=await refCatalog(env,type);out=refBook(cat.rows.get(id),type,id,cat.generatedAt);}
+      const response=refResponse(out,out.result==="found"?200:404,out.result==="found"?21600:300);
+      if(cache && response.status!==503){try{await cache.put(key,response.clone());}catch{}}
+      return response;
+    }catch{
+      return refResponse(refBase(type,id,"temporarily-unavailable"),503);
+    }
+  })();
+  REF_PENDING.set(pendingKey,job);
+  try{return (await job).clone();}finally{REF_PENDING.delete(pendingKey);refActive--;}
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1235,6 +1481,7 @@ export default {
         communityTagLookupEndpoint: "/api/community-tags/lookup",
         communityTagManifestEndpoint: "/api/community-tags/manifest",
         publicBotTextEndpoint: "/api/archive/bot/{uuid}.txt",
+        referenceMetadataEndpoint: "/api/archive/reference/{creationType}/{uuid}",
         botViewEndpoint: "/api/analytics/bot-view",
       });
     }
@@ -1248,6 +1495,10 @@ export default {
     if (request.method === "POST" && url.pathname === "/api/community-tags/lookup") {
       return handleCommunityTagLookup(request, env);
     }
+
+    const reference = url.pathname.match(/^\/api\/archive\/reference\/([^/]+)\/([^/]+)$/);
+    if (reference && request.method === "GET") return handleArchiveReference(request, env, reference[1], reference[2]);
+    if (reference) return json({ok:false,error:"method_not_allowed"},405);
 
     // One validated ID per request. Never enumerate the R2 archive.
     const readableBot = url.pathname.match(/^\/api\/archive\/bot\/([^/]+)\.txt$/i);

@@ -40,6 +40,8 @@ jobs:
         run: pip install -r requirements.txt -r requirements-research.txt
       - name: Python unit tests
         run: python -m unittest discover -s tests -v
+      - name: Reference metadata API tests
+        run: node --test tests/archive-reference-metadata.test.mjs
       - name: Community-theme API tests
         run: node --test --experimental-default-type=module tests/community-tags-worker.test.mjs
       - name: Blocking preset regression checks

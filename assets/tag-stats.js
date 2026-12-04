@@ -159,6 +159,15 @@
     }
   }
 
+  function performanceForTag(item,key){
+    const groups=Object.entries(item.performance||{}).filter(([,v])=>v.count>=20);
+    const lines=groups.map(([group,m])=>'<tr><td>'+esc(group)+'</td><td>'+fmt(m.count)+'</td><td>'+fmt(Math.round(m.sum/m.count))+'</td></tr>').join('');
+    const samples=(stats.performance?.rankingTagSamples||[]).filter(s=>s.tags?.[key]?.count>=5);
+    const historic=samples.map(s=>'<tr><td>'+esc(s.capturedAt)+'</td><td>'+esc(s.listing)+'</td><td>'+fmt(s.tags[key].count)+' / '+fmt(s.joinedRows)+'</td><td>'+fmt(Math.round(s.tags[key].sum/s.tags[key].count))+'</td></tr>').join('');
+    const daily=(history?.snapshots||[]).flatMap(s=>Object.entries(s.tagPerformance?.[key]||{}).filter(([,m])=>m.count>=20).map(([g,m])=>'<tr><td>'+esc(s.date)+'</td><td>'+esc(g)+'</td><td>'+fmt(m.count)+'</td><td>'+fmt(Math.round(m.sum/m.count))+'</td></tr>')).slice(-90).join('');
+    const t=(headers,rows)=>rows?'<div style="overflow:auto"><table class="stats-table"><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join("")+'</tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="filter-note">No eligible comparisons yet.</p>';
+    return '<h4>Public message-counter performance</h4><p class="filter-note">Public source/age cohorts with at least 20 bots; tag assignment matches the dated source snapshot.</p>'+t(["Source / age","Sample","Mean counter"],lines)+'<h4>Daily indexed performance history</h4><p class="filter-note">Forward-only snapshots for the 80 most common indexed tags at publication; no reconstruction of missing dates. Cohort membership may change.</p>'+t(["Date","Source / age","Sample","Mean counter"],daily)+'<h4>Historical ranking sample</h4><p class="filter-note">Recent stored public ranking snapshots, retrospectively joined to current indexed tags (not historical tag membership). Identical carried-forward counter payloads are omitted; snapshot dates are upper bounds, not verified fresh ranking times. Sample selection is biased toward ranked bots.</p>'+t(["Capture","Listing","Tagged / joined","Mean counter"],historic);
+  }
   async function showTag(raw) {
     const name = String(raw || '').trim();
     const outcome = document.getElementById('tag-lookup-outcome');
@@ -185,7 +194,7 @@
         '<div><b>' + esc(percent) + '</b><span>of indexed bot IDs</span></div>' +
         '<div><b>' + fmt(item.creatorCount) + '</b><span>distinct indexed creators</span></div></div>' +
         '<h4>Frequently paired tags</h4>' + (related || '<p class="filter-note">No observed combinations.</p>') +
-        '<h4>Top creators using this tag</h4>' + creatorRows(item.topCreators);
+        '<h4>Top creators using this tag</h4>' + creatorRows(item.topCreators)+performanceForTag(item,key);
       trending(key, item.tag);
     } catch (err) {
       outcome.textContent = 'Tag lookup failed: ' + err.message;

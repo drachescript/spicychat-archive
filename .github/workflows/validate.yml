@@ -63,6 +63,8 @@ jobs:
           node --test --experimental-default-type=module tests/bot-id-search.test.mjs
           node --check assets/bot-popularity.js
           node --check assets/bot-metric-history.js
+          node --check assets/performance-insights.js
+          node --test --experimental-default-type=module tests/performance-insights.test.mjs
           node --test --experimental-default-type=module tests/bot-metric-history.test.mjs
           node --test --experimental-default-type=module tests/bot-popularity.test.mjs
           node --check assets/flagged.js

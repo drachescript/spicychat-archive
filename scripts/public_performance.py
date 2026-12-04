@@ -1,5 +1,9 @@
 """Bounded public performance evidence, never private exports or merged metrics."""
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
+import hashlib
+import json
+import unicodedata
+import re
 from collections import Counter
 import math
 
@@ -61,6 +65,10 @@ def performance_meta(record):
          "ageDays":days,"ageBand":age_band(days) if days is not None else None,
          "size":size,"definitionVisible":doc.get("definition_visible") if type(doc.get("definition_visible")) is bool else None,
          "hasLorebooks":doc.get("has_lorebooks") if type(doc.get("has_lorebooks")) is bool else None}
+    def keys(values):
+        return { " ".join(unicodedata.normalize("NFKC",v).split()).lower() for v in values if isinstance(v,str) and v.strip()} if isinstance(values,list) else None
+    native_tags=keys(doc.get("tags"))
+    out["tagsMatch"]=native_tags is not None and native_tags==keys((record.get("lastKnown") or {}).get("tags"))
     if count(doc.get("num_messages_24h")):out["messages24h"]=doc["num_messages_24h"]
     if created and days is not None:out["createdAt"]=created.isoformat()
     # Latest comparable historical endpoints, actual spans, not calendar-day totals.
@@ -79,7 +87,7 @@ def performance_meta(record):
 
 def cohorts(record, stats):
     m=performance_meta(record)
-    if not m or not m["ageBand"]:return
+    if (record.get("status") or {}).get("current")!="public" or not m or not m["ageBand"]:return
     p="performance/"+m["source"].replace(":","-")+"/"+m["ageBand"]
     # All dimensions use the same source snapshot, not lastKnown or unknown defaults.
     for dim,key in (("size",m["size"]),("visible",str(m["definitionVisible"]).lower()),("lorebook",str(m["hasLorebooks"]).lower())):
@@ -103,11 +111,14 @@ def add_group(groups,key,m):
     row["hist"][bucket]=row["hist"].get(bucket,0)+1
 
 class PortfolioResearch:
-    def __init__(self,at):
+    def __init__(self,at,rankings=()):
         self.at=time_value(at);self.groups={};self.tags={};self.leaders={};self.eligible=0;self.dated=0;self.fresh=0
+        self.rankings=rankings;self.ranked_ids={i for snap in rankings for i in snap["rows"]};self.ranked_tags={};self.aged=0;self.changeEligible=0
     def add(self,bot_id,meta,tags):
         if meta.get("status")!="public":return
         self.eligible+=1
+        if bot_id in self.ranked_ids and isinstance(tags,(list,set,tuple)):
+            self.ranked_tags[bot_id]=tuple(sorted(tags))
         m=meta.get("performance")
         if not isinstance(m,dict) or not count(m.get("messages")) or m.get("source") not in SOURCES:return
         at=time_value(m.get("at"))
@@ -117,9 +128,11 @@ class PortfolioResearch:
         self.fresh+=1
         age=m.get("ageBand")
         if age not in AGE_BANDS:return
+        self.aged+=1
         group=m["source"]+"|"+age
         add_group(self.groups,group,m)
-        for tag in tags:add_group(self.tags,tag+"|"+group,m)
+        if m.get("tagsMatch") is True:
+            for tag in tags:add_group(self.tags,tag+"|"+group,m)
         size=m.get("size")
         if size in SIZE_BANDS and size!="unknown":add_group(self.groups,group+"|size:"+size,m)
         key=group
@@ -128,10 +141,55 @@ class PortfolioResearch:
         rows.sort(key=lambda x:(-x["messages"],x["id"]));del rows[20:]
         delta=m.get("change7d")
         if isinstance(delta,dict) and type(delta.get("delta")) is int and type(delta.get("days")) in (int,float) and 6<=delta["days"]<=8:
+            self.changeEligible+=1
             for direction in ("rising","declining"):
                 if (delta["delta"]>0 if direction=="rising" else delta["delta"]<0):
                     rows=self.leaders.setdefault(group+"|"+direction,[])
                     rows.append({"id":bot_id,"delta":delta["delta"],"days":delta["days"],"at":m["at"],"fromAt":delta.get("fromAt")})
                     rows.sort(key=lambda x:((-1 if direction=="rising" else 1)*x["delta"],x["id"]));del rows[20:]
+    def ranking_report(self,top_tags):
+        # Retrospective cohort: only current public indexed tags, not historical assignments.
+        result=[]
+        for snap in self.rankings:
+            groups={}
+            for ident,value in snap["rows"].items():
+                for tag in self.ranked_tags.get(ident,()):
+                    if tag in top_tags:
+                        row=groups.setdefault(tag,{"count":0,"sum":0})
+                        row["count"]+=1;row["sum"]+=value
+            result.append({"capturedAt":snap["capturedAt"],"listing":snap["listing"],"rows":len(snap["rows"]),
+                "joinedRows":sum(ident in self.ranked_tags for ident in snap["rows"]),"tags":groups})
+        return result
+
     def report(self):
-        return {"schemaVersion":1,"generatedAt":self.at.isoformat(),"coverage":{"publicIndexed":self.eligible,"dated":self.dated,"freshWithin30d":self.fresh},"groups":self.groups,"leaders":self.leaders}
+        return {"schemaVersion":1,"generatedAt":self.at.isoformat(),"coverage":{"publicIndexed":self.eligible,"dated":self.dated,"freshWithin30d":self.fresh,"aged":self.aged,"changeEligible":self.changeEligible},"groups":self.groups,"leaders":self.leaders}
+
+def ranking_samples(store,at,days=14):
+    """At most one stored snapshot/day; 14 LIST/GET maximum. Do not call native.
+    Legacy lists can be carried forward. Only emit changed payloads; capture time
+    is an upper bound, not a verified fresh native observation time.
+    """
+    end=time_value(at);out=[];last={}
+    for offset in reversed(range(min(14,max(0,days)))):
+        day=(end-timedelta(days=offset)).strftime("%Y%m%d")
+        prefix=store.key(store.rankings_prefix,day)+"/"
+        page=store.s3.list_objects_v2(Bucket=store.bucket,Prefix=prefix,MaxKeys=1000)
+        if page.get("IsTruncated"):continue
+        objects=[x for x in page.get("Contents",[]) if x.get("Key","").endswith(".json") and 0<x.get("Size",0)<=16*1024*1024]
+        if not objects:continue
+        snap=store.get_json(max(objects,key=lambda x:x["Key"])["Key"],None)
+        if not isinstance(snap,dict) or snap.get("schemaVersion")!=2:continue
+        captured=time_value(snap.get("capturedAt"))
+        if not captured or captured>end:continue
+        for listing in ("popular","trending","top-rated"):
+            ids=(snap.get("listings") or {}).get(listing)
+            metrics=(snap.get("metrics") or {}).get(listing)
+            if not isinstance(ids,list) or not isinstance(metrics,dict) or len(ids)>50000:continue
+            rows={i:metrics[i]["num_messages"] for i in ids if isinstance(i,str) and re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}",i) and isinstance(metrics.get(i),dict) and count(metrics[i].get("num_messages"))}
+            if not rows:continue
+            fp=hashlib.sha256(json.dumps(rows,sort_keys=True,separators=(",",":")).encode()).digest()
+            if last.get(listing)==fp:continue
+            last[listing]=fp
+            out.append({"capturedAt":captured.isoformat(),"listing":listing,"rows":rows})
+    return out
+

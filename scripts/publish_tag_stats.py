@@ -17,7 +17,7 @@ import archive as legacy
 from publish_name_trends import _read_shards
 from site_indexes import _fnv1a32
 from storage_r2 import R2ArchiveStore
-from public_performance import PortfolioResearch
+from public_performance import PortfolioResearch, ranking_samples
 
 SCHEMA_VERSION = 1
 CREATOR_SHARDS = 256
@@ -40,8 +40,8 @@ def count_rows(counts: Counter[str], labels: dict[str, str], limit: int, *, leas
     return [{"tag": labels.get(tag, tag), "key": tag, "count": count} for tag, count in order[:limit]]
 
 
-def aggregate(shards: Iterable[dict[str, Any]], generated_at: str) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
-    performance = PortfolioResearch(generated_at)
+def aggregate(shards: Iterable[dict[str, Any]], generated_at: str, rankings=()) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+    performance = PortfolioResearch(generated_at,rankings)
     counts: Counter[str] = Counter()
     labels: dict[str, str] = {}
     pairs: Counter[tuple[str, str]] = Counter()
@@ -131,7 +131,7 @@ def aggregate(shards: Iterable[dict[str, Any]], generated_at: str) -> tuple[dict
             "tagShards": TAG_SHARDS,
             "source": "Last-known tag fields on creator-indexed Archive bots",
         },
-        "performance": performance.report(),
+        "performance": {**performance.report(), "rankingTagSamples": performance.ranking_report({key for key,_ in counts.most_common(80)})},
         "distinctTags": len(counts),
         "oneUseTags": sum(n == 1 for n in counts.values()),
         "allTagLabels": [labels[key] for key in sorted(counts)],
@@ -169,7 +169,8 @@ def publish(store: R2ArchiveStore, overview: dict[str, Any], lookup: dict[str, d
     history = updated_history(old_history, overview, all_counts)
     if overview.get("performance"):
         top = {row["key"] for row in overview.get("topTags", [])}
-        history["snapshots"][-1]["tagPerformance"] = {tag: lookup[bucket_for(tag)][tag]["performance"] for tag in sorted(top) if lookup[bucket_for(tag)][tag].get("performance")}
+        current = next(row for row in history["snapshots"] if row["date"] == overview["generatedAt"][:10])
+        current["tagPerformance"] = {tag: {group: {"count": m["count"], "sum": m["sum"]} for group,m in lookup[bucket_for(tag)][tag]["performance"].items()} for tag in sorted(top) if lookup[bucket_for(tag)][tag].get("performance")}
     for shard, entries in sorted(lookup.items()):
         store.put_json(
             store.key("indexes", "tag-stats", shard + ".json"),
@@ -192,7 +193,16 @@ def main() -> int:
     if not store.is_migrated():
         raise RuntimeError("R2 migration is not complete")
     timestamp = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-    overview, lookup = aggregate(_read_shards(store, "creators", CREATOR_SHARDS), timestamp)
+    # Bounded sample of already-stored ranking snapshots; a failure is not zero performance.
+    try:
+        rankings = ranking_samples(store, timestamp)
+        ranking_status = "sampled" if rankings else "no-eligible-samples"
+    except Exception as exc:
+        print("Ranking sample unavailable:", type(exc).__name__, flush=True)
+        rankings = []
+        ranking_status = "temporarily-unavailable"
+    overview, lookup = aggregate(_read_shards(store, "creators", CREATOR_SHARDS), timestamp, rankings)
+    overview["performance"]["rankingSampleStatus"] = ranking_status
     print(
         f"Tag stats: {overview['coverage']['indexedBots']:,} bots indexed, "
         f"{overview['coverage']['taggedBots']:,} tagged, "

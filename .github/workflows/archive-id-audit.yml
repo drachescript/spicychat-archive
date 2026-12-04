@@ -46,7 +46,7 @@ jobs:
       - name: Select inventory cadence
         id: cadence
         run: |
-          if [[ "$(python scripts/quota_maintenance.py)" == true && "${{ github.event_name }}" == schedule && "$(date -u +%u)" != 1 ]]; then
+          if [[ "$(python scripts/quota_maintenance.py)" == true && "${{ github.event_name }}" != workflow_dispatch && "$(date -u +%u)" != 1 ]]; then
             echo "allowed=false" >> "$GITHUB_OUTPUT"
           else
             echo "allowed=true" >> "$GITHUB_OUTPUT"

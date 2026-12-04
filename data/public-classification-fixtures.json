@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "contract": "archive-public-classification-fixtures-v1",
+  "rulesVersion": 1,
+  "cases": [
+    {
+      "id": "strict-gl",
+      "fields": {
+        "title": "Single glowing gladiator",
+        "name": "Gloria"
+      },
+      "expected": []
+    },
+    {
+      "id": "strict-bl",
+      "fields": {
+        "title": "Blue blanket trouble"
+      },
+      "expected": []
+    },
+    {
+      "id": "punctuation",
+      "fields": {
+        "title": "[GL] · FemalePOV",
+        "tags": [
+          "Fantasy"
+        ]
+      },
+      "expected": [
+        "fantasy",
+        "female-pov",
+        "wlw"
+      ]
+    },
+    {
+      "id": "native-and-title",
+      "fields": {
+        "title": "Yuri / GL",
+        "tags": [
+          "WLW",
+          "Supernatural"
+        ]
+      },
+      "expected": [
+        "supernatural",
+        "wlw"
+      ]
+    },
+    {
+      "id": "complementary",
+      "fields": {
+        "title": "BL — vampire roommate",
+        "tags": [
+          "MalePOV"
+        ]
+      },
+      "expected": [
+        "male-pov",
+        "mlm",
+        "roommate",
+        "vampire"
+      ]
+    },
+    {
+      "id": "explicit-conflict",
+      "fields": {
+        "title": "AnyPOV",
+        "tags": [
+          "FemalePOV"
+        ]
+      },
+      "expected": [
+        "any-pov",
+        "female-pov"
+      ],
+      "conflict": true
+    },
+    {
+      "id": "no-default",
+      "fields": {
+        "title": "Quiet forest"
+      },
+      "expected": []
+    },
+    {
+      "id": "unicode",
+      "fields": {
+        "title": "【ＧＬ】",
+        "tags": [
+          "Mythological"
+        ]
+      },
+      "expected": [
+        "mythical",
+        "wlw"
+      ]
+    },
+    {
+      "id": "both-not-exclusive",
+      "fields": {
+        "title": "WLW / MLM",
+        "tags": [
+          "Multiple Characters"
+        ]
+      },
+      "expected": [
+        "mlm",
+        "multi-character",
+        "wlw"
+      ],
+      "conflict": false
+    },
+    {
+      "id": "underscore",
+      "fields": {
+        "title": "gl_test bl_test"
+      },
+      "expected": []
+    },
+    {
+      "id": "independent-labels",
+      "fields": {
+        "title": "Dragon / Werewolf",
+        "tags": [
+          "Fantasy"
+        ]
+      },
+      "expected": [
+        "dragon",
+        "fantasy",
+        "werewolf"
+      ]
+    },
+    {
+      "id": "exact-tags",
+      "fields": {
+        "tags": [
+          "single glowing",
+          "not GL",
+          "MalePOV"
+        ]
+      },
+      "expected": [
+        "male-pov"
+      ]
+    },
+    {
+      "id": "single-multiple",
+      "fields": {
+        "title": "Single Character",
+        "tags": [
+          "Multiple Characters"
+        ]
+      },
+      "expected": [
+        "multi-character",
+        "single-character"
+      ],
+      "conflict": true
+    }
+  ]
+}

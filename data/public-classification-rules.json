@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 1,
+  "contract": "archive-public-classification-v1",
+  "rulesVersion": 1,
+  "normalization": "NFKC, lowercase, curly apostrophe to straight apostrophe, collapse whitespace; boundaries are Unicode letter, number or underscore. No substring matching.",
+  "nativeTagPolicy": "Exact normalized label only. A mapped category is not itself a native tag. Keep original tag text.",
+  "titleNamePolicy": "Delimited label candidates, not proof of identity, scenario or user orientation. Do not infer AnyPOV or single-character from absence.",
+  "categories": [
+    {
+      "id": "wlw",
+      "labels": [
+        "WLW",
+        "GL",
+        "Lesbian",
+        "Yuri",
+        "Girls Love",
+        "Girls' Love",
+        "Girl's Love",
+        "Girl Love",
+        "Women Loving Women"
+      ]
+    },
+    {
+      "id": "mlm",
+      "labels": [
+        "MLM",
+        "BL",
+        "Gay",
+        "Yaoi",
+        "Boys Love",
+        "Boys' Love",
+        "Boy's Love",
+        "Boy Love",
+        "Men Loving Men"
+      ]
+    },
+    {
+      "id": "female-pov",
+      "labels": [
+        "FemalePOV",
+        "Female POV",
+        "Female-POV",
+        "FemPOV",
+        "Fem POV"
+      ]
+    },
+    {
+      "id": "male-pov",
+      "labels": [
+        "MalePOV",
+        "Male POV",
+        "Male-POV"
+      ]
+    },
+    {
+      "id": "any-pov",
+      "labels": [
+        "AnyPOV",
+        "Any POV",
+        "Any-POV"
+      ]
+    },
+    {
+      "id": "fantasy",
+      "labels": [
+        "Fantasy"
+      ]
+    },
+    {
+      "id": "supernatural",
+      "labels": [
+        "Supernatural"
+      ]
+    },
+    {
+      "id": "mythical",
+      "labels": [
+        "Mythical",
+        "Mythological",
+        "Mythic"
+      ]
+    },
+    {
+      "id": "vampire",
+      "labels": [
+        "Vampire",
+        "Vampires"
+      ]
+    },
+    {
+      "id": "werewolf",
+      "labels": [
+        "Werewolf",
+        "Werewolves"
+      ]
+    },
+    {
+      "id": "dragon",
+      "labels": [
+        "Dragon",
+        "Dragons"
+      ]
+    },
+    {
+      "id": "demon",
+      "labels": [
+        "Demon",
+        "Demons"
+      ]
+    },
+    {
+      "id": "elf",
+      "labels": [
+        "Elf",
+        "Elves"
+      ]
+    },
+    {
+      "id": "fairy",
+      "labels": [
+        "Fairy",
+        "Fairies",
+        "Fae"
+      ]
+    },
+    {
+      "id": "romantic",
+      "labels": [
+        "Romantic",
+        "Romance"
+      ]
+    },
+    {
+      "id": "friend",
+      "labels": [
+        "Friend",
+        "Friends"
+      ]
+    },
+    {
+      "id": "roommate",
+      "labels": [
+        "Roommate",
+        "Roommates"
+      ]
+    },
+    {
+      "id": "partner",
+      "labels": [
+        "Partner",
+        "Married Partner"
+      ]
+    },
+    {
+      "id": "rpg",
+      "labels": [
+        "RPG",
+        "Roleplay",
+        "Role Play"
+      ]
+    },
+    {
+      "id": "multi-character",
+      "labels": [
+        "Multiple Characters",
+        "Multi Character",
+        "Multi-Character",
+        "MultiCharacter",
+        "Group Chat"
+      ]
+    },
+    {
+      "id": "single-character",
+      "labels": [
+        "Single Character",
+        "Single-Character",
+        "SingleCharacter"
+      ]
+    }
+  ],
+  "exclusiveGroups": [
+    [
+      "female-pov",
+      "male-pov",
+      "any-pov"
+    ],
+    [
+      "single-character",
+      "multi-character"
+    ]
+  ],
+  "limitations": [
+    "Title/name labels can be ambiguous or negated; evidence is provisional, not a verified classification.",
+    "WLW and MLM can coexist; no contradiction inferred.",
+    "No private data, no automatic switching."
+  ]
+}

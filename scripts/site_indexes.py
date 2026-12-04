@@ -20,6 +20,7 @@ from typing import Any
 from storage_r2 import R2ArchiveStore
 from rich_field_index import field_flags, field_mask
 from public_performance import performance_meta
+from public_metadata_enrichment import compact_metadata
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_VERSION = 3
@@ -343,7 +344,7 @@ def text_bloom(record: dict[str, Any]) -> str:
 
 
 def text_search_meta(record: dict[str, Any]) -> list[Any]:
-    return [
+    row = [
         bot_name(record),
         creator_name(record),
         bool(is_nsfw(record)),
@@ -351,6 +352,10 @@ def text_search_meta(record: dict[str, Any]) -> list[Any]:
         text_bloom(record),
         record.get("lastSeenAt"),
     ]
+    # Optional additive column; legacy positions 0–5 never change.
+    metadata = compact_metadata(record)
+    if metadata is not None:row.append(metadata)
+    return row
 
 
 def month_key(value: Any) -> str:

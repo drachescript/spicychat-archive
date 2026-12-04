@@ -1,83 +1,83 @@
 {
   "schemaVersion": 1,
   "contract": "spicychat-creation-assistant-research-v1",
-  "generatedAt": "2026-12-04T13:16:05.240590Z",
-  "sourceGuideVersion": 21,
+  "generatedAt": "2026-12-04T14:01:32.086086Z",
+  "sourceGuideVersion": 22,
   "researchStatus": "partial",
   "coverage": {
-    "analyzedRecords": 511818,
-    "shardsAnalyzed": 294,
+    "analyzedRecords": 541686,
+    "shardsAnalyzed": 309,
     "shardsTotal": 768,
     "complete": false,
     "byCreationType": {
-      "chatbot": 508754,
+      "chatbot": 538622,
       "lorebook": 3063,
       "rulebook": 1
     },
-    "rulebookCatalogOnlyListings": 2658,
+    "rulebookCatalogOnlyListings": 2694,
     "malformedRecords": 0
   },
   "cohorts": {
     "chatbot": {
       "active": {
-        "records": 496814,
+        "records": 526112,
         "fieldStatistics": {
           "name": {
-            "samples": 496814,
+            "samples": 526112,
             "characters": {
-              "samples": 496814,
+              "samples": 526112,
               "mean": 10.3,
               "histogram": [
                 [
                   "16",
-                  437785
+                  463472
                 ],
                 [
                   "32",
-                  59029
+                  62640
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 496814,
+              "samples": 526112,
               "mean": 2.49,
               "histogram": [
                 [
                   "16",
-                  496814
+                  526112
                 ]
               ]
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 496814,
+                "samples": 526112,
                 "mean": 3.63,
                 "histogram": [
                   [
                     "16",
-                    495194
+                    524408
                   ],
                   [
                     "32",
-                    1509
+                    1589
                   ],
                   [
                     "64",
-                    111
+                    115
                   ]
                 ]
               },
               "o200k_base": {
-                "samples": 496814,
+                "samples": 526112,
                 "mean": 3.39,
                 "histogram": [
                   [
                     "16",
-                    495601
+                    524839
                   ],
                   [
                     "32",
-                    1185
+                    1245
                   ],
                   [
                     "64",
@@ -87,102 +87,102 @@
               }
             },
             "formatSignals": {
-              "markdown": 111,
-              "prose-or-unclassified": 496703
+              "markdown": 119,
+              "prose-or-unclassified": 525993
             }
           },
           "title": {
-            "samples": 496813,
+            "samples": 526111,
             "characters": {
-              "samples": 496813,
-              "mean": 44.5,
+              "samples": 526111,
+              "mean": 44.49,
               "histogram": [
                 [
                   "16",
-                  63895
+                  67685
                 ],
                 [
                   "32",
-                  137938
+                  146137
                 ],
                 [
                   "64",
-                  178954
+                  189490
                 ],
                 [
                   "128",
-                  116026
+                  122799
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 496813,
+              "samples": 526111,
               "mean": 11.2,
               "histogram": [
                 [
                   "16",
-                  384205
+                  406915
                 ],
                 [
                   "32",
-                  112588
+                  119174
                 ],
                 [
                   "64",
-                  20
+                  22
                 ]
               ]
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 496813,
-                "mean": 12.71,
+                "samples": 526111,
+                "mean": 12.7,
                 "histogram": [
                   [
                     "16",
-                    366697
+                    388336
                   ],
                   [
                     "32",
-                    118894
+                    125909
                   ],
                   [
                     "64",
-                    8282
+                    8744
                   ],
                   [
                     "128",
-                    2587
+                    2751
                   ],
                   [
                     "256",
-                    353
+                    371
                   ]
                 ]
               },
               "o200k_base": {
-                "samples": 496813,
-                "mean": 12.07,
+                "samples": 526111,
+                "mean": 12.06,
                 "histogram": [
                   [
                     "16",
-                    377506
+                    399814
                   ],
                   [
                     "32",
-                    111747
+                    118281
                   ],
                   [
                     "64",
-                    5015
+                    5313
                   ],
                   [
                     "128",
-                    2207
+                    2351
                   ],
                   [
                     "256",
-                    338
+                    352
                   ]
                 ]
               }
@@ -190,162 +190,162 @@
             "formatSignals": {
               "plist-candidate": 4,
               "wpp-candidate": 1,
-              "attributes": 27,
+              "attributes": 29,
               "json": 2,
-              "markdown": 970,
-              "dialogue-candidate": 24,
+              "markdown": 1030,
+              "dialogue-candidate": 25,
               "hybrid": 1,
-              "prose-or-unclassified": 495786
+              "prose-or-unclassified": 525021
             }
           },
           "greeting": {
-            "samples": 496814,
+            "samples": 526112,
             "characters": {
-              "samples": 496814,
-              "mean": 844.97,
+              "samples": 526112,
+              "mean": 843.39,
               "histogram": [
                 [
                   "16",
-                  6171
+                  6563
                 ],
                 [
                   "32",
-                  7525
+                  7993
                 ],
                 [
                   "64",
-                  12025
+                  12797
                 ],
                 [
                   "128",
-                  19830
+                  21081
                 ],
                 [
                   "256",
-                  38405
+                  40844
                 ],
                 [
                   "512",
-                  100738
+                  106922
                 ],
                 [
                   "1000",
-                  134266
+                  142151
                 ],
                 [
                   "2000",
-                  177854
+                  187761
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 496814,
-              "mean": 209.74,
+              "samples": 526112,
+              "mean": 209.35,
               "histogram": [
                 [
                   "16",
-                  25789
+                  27429
                 ],
                 [
                   "32",
-                  19892
+                  21140
                 ],
                 [
                   "64",
-                  38785
+                  41230
                 ],
                 [
                   "128",
-                  101324
+                  107567
                 ],
                 [
                   "256",
-                  140259
+                  148491
                 ],
                 [
                   "512",
-                  170449
+                  179917
                 ],
                 [
                   "1000",
-                  316
+                  338
                 ]
               ]
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 496814,
-                "mean": 202.71,
+                "samples": 526112,
+                "mean": 202.33,
                 "histogram": [
                   [
                     "16",
-                    24323
+                    25868
                   ],
                   [
                     "32",
-                    20455
+                    21716
                   ],
                   [
                     "64",
-                    40364
+                    42950
                   ],
                   [
                     "128",
-                    105949
+                    112474
                   ],
                   [
                     "256",
-                    145434
+                    153905
                   ],
                   [
                     "512",
-                    153854
+                    162408
                   ],
                   [
                     "1000",
-                    6204
+                    6549
                   ],
                   [
                     "2000",
-                    217
+                    227
                   ],
                   [
                     "4000",
-                    14
+                    15
                   ]
                 ]
               },
               "o200k_base": {
-                "samples": 496814,
-                "mean": 195.36,
+                "samples": 526112,
+                "mean": 194.99,
                 "histogram": [
                   [
                     "16",
-                    25444
+                    27058
                   ],
                   [
                     "32",
-                    20993
+                    22284
                   ],
                   [
                     "64",
-                    41599
+                    44264
                   ],
                   [
                     "128",
-                    109047
+                    115749
                   ],
                   [
                     "256",
-                    146168
+                    154649
                   ],
                   [
                     "512",
-                    151460
+                    159906
                   ],
                   [
                     "1000",
-                    2037
+                    2135
                   ],
                   [
                     "2000",
@@ -353,148 +353,148 @@
                   ],
                   [
                     "4000",
-                    8
+                    9
                   ]
                 ]
               }
             },
             "formatSignals": {
-              "plist-candidate": 140,
-              "attributes": 11722,
-              "json": 5,
-              "yaml-candidate": 1054,
-              "markdown": 60293,
-              "dialogue-candidate": 13466,
-              "hybrid": 7272,
-              "prose-or-unclassified": 418681
+              "plist-candidate": 148,
+              "attributes": 12403,
+              "json": 6,
+              "yaml-candidate": 1111,
+              "markdown": 63632,
+              "dialogue-candidate": 14218,
+              "hybrid": 7675,
+              "prose-or-unclassified": 443601
             }
           },
           "personality": {
-            "samples": 318299,
+            "samples": 336619,
             "characters": {
-              "samples": 318299,
-              "mean": 1082.16,
+              "samples": 336619,
+              "mean": 1080.02,
               "histogram": [
                 [
                   "16",
-                  7860
+                  8348
                 ],
                 [
                   "32",
-                  9598
+                  10198
                 ],
                 [
                   "64",
-                  17255
+                  18288
                 ],
                 [
                   "128",
-                  25272
+                  26818
                 ],
                 [
                   "256",
-                  36507
+                  38681
                 ],
                 [
                   "512",
-                  51080
+                  54114
                 ],
                 [
                   "1000",
-                  62583
+                  66041
                 ],
                 [
                   "2000",
-                  50464
+                  53274
                 ],
                 [
                   "4000",
-                  39761
+                  41959
                 ],
                 [
                   "8000",
-                  17919
+                  18898
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 318299,
-              "mean": 266.06,
+              "samples": 336619,
+              "mean": 265.54,
               "histogram": [
                 [
                   "16",
-                  35678
+                  37852
                 ],
                 [
                   "32",
-                  25198
+                  26721
                 ],
                 [
                   "64",
-                  36683
+                  38887
                 ],
                 [
                   "128",
-                  51119
+                  54147
                 ],
                 [
                   "256",
-                  64732
+                  68318
                 ],
                 [
                   "512",
-                  49861
+                  52688
                 ],
                 [
                   "1000",
-                  38120
+                  40177
                 ],
                 [
                   "2000",
-                  16908
+                  17829
                 ]
               ]
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 318299,
-                "mean": 250.71,
+                "samples": 336619,
+                "mean": 250.27,
                 "histogram": [
                   [
                     "16",
-                    32908
+                    34898
                   ],
                   [
                     "32",
-                    25812
+                    27390
                   ],
                   [
                     "64",
-                    38160
+                    40451
                   ],
                   [
                     "128",
-                    53205
+                    56342
                   ],
                   [
                     "256",
-                    67074
+                    70772
                   ],
                   [
                     "512",
-                    49854
+                    52673
                   ],
                   [
                     "1000",
-                    40322
+                    42524
                   ],
                   [
                     "2000",
-                    10927
+                    11529
                   ],
                   [
                     "4000",
-                    34
+                    37
                   ],
                   [
                     "8000",
@@ -503,40 +503,40 @@
                 ]
               },
               "o200k_base": {
-                "samples": 318299,
-                "mean": 242.79,
+                "samples": 336619,
+                "mean": 242.36,
                 "histogram": [
                   [
                     "16",
-                    34314
+                    36397
                   ],
                   [
                     "32",
-                    26638
+                    28262
                   ],
                   [
                     "64",
-                    38845
+                    41151
                   ],
                   [
                     "128",
-                    53605
+                    56781
                   ],
                   [
                     "256",
-                    66701
+                    70371
                   ],
                   [
                     "512",
-                    49065
+                    51829
                   ],
                   [
                     "1000",
-                    39401
+                    41550
                   ],
                   [
                     "2000",
-                    9726
+                    10274
                   ],
                   [
                     "4000",
@@ -550,307 +550,307 @@
               }
             },
             "formatSignals": {
-              "plist-candidate": 5253,
-              "wpp-candidate": 4558,
-              "attributes": 47309,
-              "json": 41,
-              "yaml-candidate": 8180,
-              "markdown": 17370,
-              "dialogue-candidate": 33598,
-              "hybrid": 31500,
-              "prose-or-unclassified": 244177
+              "plist-candidate": 5552,
+              "wpp-candidate": 4858,
+              "attributes": 49978,
+              "json": 44,
+              "yaml-candidate": 8612,
+              "markdown": 18290,
+              "dialogue-candidate": 35417,
+              "hybrid": 33221,
+              "prose-or-unclassified": 258322
             }
           },
           "scenario": {
-            "samples": 57851,
+            "samples": 61079,
             "characters": {
-              "samples": 57851,
-              "mean": 488.73,
+              "samples": 61079,
+              "mean": 487.28,
               "histogram": [
                 [
                   "16",
-                  544
+                  577
                 ],
                 [
                   "32",
-                  1022
+                  1082
                 ],
                 [
                   "64",
-                  3737
+                  3963
                 ],
                 [
                   "128",
-                  8614
+                  9155
                 ],
                 [
                   "256",
-                  17697
+                  18678
                 ],
                 [
                   "512",
-                  12650
+                  13359
                 ],
                 [
                   "1000",
-                  6053
+                  6346
                 ],
                 [
                   "2000",
-                  4490
+                  4720
                 ],
                 [
                   "4000",
-                  3044
+                  3199
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 57851,
-              "mean": 120.23,
+              "samples": 61079,
+              "mean": 119.88,
               "histogram": [
                 [
                   "16",
-                  5426
+                  5757
                 ],
                 [
                   "32",
-                  8656
+                  9203
                 ],
                 [
                   "64",
-                  17915
+                  18910
                 ],
                 [
                   "128",
-                  12439
+                  13125
                 ],
                 [
                   "256",
-                  6230
+                  6535
                 ],
                 [
                   "512",
-                  4367
+                  4586
                 ],
                 [
                   "1000",
-                  2808
+                  2951
                 ],
                 [
                   "2000",
-                  10
+                  12
                 ]
               ]
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 57851,
-                "mean": 108.59,
+                "samples": 61079,
+                "mean": 108.3,
                 "histogram": [
                   [
                     "16",
-                    5795
+                    6156
                   ],
                   [
                     "32",
-                    9286
+                    9850
                   ],
                   [
                     "64",
-                    19817
+                    20915
                   ],
                   [
                     "128",
-                    10331
+                    10901
                   ],
                   [
                     "256",
-                    6271
+                    6582
                   ],
                   [
                     "512",
-                    4132
+                    4341
                   ],
                   [
                     "1000",
-                    2202
+                    2313
                   ],
                   [
                     "2000",
-                    17
+                    21
                   ]
                 ]
               },
               "o200k_base": {
-                "samples": 57851,
-                "mean": 105.85,
+                "samples": 61079,
+                "mean": 105.57,
                 "histogram": [
                   [
                     "16",
-                    6033
+                    6409
                   ],
                   [
                     "32",
-                    9493
+                    10064
                   ],
                   [
                     "64",
-                    20127
+                    21239
                   ],
                   [
                     "128",
-                    9982
+                    10534
                   ],
                   [
                     "256",
-                    6090
+                    6394
                   ],
                   [
                     "512",
-                    4002
+                    4205
                   ],
                   [
                     "1000",
-                    2117
+                    2226
                   ],
                   [
                     "2000",
-                    7
+                    8
                   ]
                 ]
               }
             },
             "formatSignals": {
-              "plist-candidate": 119,
-              "wpp-candidate": 21,
-              "attributes": 1385,
+              "plist-candidate": 128,
+              "wpp-candidate": 23,
+              "attributes": 1445,
               "json": 2,
-              "yaml-candidate": 272,
-              "markdown": 1612,
-              "dialogue-candidate": 1971,
-              "hybrid": 1057,
-              "prose-or-unclassified": 53926
+              "yaml-candidate": 287,
+              "markdown": 1685,
+              "dialogue-candidate": 2060,
+              "hybrid": 1107,
+              "prose-or-unclassified": 56978
             }
           },
           "exampleDialogue": {
-            "samples": 38582,
+            "samples": 40763,
             "characters": {
-              "samples": 38582,
-              "mean": 837.65,
+              "samples": 40763,
+              "mean": 837.95,
               "histogram": [
                 [
                   "16",
-                  254
+                  270
                 ],
                 [
                   "32",
-                  319
+                  338
                 ],
                 [
                   "64",
-                  823
+                  872
                 ],
                 [
                   "128",
-                  1841
+                  1942
                 ],
                 [
                   "256",
-                  3397
+                  3601
                 ],
                 [
                   "512",
-                  7482
+                  7912
                 ],
                 [
                   "1000",
-                  14362
+                  15146
                 ],
                 [
                   "2000",
-                  7099
+                  7497
                 ],
                 [
                   "4000",
-                  3005
+                  3185
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 38582,
-              "mean": 214.36,
+              "samples": 40763,
+              "mean": 214.43,
               "histogram": [
                 [
                   "16",
-                  1348
+                  1427
                 ],
                 [
                   "32",
-                  1777
+                  1877
                 ],
                 [
                   "64",
-                  3302
+                  3503
                 ],
                 [
                   "128",
-                  6961
+                  7359
                 ],
                 [
                   "256",
-                  15106
+                  15930
                 ],
                 [
                   "512",
-                  7138
+                  7541
                 ],
                 [
                   "1000",
-                  2809
+                  2976
                 ],
                 [
                   "2000",
-                  141
+                  150
                 ]
               ]
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 38582,
-                "mean": 216.68,
+                "samples": 40763,
+                "mean": 216.72,
                 "histogram": [
                   [
                     "16",
-                    1131
+                    1200
                   ],
                   [
                     "32",
-                    1608
+                    1695
                   ],
                   [
                     "64",
-                    3178
+                    3375
                   ],
                   [
                     "128",
-                    6608
+                    6965
                   ],
                   [
                     "256",
-                    15831
+                    16710
                   ],
                   [
                     "512",
-                    7312
+                    7727
                   ],
                   [
                     "1000",
-                    2779
+                    2949
                   ],
                   [
                     "2000",
-                    133
+                    140
                   ],
                   [
                     "4000",
@@ -859,40 +859,40 @@
                 ]
               },
               "o200k_base": {
-                "samples": 38582,
-                "mean": 209.77,
+                "samples": 40763,
+                "mean": 209.81,
                 "histogram": [
                   [
                     "16",
-                    1213
+                    1286
                   ],
                   [
                     "32",
-                    1688
+                    1778
                   ],
                   [
                     "64",
-                    3289
+                    3492
                   ],
                   [
                     "128",
-                    7070
+                    7473
                   ],
                   [
                     "256",
-                    15533
+                    16377
                   ],
                   [
                     "512",
-                    7039
+                    7445
                   ],
                   [
                     "1000",
-                    2652
+                    2809
                   ],
                   [
                     "2000",
-                    97
+                    102
                   ],
                   [
                     "4000",
@@ -902,151 +902,151 @@
               }
             },
             "formatSignals": {
-              "plist-candidate": 110,
-              "wpp-candidate": 158,
-              "attributes": 3037,
+              "plist-candidate": 117,
+              "wpp-candidate": 168,
+              "attributes": 3229,
               "json": 6,
-              "yaml-candidate": 244,
-              "markdown": 1855,
-              "dialogue-candidate": 25678,
-              "hybrid": 2355,
-              "prose-or-unclassified": 10071
+              "yaml-candidate": 258,
+              "markdown": 1969,
+              "dialogue-candidate": 27136,
+              "hybrid": 2506,
+              "prose-or-unclassified": 10628
             }
           },
           "combinedAvailableFields": {
-            "samples": 496814,
+            "samples": 526112,
             "characters": {
-              "samples": 496814,
-              "mean": 1717.89,
+              "samples": 526112,
+              "mean": 1713.53,
               "histogram": [
                 [
                   "16",
-                  21
+                  22
                 ],
                 [
                   "32",
-                  428
+                  450
                 ],
                 [
                   "64",
-                  2686
+                  2859
                 ],
                 [
                   "128",
-                  8342
+                  8901
                 ],
                 [
                   "256",
-                  19249
+                  20494
                 ],
                 [
                   "512",
-                  53606
+                  57072
                 ],
                 [
                   "1000",
-                  117424
+                  124652
                 ],
                 [
                   "2000",
-                  156927
+                  165907
                 ],
                 [
                   "4000",
-                  90611
+                  95637
                 ],
                 [
                   "8000",
-                  44293
+                  46728
                 ],
                 [
                   "16000",
-                  3227
+                  3390
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 496814,
-              "mean": 424.92,
+              "samples": 526112,
+              "mean": 423.85,
               "histogram": [
                 [
                   "16",
-                  3357
+                  3564
                 ],
                 [
                   "32",
-                  8419
+                  8989
                 ],
                 [
                   "64",
-                  19361
+                  20613
                 ],
                 [
                   "128",
-                  55001
+                  58551
                 ],
                 [
                   "256",
-                  122742
+                  130237
                 ],
                 [
                   "512",
-                  162903
+                  172267
                 ],
                 [
                   "1000",
-                  78537
+                  82853
                 ],
                 [
                   "2000",
-                  43449
+                  45839
                 ],
                 [
                   "4000",
-                  3045
+                  3199
                 ]
               ]
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 496814,
-                "mean": 410.83,
+                "samples": 526112,
+                "mean": 409.84,
                 "histogram": [
                   [
                     "16",
-                    1865
+                    1977
                   ],
                   [
                     "32",
-                    7759
+                    8281
                   ],
                   [
                     "64",
-                    19063
+                    20296
                   ],
                   [
                     "128",
-                    57701
+                    61434
                   ],
                   [
                     "256",
-                    126997
+                    134751
                   ],
                   [
                     "512",
-                    162442
+                    171752
                   ],
                   [
                     "1000",
-                    77811
+                    82092
                   ],
                   [
                     "2000",
-                    41312
+                    43573
                   ],
                   [
                     "4000",
-                    1860
+                    1952
                   ],
                   [
                     "8000",
@@ -1055,44 +1055,44 @@
                 ]
               },
               "o200k_base": {
-                "samples": 496814,
-                "mean": 396.64,
+                "samples": 526112,
+                "mean": 395.68,
                 "histogram": [
                   [
                     "16",
-                    2088
+                    2221
                   ],
                   [
                     "32",
-                    8182
+                    8723
                   ],
                   [
                     "64",
-                    20076
+                    21372
                   ],
                   [
                     "128",
-                    60926
+                    64836
                   ],
                   [
                     "256",
-                    129232
+                    137085
                   ],
                   [
                     "512",
-                    162304
+                    171638
                   ],
                   [
                     "1000",
-                    74377
+                    78457
                   ],
                   [
                     "2000",
-                    38008
+                    40080
                   ],
                   [
                     "4000",
-                    1620
+                    1699
                   ],
                   [
                     "8000",
@@ -1102,65 +1102,65 @@
               }
             },
             "formatSignals": {
-              "plist-candidate": 5962,
-              "wpp-candidate": 4912,
-              "attributes": 60998,
-              "yaml-candidate": 12247,
-              "markdown": 74796,
-              "dialogue-candidate": 73753,
-              "hybrid": 54156,
-              "prose-or-unclassified": 341394
+              "plist-candidate": 6311,
+              "wpp-candidate": 5234,
+              "attributes": 64469,
+              "yaml-candidate": 12893,
+              "markdown": 78926,
+              "dialogue-candidate": 77882,
+              "hybrid": 57208,
+              "prose-or-unclassified": 361954
             }
           }
         },
         "confidence": "descriptive",
         "completeness": {
-          "recordsWithText": 496814,
-          "allCoreFields": 31419,
+          "recordsWithText": 526112,
+          "allCoreFields": 33146,
           "noEligibleSource": 0,
           "nativeReportedScopeUnknown": {
-            "samples": 496814,
-            "mean": 603.32,
+            "samples": 526112,
+            "mean": 602.33,
             "histogram": [
               [
                 "16",
-                2218
+                2351
               ],
               [
                 "32",
-                4320
+                4633
               ],
               [
                 "64",
-                9593
+                10255
               ],
               [
                 "128",
-                37184
+                39560
               ],
               [
                 "256",
-                89555
+                95013
               ],
               [
                 "512",
-                130797
+                138425
               ],
               [
                 "1000",
-                124916
+                132075
               ],
               [
                 "2000",
-                89433
+                94527
               ],
               [
                 "4000",
-                8669
+                9137
               ],
               [
                 "8000",
-                126
+                133
               ],
               [
                 "16000",
@@ -1171,46 +1171,46 @@
         }
       },
       "archived": {
-        "records": 11905,
+        "records": 12474,
         "fieldStatistics": {
           "name": {
-            "samples": 11858,
+            "samples": 12421,
             "characters": {
-              "samples": 11858,
-              "mean": 10.08,
+              "samples": 12421,
+              "mean": 10.07,
               "histogram": [
                 [
                   "16",
-                  10589
+                  11095
                 ],
                 [
                   "32",
-                  1269
+                  1326
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 11858,
+              "samples": 12421,
               "mean": 2.43,
               "histogram": [
                 [
                   "16",
-                  11858
+                  12421
                 ]
               ]
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 11858,
+                "samples": 12421,
                 "mean": 3.53,
                 "histogram": [
                   [
                     "16",
-                    11826
+                    12386
                   ],
                   [
                     "32",
-                    31
+                    34
                   ],
                   [
                     "64",
@@ -1219,79 +1219,105 @@
                 ]
               },
               "o200k_base": {
-                "samples": 11858,
+                "samples": 12421,
                 "mean": 3.3,
                 "histogram": [
                   [
                     "16",
-                    11836
+                    12397
                   ],
                   [
                     "32",
-                    22
+                    24
                   ]
                 ]
               }
             },
             "formatSignals": {
-              "markdown": 1,
-              "prose-or-unclassified": 11857
+              "markdown": 2,
+              "prose-or-unclassified": 12419
             }
           },
           "title": {
-            "samples": 11858,
+            "samples": 12421,
             "characters": {
-              "samples": 11858,
-              "mean": 46.37,
+              "samples": 12421,
+              "mean": 46.33,
               "histogram": [
                 [
                   "16",
-                  1466
+                  1540
                 ],
                 [
                   "32",
-                  2996
+                  3143
                 ],
                 [
                   "64",
-                  4269
+                  4481
                 ],
                 [
                   "128",
-                  3127
+                  3257
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 11858,
-              "mean": 11.61,
+              "samples": 12421,
+              "mean": 11.6,
               "histogram": [
                 [
                   "16",
-                  8863
+                  9299
                 ],
                 [
                   "32",
-                  2995
+                  3122
                 ]
               ]
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 11858,
-                "mean": 12.8,
+                "samples": 12421,
+                "mean": 12.82,
                 "histogram": [
                   [
                     "16",
-                    8555
+                    8965
                   ],
                   [
                     "32",
-                    3076
+                    3211
                   ],
                   [
                     "64",
-                    174
+                    185
+                  ],
+                  [
+                    "128",
+                    53
+                  ],
+                  [
+                    "256",
+                    7
+                  ]
+                ]
+              },
+              "o200k_base": {
+                "samples": 12421,
+                "mean": 12.21,
+                "histogram": [
+                  [
+                    "16",
+                    9266
+                  ],
+                  [
+                    "32",
+                    2988
+                  ],
+                  [
+                    "64",
+                    111
                   ],
                   [
                     "128",
@@ -1299,110 +1325,84 @@
                   ],
                   [
                     "256",
-                    6
-                  ]
-                ]
-              },
-              "o200k_base": {
-                "samples": 11858,
-                "mean": 12.18,
-                "histogram": [
-                  [
-                    "16",
-                    8847
-                  ],
-                  [
-                    "32",
-                    2859
-                  ],
-                  [
-                    "64",
-                    102
-                  ],
-                  [
-                    "128",
-                    42
-                  ],
-                  [
-                    "256",
-                    8
+                    9
                   ]
                 ]
               }
             },
             "formatSignals": {
               "attributes": 1,
-              "markdown": 19,
-              "prose-or-unclassified": 11838
+              "markdown": 20,
+              "prose-or-unclassified": 12400
             }
           },
           "greeting": {
-            "samples": 11858,
+            "samples": 12421,
             "characters": {
-              "samples": 11858,
-              "mean": 879.79,
+              "samples": 12421,
+              "mean": 879.19,
               "histogram": [
                 [
                   "16",
-                  105
+                  115
                 ],
                 [
                   "32",
-                  170
+                  175
                 ],
                 [
                   "64",
-                  225
+                  244
                 ],
                 [
                   "128",
-                  363
+                  385
                 ],
                 [
                   "256",
-                  895
+                  936
                 ],
                 [
                   "512",
-                  2225
+                  2316
                 ],
                 [
                   "1000",
-                  3348
+                  3514
                 ],
                 [
                   "2000",
-                  4527
+                  4736
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 11858,
-              "mean": 218.29,
+              "samples": 12421,
+              "mean": 218.13,
               "histogram": [
                 [
                   "16",
-                  494
+                  528
                 ],
                 [
                   "32",
-                  379
+                  398
                 ],
                 [
                   "64",
-                  898
+                  942
                 ],
                 [
                   "128",
-                  2232
+                  2324
                 ],
                 [
                   "256",
-                  3525
+                  3700
                 ],
                 [
                   "512",
-                  4325
+                  4524
                 ],
                 [
                   "1000",
@@ -1412,36 +1412,36 @@
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 11858,
-                "mean": 210.01,
+                "samples": 12421,
+                "mean": 209.81,
                 "histogram": [
                   [
                     "16",
-                    459
+                    491
                   ],
                   [
                     "32",
-                    388
+                    409
                   ],
                   [
                     "64",
-                    904
+                    951
                   ],
                   [
                     "128",
-                    2401
+                    2500
                   ],
                   [
                     "256",
-                    3713
+                    3892
                   ],
                   [
                     "512",
-                    3834
+                    4010
                   ],
                   [
                     "1000",
-                    156
+                    165
                   ],
                   [
                     "2000",
@@ -1450,36 +1450,36 @@
                 ]
               },
               "o200k_base": {
-                "samples": 11858,
-                "mean": 202.58,
+                "samples": 12421,
+                "mean": 202.41,
                 "histogram": [
                   [
                     "16",
-                    478
+                    511
                   ],
                   [
                     "32",
-                    405
+                    427
                   ],
                   [
                     "64",
-                    938
+                    989
                   ],
                   [
                     "128",
-                    2478
+                    2578
                   ],
                   [
                     "256",
-                    3735
+                    3911
                   ],
                   [
                     "512",
-                    3784
+                    3962
                   ],
                   [
                     "1000",
-                    38
+                    41
                   ],
                   [
                     "2000",
@@ -1490,142 +1490,104 @@
             },
             "formatSignals": {
               "plist-candidate": 1,
-              "attributes": 341,
-              "yaml-candidate": 23,
-              "markdown": 1402,
-              "dialogue-candidate": 360,
-              "hybrid": 218,
-              "prose-or-unclassified": 9991
+              "attributes": 353,
+              "yaml-candidate": 26,
+              "markdown": 1463,
+              "dialogue-candidate": 374,
+              "hybrid": 226,
+              "prose-or-unclassified": 10475
             }
           },
           "personality": {
-            "samples": 4007,
+            "samples": 4195,
             "characters": {
-              "samples": 4007,
-              "mean": 1439.96,
+              "samples": 4195,
+              "mean": 1442.22,
               "histogram": [
                 [
                   "16",
-                  39
+                  40
                 ],
                 [
                   "32",
-                  52
+                  53
                 ],
                 [
                   "64",
-                  92
+                  97
                 ],
                 [
                   "128",
-                  159
+                  166
                 ],
                 [
                   "256",
-                  325
+                  340
                 ],
                 [
                   "512",
-                  483
+                  501
                 ],
                 [
                   "1000",
-                  956
+                  1005
                 ],
                 [
                   "2000",
-                  891
+                  932
                 ],
                 [
                   "4000",
-                  679
+                  717
                 ],
                 [
                   "8000",
-                  331
+                  344
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 4007,
-              "mean": 353.23,
+              "samples": 4195,
+              "mean": 353.78,
               "histogram": [
                 [
                   "16",
-                  191
+                  198
                 ],
                 [
                   "32",
-                  163
+                  170
                 ],
                 [
                   "64",
-                  325
+                  340
                 ],
                 [
                   "128",
-                  486
+                  506
                 ],
                 [
                   "256",
-                  993
+                  1042
                 ],
                 [
                   "512",
-                  873
+                  915
                 ],
                 [
                   "1000",
-                  663
+                  699
                 ],
                 [
                   "2000",
-                  313
+                  325
                 ]
               ]
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 4007,
-                "mean": 330.11,
-                "histogram": [
-                  [
-                    "16",
-                    182
-                  ],
-                  [
-                    "32",
-                    157
-                  ],
-                  [
-                    "64",
-                    318
-                  ],
-                  [
-                    "128",
-                    505
-                  ],
-                  [
-                    "256",
-                    1051
-                  ],
-                  [
-                    "512",
-                    886
-                  ],
-                  [
-                    "1000",
-                    729
-                  ],
-                  [
-                    "2000",
-                    179
-                  ]
-                ]
-              },
-              "o200k_base": {
-                "samples": 4007,
-                "mean": 317.4,
+                "samples": 4195,
+                "mean": 330.77,
                 "histogram": [
                   [
                     "16",
@@ -1633,7 +1595,7 @@
                   ],
                   [
                     "32",
-                    169
+                    163
                   ],
                   [
                     "64",
@@ -1641,43 +1603,81 @@
                   ],
                   [
                     "128",
-                    543
+                    525
                   ],
                   [
                     "256",
-                    1043
+                    1099
                   ],
                   [
                     "512",
-                    875
+                    930
                   ],
                   [
                     "1000",
-                    714
+                    769
                   ],
                   [
                     "2000",
-                    141
+                    187
+                  ]
+                ]
+              },
+              "o200k_base": {
+                "samples": 4195,
+                "mean": 317.99,
+                "histogram": [
+                  [
+                    "16",
+                    196
+                  ],
+                  [
+                    "32",
+                    176
+                  ],
+                  [
+                    "64",
+                    351
+                  ],
+                  [
+                    "128",
+                    561
+                  ],
+                  [
+                    "256",
+                    1094
+                  ],
+                  [
+                    "512",
+                    918
+                  ],
+                  [
+                    "1000",
+                    750
+                  ],
+                  [
+                    "2000",
+                    149
                   ]
                 ]
               }
             },
             "formatSignals": {
-              "plist-candidate": 129,
-              "wpp-candidate": 30,
-              "attributes": 857,
-              "yaml-candidate": 155,
-              "markdown": 334,
-              "dialogue-candidate": 657,
-              "hybrid": 578,
-              "prose-or-unclassified": 2667
+              "plist-candidate": 132,
+              "wpp-candidate": 31,
+              "attributes": 898,
+              "yaml-candidate": 161,
+              "markdown": 354,
+              "dialogue-candidate": 688,
+              "hybrid": 603,
+              "prose-or-unclassified": 2786
             }
           },
           "scenario": {
-            "samples": 1078,
+            "samples": 1127,
             "characters": {
-              "samples": 1078,
-              "mean": 700.47,
+              "samples": 1127,
+              "mean": 706.56,
               "histogram": [
                 [
                   "16",
@@ -1689,100 +1689,100 @@
                 ],
                 [
                   "64",
-                  24
+                  25
                 ],
                 [
                   "128",
-                  83
+                  88
                 ],
                 [
                   "256",
-                  316
+                  326
                 ],
                 [
                   "512",
-                  218
+                  227
                 ],
                 [
                   "1000",
-                  174
+                  182
                 ],
                 [
                   "2000",
-                  158
+                  167
                 ],
                 [
                   "4000",
-                  91
+                  98
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 1078,
-              "mean": 171.98,
+              "samples": 1127,
+              "mean": 173.49,
               "histogram": [
                 [
                   "16",
-                  37
+                  38
                 ],
                 [
                   "32",
-                  86
+                  91
                 ],
                 [
                   "64",
-                  320
+                  330
                 ],
                 [
                   "128",
-                  217
+                  226
                 ],
                 [
                   "256",
-                  181
+                  189
                 ],
                 [
                   "512",
-                  152
+                  161
                 ],
                 [
                   "1000",
-                  85
+                  92
                 ]
               ]
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 1078,
-                "mean": 155.06,
+                "samples": 1127,
+                "mean": 156.47,
                 "histogram": [
                   [
                     "16",
-                    41
+                    42
                   ],
                   [
                     "32",
-                    101
+                    105
                   ],
                   [
                     "64",
-                    331
+                    342
                   ],
                   [
                     "128",
-                    199
+                    207
                   ],
                   [
                     "256",
-                    201
+                    213
                   ],
                   [
                     "512",
-                    139
+                    147
                   ],
                   [
                     "1000",
-                    65
+                    70
                   ],
                   [
                     "2000",
@@ -1791,36 +1791,36 @@
                 ]
               },
               "o200k_base": {
-                "samples": 1078,
-                "mean": 151.41,
+                "samples": 1127,
+                "mean": 152.69,
                 "histogram": [
                   [
                     "16",
-                    45
+                    46
                   ],
                   [
                     "32",
-                    104
+                    108
                   ],
                   [
                     "64",
-                    330
+                    341
                   ],
                   [
                     "128",
-                    206
+                    215
                   ],
                   [
                     "256",
-                    196
+                    209
                   ],
                   [
                     "512",
-                    133
+                    139
                   ],
                   [
                     "1000",
-                    64
+                    69
                   ]
                 ]
               }
@@ -1828,19 +1828,19 @@
             "formatSignals": {
               "plist-candidate": 3,
               "wpp-candidate": 2,
-              "attributes": 26,
-              "yaml-candidate": 8,
-              "markdown": 43,
-              "dialogue-candidate": 62,
-              "hybrid": 30,
-              "prose-or-unclassified": 978
+              "attributes": 28,
+              "yaml-candidate": 9,
+              "markdown": 48,
+              "dialogue-candidate": 65,
+              "hybrid": 31,
+              "prose-or-unclassified": 1019
             }
           },
           "exampleDialogue": {
-            "samples": 807,
+            "samples": 843,
             "characters": {
-              "samples": 807,
-              "mean": 837.72,
+              "samples": 843,
+              "mean": 833.92,
               "histogram": [
                 [
                   "16",
@@ -1856,33 +1856,33 @@
                 ],
                 [
                   "128",
-                  29
+                  30
                 ],
                 [
                   "256",
-                  80
+                  82
                 ],
                 [
                   "512",
-                  141
+                  153
                 ],
                 [
                   "1000",
-                  349
+                  366
                 ],
                 [
                   "2000",
-                  135
+                  137
                 ],
                 [
                   "4000",
-                  59
+                  61
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 807,
-              "mean": 214.49,
+              "samples": 843,
+              "mean": 213.52,
               "histogram": [
                 [
                   "16",
@@ -1890,27 +1890,27 @@
                 ],
                 [
                   "32",
-                  25
+                  26
                 ],
                 [
                   "64",
-                  76
+                  78
                 ],
                 [
                   "128",
-                  135
+                  146
                 ],
                 [
                   "256",
-                  365
+                  383
                 ],
                 [
                   "512",
-                  133
+                  135
                 ],
                 [
                   "1000",
-                  53
+                  55
                 ],
                 [
                   "2000",
@@ -1920,8 +1920,8 @@
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 807,
-                "mean": 217.96,
+                "samples": 843,
+                "mean": 217.32,
                 "histogram": [
                   [
                     "16",
@@ -1933,33 +1933,33 @@
                   ],
                   [
                     "64",
-                    79
+                    81
                   ],
                   [
                     "128",
-                    119
+                    129
                   ],
                   [
                     "256",
-                    383
+                    401
                   ],
                   [
                     "512",
-                    135
+                    139
                   ],
                   [
                     "1000",
-                    53
+                    54
                   ],
                   [
                     "2000",
-                    7
+                    8
                   ]
                 ]
               },
               "o200k_base": {
-                "samples": 807,
-                "mean": 209.91,
+                "samples": 843,
+                "mean": 209.21,
                 "histogram": [
                   [
                     "16",
@@ -1971,46 +1971,46 @@
                   ],
                   [
                     "64",
-                    76
+                    79
                   ],
                   [
                     "128",
-                    131
+                    141
                   ],
                   [
                     "256",
-                    376
+                    395
                   ],
                   [
                     "512",
-                    129
+                    131
                   ],
                   [
                     "1000",
-                    49
+                    50
                   ],
                   [
                     "2000",
-                    7
+                    8
                   ]
                 ]
               }
             },
             "formatSignals": {
               "plist-candidate": 2,
-              "attributes": 69,
+              "attributes": 72,
               "yaml-candidate": 3,
-              "markdown": 55,
-              "dialogue-candidate": 578,
-              "hybrid": 57,
-              "prose-or-unclassified": 162
+              "markdown": 58,
+              "dialogue-candidate": 603,
+              "hybrid": 59,
+              "prose-or-unclassified": 169
             }
           },
           "combinedAvailableFields": {
-            "samples": 11858,
+            "samples": 12421,
             "characters": {
-              "samples": 11858,
-              "mean": 1546.02,
+              "samples": 12421,
+              "mean": 1545.88,
               "histogram": [
                 [
                   "16",
@@ -2018,194 +2018,194 @@
                 ],
                 [
                   "32",
-                  20
+                  24
                 ],
                 [
                   "64",
-                  122
+                  129
                 ],
                 [
                   "128",
-                  288
+                  304
                 ],
                 [
                   "256",
-                  595
+                  623
                 ],
                 [
                   "512",
-                  1432
+                  1505
                 ],
                 [
                   "1000",
-                  2952
+                  3082
                 ],
                 [
                   "2000",
-                  3844
+                  4025
                 ],
                 [
                   "4000",
-                  1674
+                  1753
                 ],
                 [
                   "8000",
-                  836
+                  877
                 ],
                 [
                   "16000",
-                  92
+                  96
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 11858,
-              "mean": 382.27,
+              "samples": 12421,
+              "mean": 382.23,
               "histogram": [
                 [
                   "16",
-                  152
+                  163
                 ],
                 [
                   "32",
-                  287
+                  304
                 ],
                 [
                   "64",
-                  607
+                  635
                 ],
                 [
                   "128",
-                  1440
+                  1513
                 ],
                 [
                   "256",
-                  3111
+                  3254
                 ],
                 [
                   "512",
-                  4049
+                  4234
                 ],
                 [
                   "1000",
-                  1303
+                  1365
                 ],
                 [
                   "2000",
-                  821
+                  863
                 ],
                 [
                   "4000",
-                  88
+                  90
                 ]
               ]
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 11858,
-                "mean": 368.43,
+                "samples": 12421,
+                "mean": 368.44,
                 "histogram": [
                   [
                     "16",
-                    86
+                    97
                   ],
                   [
                     "32",
-                    295
+                    309
                   ],
                   [
                     "64",
-                    576
+                    606
                   ],
                   [
                     "128",
-                    1549
+                    1623
                   ],
                   [
                     "256",
-                    3281
+                    3434
                   ],
                   [
                     "512",
-                    3905
+                    4078
                   ],
                   [
                     "1000",
-                    1302
+                    1366
                   ],
                   [
                     "2000",
-                    811
+                    853
                   ],
                   [
                     "4000",
-                    53
+                    55
                   ]
                 ]
               },
               "o200k_base": {
-                "samples": 11858,
-                "mean": 354.96,
+                "samples": 12421,
+                "mean": 354.95,
                 "histogram": [
                   [
                     "16",
-                    95
+                    106
                   ],
                   [
                     "32",
-                    307
+                    323
                   ],
                   [
                     "64",
-                    613
+                    642
                   ],
                   [
                     "128",
-                    1601
+                    1679
                   ],
                   [
                     "256",
-                    3329
+                    3484
                   ],
                   [
                     "512",
-                    3921
+                    4100
                   ],
                   [
                     "1000",
-                    1203
+                    1260
                   ],
                   [
                     "2000",
-                    741
+                    777
                   ],
                   [
                     "4000",
-                    48
+                    50
                   ]
                 ]
               }
             },
             "formatSignals": {
-              "plist-candidate": 139,
-              "wpp-candidate": 31,
-              "attributes": 1229,
-              "yaml-candidate": 235,
-              "markdown": 1701,
-              "dialogue-candidate": 1582,
-              "hybrid": 1099,
-              "prose-or-unclassified": 8549
+              "plist-candidate": 142,
+              "wpp-candidate": 32,
+              "attributes": 1283,
+              "yaml-candidate": 244,
+              "markdown": 1776,
+              "dialogue-candidate": 1660,
+              "hybrid": 1149,
+              "prose-or-unclassified": 8960
             }
           }
         },
         "confidence": "descriptive",
         "completeness": {
-          "recordsWithText": 11858,
-          "allCoreFields": 701,
-          "noEligibleSource": 47,
+          "recordsWithText": 12421,
+          "allCoreFields": 733,
+          "noEligibleSource": 53,
           "nativeReportedScopeUnknown": {
-            "samples": 11858,
-            "mean": 680.06,
+            "samples": 12421,
+            "mean": 679.85,
             "histogram": [
               [
                 "16",
@@ -2213,35 +2213,35 @@
               ],
               [
                 "32",
-                53
+                57
               ],
               [
                 "64",
-                123
+                128
               ],
               [
                 "128",
-                703
+                741
               ],
               [
                 "256",
-                1864
+                1942
               ],
               [
                 "512",
-                2920
+                3071
               ],
               [
                 "1000",
-                3344
+                3490
               ],
               [
                 "2000",
-                2559
+                2683
               ],
               [
                 "4000",
-                273
+                290
               ],
               [
                 "8000",
@@ -2252,13 +2252,13 @@
         }
       },
       "unknown": {
-        "records": 35,
+        "records": 36,
         "fieldStatistics": {},
         "confidence": "limited-sample",
         "completeness": {
           "recordsWithText": 0,
           "allCoreFields": 0,
-          "noEligibleSource": 35,
+          "noEligibleSource": 36,
           "nativeReportedScopeUnknown": null
         }
       },
@@ -2266,62 +2266,62 @@
         "records": null,
         "fieldStatistics": {
           "name": {
-            "samples": 146,
+            "samples": 151,
             "characters": {
-              "samples": 146,
-              "mean": 13.14,
+              "samples": 151,
+              "mean": 13.21,
               "histogram": [
                 [
                   "16",
-                  97
+                  100
                 ],
                 [
                   "32",
-                  49
+                  51
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 146,
-              "mean": 3.29,
+              "samples": 151,
+              "mean": 3.31,
               "histogram": [
                 [
                   "16",
-                  146
+                  151
                 ]
               ]
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 146,
-                "mean": 4.6,
+                "samples": 151,
+                "mean": 4.57,
                 "histogram": [
                   [
                     "16",
-                    146
+                    151
                   ]
                 ]
               },
               "o200k_base": {
-                "samples": 146,
-                "mean": 4.34,
+                "samples": 151,
+                "mean": 4.32,
                 "histogram": [
                   [
                     "16",
-                    146
+                    151
                   ]
                 ]
               }
             },
             "formatSignals": {
-              "prose-or-unclassified": 146
+              "prose-or-unclassified": 151
             }
           },
           "title": {
-            "samples": 701,
+            "samples": 739,
             "characters": {
-              "samples": 701,
-              "mean": 66.18,
+              "samples": 739,
+              "mean": 66.49,
               "histogram": [
                 [
                   "16",
@@ -2329,48 +2329,48 @@
                 ],
                 [
                   "32",
-                  69
+                  71
                 ],
                 [
                   "64",
-                  234
+                  246
                 ],
                 [
                   "128",
-                  382
+                  406
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 701,
-              "mean": 16.77,
+              "samples": 739,
+              "mean": 16.86,
               "histogram": [
                 [
                   "16",
-                  323
+                  336
                 ],
                 [
                   "32",
-                  378
+                  403
                 ]
               ]
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 701,
-                "mean": 19.22,
+                "samples": 739,
+                "mean": 19.39,
                 "histogram": [
                   [
                     "16",
-                    288
+                    297
                   ],
                   [
                     "32",
-                    370
+                    394
                   ],
                   [
                     "64",
-                    38
+                    43
                   ],
                   [
                     "128",
@@ -2383,20 +2383,20 @@
                 ]
               },
               "o200k_base": {
-                "samples": 701,
-                "mean": 18.49,
+                "samples": 739,
+                "mean": 18.64,
                 "histogram": [
                   [
                     "16",
-                    300
+                    310
                   ],
                   [
                     "32",
-                    370
+                    395
                   ],
                   [
                     "64",
-                    26
+                    29
                   ],
                   [
                     "128",
@@ -2411,14 +2411,14 @@
             },
             "formatSignals": {
               "markdown": 1,
-              "prose-or-unclassified": 700
+              "prose-or-unclassified": 738
             }
           },
           "greeting": {
-            "samples": 1152,
+            "samples": 1197,
             "characters": {
-              "samples": 1152,
-              "mean": 1112.07,
+              "samples": 1197,
+              "mean": 1111.97,
               "histogram": [
                 [
                   "16",
@@ -2434,25 +2434,25 @@
                 ],
                 [
                   "256",
-                  48
+                  52
                 ],
                 [
                   "512",
-                  148
+                  150
                 ],
                 [
                   "1000",
-                  314
+                  330
                 ],
                 [
                   "2000",
-                  623
+                  646
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 1152,
-              "mean": 275.76,
+              "samples": 1197,
+              "mean": 275.83,
               "histogram": [
                 [
                   "16",
@@ -2464,26 +2464,26 @@
                 ],
                 [
                   "64",
-                  48
+                  52
                 ],
                 [
                   "128",
-                  150
+                  152
                 ],
                 [
                   "256",
-                  335
+                  353
                 ],
                 [
                   "512",
-                  600
+                  621
                 ]
               ]
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 1152,
-                "mean": 263.2,
+                "samples": 1197,
+                "mean": 263.29,
                 "histogram": [
                   [
                     "16",
@@ -2495,29 +2495,29 @@
                   ],
                   [
                     "64",
-                    51
+                    54
                   ],
                   [
                     "128",
-                    166
+                    170
                   ],
                   [
                     "256",
-                    349
+                    368
                   ],
                   [
                     "512",
-                    546
+                    564
                   ],
                   [
                     "1000",
-                    22
+                    23
                   ]
                 ]
               },
               "o200k_base": {
-                "samples": 1152,
-                "mean": 255.67,
+                "samples": 1197,
+                "mean": 255.66,
                 "histogram": [
                   [
                     "16",
@@ -2529,19 +2529,19 @@
                   ],
                   [
                     "64",
-                    53
+                    56
                   ],
                   [
                     "128",
-                    170
+                    174
                   ],
                   [
                     "256",
-                    361
+                    380
                   ],
                   [
                     "512",
-                    534
+                    553
                   ],
                   [
                     "1000",
@@ -2551,20 +2551,20 @@
               }
             },
             "formatSignals": {
-              "plist-candidate": 3,
-              "attributes": 59,
+              "plist-candidate": 4,
+              "attributes": 60,
               "yaml-candidate": 10,
-              "markdown": 241,
-              "dialogue-candidate": 60,
-              "hybrid": 49,
-              "prose-or-unclassified": 838
+              "markdown": 249,
+              "dialogue-candidate": 62,
+              "hybrid": 52,
+              "prose-or-unclassified": 874
             }
           },
           "personality": {
-            "samples": 422,
+            "samples": 449,
             "characters": {
-              "samples": 422,
-              "mean": 2589.39,
+              "samples": 449,
+              "mean": 2624.94,
               "histogram": [
                 [
                   "32",
@@ -2584,29 +2584,29 @@
                 ],
                 [
                   "512",
-                  30
+                  31
                 ],
                 [
                   "1000",
-                  52
+                  56
                 ],
                 [
                   "2000",
-                  82
+                  84
                 ],
                 [
                   "4000",
-                  127
+                  134
                 ],
                 [
                   "8000",
-                  116
+                  129
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 422,
-              "mean": 634.62,
+              "samples": 449,
+              "mean": 643.73,
               "histogram": [
                 [
                   "16",
@@ -2622,30 +2622,30 @@
                 ],
                 [
                   "128",
-                  30
+                  31
                 ],
                 [
                   "256",
-                  57
+                  61
                 ],
                 [
                   "512",
-                  81
+                  83
                 ],
                 [
                   "1000",
-                  128
+                  137
                 ],
                 [
                   "2000",
-                  111
+                  122
                 ]
               ]
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 422,
-                "mean": 581.49,
+                "samples": 449,
+                "mean": 589.62,
                 "histogram": [
                   [
                     "16",
@@ -2661,29 +2661,29 @@
                   ],
                   [
                     "128",
-                    26
+                    27
                   ],
                   [
                     "256",
-                    56
+                    60
                   ],
                   [
                     "512",
-                    89
+                    93
                   ],
                   [
                     "1000",
-                    172
+                    185
                   ],
                   [
                     "2000",
-                    62
+                    67
                   ]
                 ]
               },
               "o200k_base": {
-                "samples": 422,
-                "mean": 568.83,
+                "samples": 449,
+                "mean": 577.19,
                 "histogram": [
                   [
                     "16",
@@ -2699,47 +2699,47 @@
                   ],
                   [
                     "128",
-                    24
+                    25
                   ],
                   [
                     "256",
-                    62
+                    66
                   ],
                   [
                     "512",
-                    88
+                    92
                   ],
                   [
                     "1000",
-                    170
+                    184
                   ],
                   [
                     "2000",
-                    59
+                    63
                   ]
                 ]
               }
             },
             "formatSignals": {
-              "plist-candidate": 19,
+              "plist-candidate": 20,
               "wpp-candidate": 5,
-              "attributes": 133,
-              "yaml-candidate": 25,
-              "markdown": 60,
-              "dialogue-candidate": 119,
-              "hybrid": 104,
-              "prose-or-unclassified": 210
+              "attributes": 143,
+              "yaml-candidate": 29,
+              "markdown": 70,
+              "dialogue-candidate": 123,
+              "hybrid": 110,
+              "prose-or-unclassified": 222
             }
           },
           "scenario": {
-            "samples": 63,
+            "samples": 66,
             "characters": {
-              "samples": 63,
-              "mean": 1195.08,
+              "samples": 66,
+              "mean": 1229.02,
               "histogram": [
                 [
                   "128",
-                  5
+                  6
                 ],
                 [
                   "256",
@@ -2755,21 +2755,21 @@
                 ],
                 [
                   "2000",
-                  16
+                  17
                 ],
                 [
                   "4000",
-                  11
+                  12
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 63,
-              "mean": 291.94,
+              "samples": 66,
+              "mean": 299.94,
               "histogram": [
                 [
                   "32",
-                  5
+                  6
                 ],
                 [
                   "64",
@@ -2785,22 +2785,22 @@
                 ],
                 [
                   "512",
-                  16
+                  17
                 ],
                 [
                   "1000",
-                  11
+                  12
                 ]
               ]
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 63,
-                "mean": 259.54,
+                "samples": 66,
+                "mean": 265.3,
                 "histogram": [
                   [
                     "32",
-                    5
+                    6
                   ],
                   [
                     "64",
@@ -2816,21 +2816,21 @@
                   ],
                   [
                     "512",
-                    18
+                    19
                   ],
                   [
                     "1000",
-                    9
+                    10
                   ]
                 ]
               },
               "o200k_base": {
-                "samples": 63,
-                "mean": 255.33,
+                "samples": 66,
+                "mean": 261.2,
                 "histogram": [
                   [
                     "32",
-                    5
+                    6
                   ],
                   [
                     "64",
@@ -2846,11 +2846,11 @@
                   ],
                   [
                     "512",
-                    18
+                    19
                   ],
                   [
                     "1000",
-                    9
+                    10
                   ]
                 ]
               }
@@ -2858,10 +2858,10 @@
             "formatSignals": {
               "attributes": 9,
               "yaml-candidate": 6,
-              "markdown": 10,
+              "markdown": 11,
               "dialogue-candidate": 11,
               "hybrid": 8,
-              "prose-or-unclassified": 46
+              "prose-or-unclassified": 48
             }
           },
           "exampleDialogue": {
@@ -4615,46 +4615,46 @@
     },
     "rulebookCatalogOnly": {
       "active": {
-        "records": 2524,
+        "records": 2558,
         "fieldStatistics": {
           "name": {
-            "samples": 2524,
+            "samples": 2558,
             "characters": {
-              "samples": 2524,
-              "mean": 23.57,
+              "samples": 2558,
+              "mean": 23.59,
               "histogram": [
                 [
                   "16",
-                  723
+                  731
                 ],
                 [
                   "32",
-                  1304
+                  1320
                 ],
                 [
                   "64",
-                  497
+                  507
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 2524,
-              "mean": 5.71,
+              "samples": 2558,
+              "mean": 5.72,
               "histogram": [
                 [
                   "16",
-                  2524
+                  2558
                 ]
               ]
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 2524,
+                "samples": 2558,
                 "mean": 6.14,
                 "histogram": [
                   [
                     "16",
-                    2486
+                    2520
                   ],
                   [
                     "32",
@@ -4667,12 +4667,12 @@
                 ]
               },
               "o200k_base": {
-                "samples": 2524,
-                "mean": 5.81,
+                "samples": 2558,
+                "mean": 5.82,
                 "histogram": [
                   [
                     "16",
-                    2511
+                    2545
                   ],
                   [
                     "32",
@@ -4682,18 +4682,18 @@
               }
             },
             "formatSignals": {
-              "prose-or-unclassified": 2524
+              "prose-or-unclassified": 2558
             }
           },
           "description": {
-            "samples": 2524,
+            "samples": 2558,
             "characters": {
-              "samples": 2524,
-              "mean": 268.32,
+              "samples": 2558,
+              "mean": 268.05,
               "histogram": [
                 [
                   "16",
-                  72
+                  73
                 ],
                 [
                   "32",
@@ -4701,76 +4701,76 @@
                 ],
                 [
                   "64",
-                  199
+                  204
                 ],
                 [
                   "128",
-                  292
+                  297
                 ],
                 [
                   "256",
-                  786
+                  798
                 ],
                 [
                   "512",
-                  766
+                  772
                 ],
                 [
                   "1000",
-                  305
+                  310
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 2524,
-              "mean": 65.68,
+              "samples": 2558,
+              "mean": 65.62,
               "histogram": [
                 [
                   "16",
-                  393
+                  397
                 ],
                 [
                   "32",
-                  292
+                  299
                 ],
                 [
                   "64",
-                  813
+                  825
                 ],
                 [
                   "128",
-                  732
+                  738
                 ],
                 [
                   "256",
-                  294
+                  299
                 ]
               ]
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 2524,
-                "mean": 59.43,
+                "samples": 2558,
+                "mean": 59.38,
                 "histogram": [
                   [
                     "16",
-                    410
+                    414
                   ],
                   [
                     "32",
-                    383
+                    392
                   ],
                   [
                     "64",
-                    886
+                    898
                   ],
                   [
                     "128",
-                    612
+                    618
                   ],
                   [
                     "256",
-                    222
+                    225
                   ],
                   [
                     "512",
@@ -4779,28 +4779,28 @@
                 ]
               },
               "o200k_base": {
-                "samples": 2524,
-                "mean": 56.75,
+                "samples": 2558,
+                "mean": 56.69,
                 "histogram": [
                   [
                     "16",
-                    419
+                    423
                   ],
                   [
                     "32",
-                    385
+                    394
                   ],
                   [
                     "64",
-                    898
+                    910
                   ],
                   [
                     "128",
-                    614
+                    621
                   ],
                   [
                     "256",
-                    208
+                    210
                   ]
                 ]
               }
@@ -4808,32 +4808,32 @@
             "formatSignals": {
               "attributes": 5,
               "markdown": 12,
-              "dialogue-candidate": 107,
-              "prose-or-unclassified": 2400
+              "dialogue-candidate": 108,
+              "prose-or-unclassified": 2433
             }
           }
         },
         "confidence": "descriptive",
         "structure": {
           "reportedRules": {
-            "samples": 2524,
-            "mean": 48.86,
+            "samples": 2558,
+            "mean": 48.98,
             "histogram": [
               [
                 "16",
-                636
+                642
               ],
               [
                 "32",
-                371
+                370
               ],
               [
                 "64",
-                748
+                758
               ],
               [
                 "128",
-                693
+                712
               ],
               [
                 "256",
@@ -4842,12 +4842,12 @@
             ]
           },
           "reportedVisibleMeters": {
-            "samples": 2524,
+            "samples": 2558,
             "mean": 0,
             "histogram": [
               [
                 "16",
-                2524
+                2558
               ]
             ]
           },
@@ -4855,17 +4855,17 @@
         }
       },
       "archived": {
-        "records": 134,
+        "records": 136,
         "fieldStatistics": {
           "name": {
-            "samples": 134,
+            "samples": 136,
             "characters": {
-              "samples": 134,
-              "mean": 22.73,
+              "samples": 136,
+              "mean": 22.78,
               "histogram": [
                 [
                   "16",
-                  46
+                  47
                 ],
                 [
                   "32",
@@ -4873,28 +4873,28 @@
                 ],
                 [
                   "64",
-                  23
+                  24
                 ]
               ]
             },
             "estimatedTokens": {
-              "samples": 134,
-              "mean": 5.58,
+              "samples": 136,
+              "mean": 5.6,
               "histogram": [
                 [
                   "16",
-                  134
+                  136
                 ]
               ]
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 134,
-                "mean": 6.24,
+                "samples": 136,
+                "mean": 6.26,
                 "histogram": [
                   [
                     "16",
-                    132
+                    134
                   ],
                   [
                     "32",
@@ -4903,12 +4903,12 @@
                 ]
               },
               "o200k_base": {
-                "samples": 134,
-                "mean": 6.01,
+                "samples": 136,
+                "mean": 6.04,
                 "histogram": [
                   [
                     "16",
-                    133
+                    135
                   ],
                   [
                     "32",
@@ -4918,14 +4918,14 @@
               }
             },
             "formatSignals": {
-              "prose-or-unclassified": 134
+              "prose-or-unclassified": 136
             }
           },
           "description": {
-            "samples": 134,
+            "samples": 136,
             "characters": {
-              "samples": 134,
-              "mean": 261.68,
+              "samples": 136,
+              "mean": 260.83,
               "histogram": [
                 [
                   "16",
@@ -4937,7 +4937,7 @@
                 ],
                 [
                   "64",
-                  19
+                  20
                 ],
                 [
                   "128",
@@ -4949,7 +4949,7 @@
                 ],
                 [
                   "512",
-                  43
+                  44
                 ],
                 [
                   "1000",
@@ -4958,12 +4958,12 @@
               ]
             },
             "estimatedTokens": {
-              "samples": 134,
-              "mean": 64.22,
+              "samples": 136,
+              "mean": 64.01,
               "histogram": [
                 [
                   "16",
-                  28
+                  29
                 ],
                 [
                   "32",
@@ -4975,7 +4975,7 @@
                 ],
                 [
                   "128",
-                  38
+                  39
                 ],
                 [
                   "256",
@@ -4985,34 +4985,8 @@
             },
             "referenceTokens": {
               "cl100k_base": {
-                "samples": 134,
-                "mean": 56.66,
-                "histogram": [
-                  [
-                    "16",
-                    29
-                  ],
-                  [
-                    "32",
-                    16
-                  ],
-                  [
-                    "64",
-                    47
-                  ],
-                  [
-                    "128",
-                    27
-                  ],
-                  [
-                    "256",
-                    15
-                  ]
-                ]
-              },
-              "o200k_base": {
-                "samples": 134,
-                "mean": 55.63,
+                "samples": 136,
+                "mean": 56.4,
                 "histogram": [
                   [
                     "16",
@@ -5024,11 +4998,37 @@
                   ],
                   [
                     "64",
+                    47
+                  ],
+                  [
+                    "128",
+                    28
+                  ],
+                  [
+                    "256",
+                    15
+                  ]
+                ]
+              },
+              "o200k_base": {
+                "samples": 136,
+                "mean": 55.39,
+                "histogram": [
+                  [
+                    "16",
+                    31
+                  ],
+                  [
+                    "32",
+                    16
+                  ],
+                  [
+                    "64",
                     45
                   ],
                   [
                     "128",
-                    29
+                    30
                   ],
                   [
                     "256",
@@ -5039,15 +5039,15 @@
             },
             "formatSignals": {
               "dialogue-candidate": 8,
-              "prose-or-unclassified": 126
+              "prose-or-unclassified": 128
             }
           }
         },
         "confidence": "descriptive",
         "structure": {
           "reportedRules": {
-            "samples": 134,
-            "mean": 58.43,
+            "samples": 136,
+            "mean": 57.92,
             "histogram": [
               [
                 "16",
@@ -5055,7 +5055,7 @@
               ],
               [
                 "32",
-                20
+                22
               ],
               [
                 "64",
@@ -5072,12 +5072,12 @@
             ]
           },
           "reportedVisibleMeters": {
-            "samples": 96,
+            "samples": 98,
             "mean": 0,
             "histogram": [
               [
                 "16",
-                96
+                98
               ]
             ]
           },
@@ -5105,310 +5105,310 @@
   "languageBenchmarks": {
     "ar": {
       "cl100k_base": {
-        "samples": 143,
-        "meanAbsoluteError": 322.99,
-        "meanSignedError": -322.97,
-        "meanReferenceTokens": 494.06
+        "samples": 151,
+        "meanAbsoluteError": 323.7,
+        "meanSignedError": -323.68,
+        "meanReferenceTokens": 498.4
       },
       "o200k_base": {
-        "samples": 143,
-        "meanAbsoluteError": 80.28,
-        "meanSignedError": -80.24,
-        "meanReferenceTokens": 251.33
+        "samples": 151,
+        "meanAbsoluteError": 79.87,
+        "meanSignedError": -79.83,
+        "meanReferenceTokens": 254.56
       }
     },
     "cs": {
       "cl100k_base": {
-        "samples": 60,
-        "meanAbsoluteError": 213.9,
-        "meanSignedError": -213.9,
-        "meanReferenceTokens": 470.78
+        "samples": 65,
+        "meanAbsoluteError": 221.09,
+        "meanSignedError": -221.09,
+        "meanReferenceTokens": 485.78
       },
       "o200k_base": {
-        "samples": 60,
-        "meanAbsoluteError": 120.72,
-        "meanSignedError": -120.72,
-        "meanReferenceTokens": 377.6
+        "samples": 65,
+        "meanAbsoluteError": 124.43,
+        "meanSignedError": -124.43,
+        "meanReferenceTokens": 389.12
       }
     },
     "de": {
       "cl100k_base": {
-        "samples": 2146,
-        "meanAbsoluteError": 73.64,
-        "meanSignedError": -71.67,
-        "meanReferenceTokens": 448.87
+        "samples": 2279,
+        "meanAbsoluteError": 73.51,
+        "meanSignedError": -70.81,
+        "meanReferenceTokens": 446.57
       },
       "o200k_base": {
-        "samples": 2146,
-        "meanAbsoluteError": 19.4,
-        "meanSignedError": -5.84,
-        "meanReferenceTokens": 383.03
+        "samples": 2279,
+        "meanAbsoluteError": 19.76,
+        "meanSignedError": -5.5,
+        "meanReferenceTokens": 381.27
       }
     },
     "en": {
       "cl100k_base": {
-        "samples": 451971,
-        "meanAbsoluteError": 34.78,
-        "meanSignedError": 28.16,
-        "meanReferenceTokens": 406.98
+        "samples": 478677,
+        "meanAbsoluteError": 34.66,
+        "meanSignedError": 28.02,
+        "meanReferenceTokens": 405.96
       },
       "o200k_base": {
-        "samples": 451971,
-        "meanAbsoluteError": 38.22,
-        "meanSignedError": 33.71,
-        "meanReferenceTokens": 401.42
+        "samples": 478677,
+        "meanAbsoluteError": 38.09,
+        "meanSignedError": 33.57,
+        "meanReferenceTokens": 400.41
       }
     },
     "es": {
       "cl100k_base": {
-        "samples": 13234,
-        "meanAbsoluteError": 65.12,
-        "meanSignedError": -64.62,
-        "meanReferenceTokens": 453.59
+        "samples": 14011,
+        "meanAbsoluteError": 65.04,
+        "meanSignedError": -64.52,
+        "meanReferenceTokens": 453.44
       },
       "o200k_base": {
-        "samples": 13234,
-        "meanAbsoluteError": 18.83,
-        "meanSignedError": -3.86,
-        "meanReferenceTokens": 392.83
+        "samples": 14011,
+        "meanAbsoluteError": 18.88,
+        "meanSignedError": -3.84,
+        "meanReferenceTokens": 392.76
       }
     },
     "fr": {
       "cl100k_base": {
-        "samples": 3854,
-        "meanAbsoluteError": 55.32,
-        "meanSignedError": -54.19,
-        "meanReferenceTokens": 419.86
+        "samples": 4071,
+        "meanAbsoluteError": 55.14,
+        "meanSignedError": -54.02,
+        "meanReferenceTokens": 418.33
       },
       "o200k_base": {
-        "samples": 3854,
-        "meanAbsoluteError": 18.55,
-        "meanSignedError": 0.21,
-        "meanReferenceTokens": 365.47
+        "samples": 4071,
+        "meanAbsoluteError": 18.36,
+        "meanSignedError": 0.14,
+        "meanReferenceTokens": 364.17
       }
     },
     "hu": {
       "cl100k_base": {
-        "samples": 31,
-        "meanAbsoluteError": 181.87,
-        "meanSignedError": -181.87,
-        "meanReferenceTokens": 409.87
+        "samples": 33,
+        "meanAbsoluteError": 180.27,
+        "meanSignedError": -180.27,
+        "meanReferenceTokens": 424.45
       },
       "o200k_base": {
-        "samples": 31,
-        "meanAbsoluteError": 129.32,
-        "meanSignedError": -129.32,
-        "meanReferenceTokens": 357.32
+        "samples": 33,
+        "meanAbsoluteError": 126.64,
+        "meanSignedError": -126.64,
+        "meanReferenceTokens": 370.82
       }
     },
     "id": {
       "cl100k_base": {
-        "samples": 570,
-        "meanAbsoluteError": 105.4,
-        "meanSignedError": -105.14,
-        "meanReferenceTokens": 445.98
+        "samples": 601,
+        "meanAbsoluteError": 104.49,
+        "meanSignedError": -104.24,
+        "meanReferenceTokens": 442.76
       },
       "o200k_base": {
-        "samples": 570,
-        "meanAbsoluteError": 32.26,
-        "meanSignedError": -30.44,
-        "meanReferenceTokens": 371.28
+        "samples": 601,
+        "meanAbsoluteError": 31.87,
+        "meanSignedError": -30.13,
+        "meanReferenceTokens": 368.65
       }
     },
     "it": {
       "cl100k_base": {
-        "samples": 994,
-        "meanAbsoluteError": 64.7,
-        "meanSignedError": -64.31,
-        "meanReferenceTokens": 362.9
+        "samples": 1037,
+        "meanAbsoluteError": 64.84,
+        "meanSignedError": -64.42,
+        "meanReferenceTokens": 363.21
       },
       "o200k_base": {
-        "samples": 994,
-        "meanAbsoluteError": 29.93,
-        "meanSignedError": -29.14,
-        "meanReferenceTokens": 327.72
+        "samples": 1037,
+        "meanAbsoluteError": 30.07,
+        "meanSignedError": -29.26,
+        "meanReferenceTokens": 328.05
       }
     },
     "ja": {
       "cl100k_base": {
-        "samples": 70,
-        "meanAbsoluteError": 476.43,
-        "meanSignedError": -476.43,
-        "meanReferenceTokens": 633.47
+        "samples": 76,
+        "meanAbsoluteError": 478.54,
+        "meanSignedError": -478.54,
+        "meanReferenceTokens": 636.45
       },
       "o200k_base": {
-        "samples": 70,
-        "meanAbsoluteError": 308.4,
-        "meanSignedError": -308.23,
-        "meanReferenceTokens": 465.27
+        "samples": 76,
+        "meanAbsoluteError": 310.14,
+        "meanSignedError": -309.99,
+        "meanReferenceTokens": 467.89
       }
     },
     "ko": {
       "cl100k_base": {
-        "samples": 96,
-        "meanAbsoluteError": 341.09,
-        "meanSignedError": -341.09,
-        "meanReferenceTokens": 472.6
+        "samples": 107,
+        "meanAbsoluteError": 325.97,
+        "meanSignedError": -325.97,
+        "meanReferenceTokens": 451.6
       },
       "o200k_base": {
-        "samples": 96,
-        "meanAbsoluteError": 175.07,
-        "meanSignedError": -175.07,
-        "meanReferenceTokens": 306.58
+        "samples": 107,
+        "meanAbsoluteError": 167.38,
+        "meanSignedError": -167.38,
+        "meanReferenceTokens": 293.01
       }
     },
     "ms": {
       "cl100k_base": {
-        "samples": 337,
-        "meanAbsoluteError": 85.7,
-        "meanSignedError": -85.37,
-        "meanReferenceTokens": 374.06
+        "samples": 353,
+        "meanAbsoluteError": 86.07,
+        "meanSignedError": -85.76,
+        "meanReferenceTokens": 378.48
       },
       "o200k_base": {
-        "samples": 337,
-        "meanAbsoluteError": 27.93,
-        "meanSignedError": -24.61,
-        "meanReferenceTokens": 313.3
+        "samples": 353,
+        "meanAbsoluteError": 28.16,
+        "meanSignedError": -24.51,
+        "meanReferenceTokens": 317.24
       }
     },
     "nl": {
       "cl100k_base": {
-        "samples": 90,
-        "meanAbsoluteError": 48.83,
-        "meanSignedError": -47.92,
-        "meanReferenceTokens": 165.91
+        "samples": 94,
+        "meanAbsoluteError": 47.22,
+        "meanSignedError": -46.35,
+        "meanReferenceTokens": 161.59
       },
       "o200k_base": {
-        "samples": 90,
-        "meanAbsoluteError": 25.2,
-        "meanSignedError": -20.31,
-        "meanReferenceTokens": 138.3
+        "samples": 94,
+        "meanAbsoluteError": 24.34,
+        "meanSignedError": -19.66,
+        "meanReferenceTokens": 134.89
       }
     },
     "pl": {
       "cl100k_base": {
-        "samples": 124,
-        "meanAbsoluteError": 135.32,
-        "meanSignedError": -134.68,
-        "meanReferenceTokens": 384.44
+        "samples": 133,
+        "meanAbsoluteError": 140.9,
+        "meanSignedError": -140.3,
+        "meanReferenceTokens": 397.22
       },
       "o200k_base": {
-        "samples": 124,
-        "meanAbsoluteError": 87.19,
-        "meanSignedError": -86.31,
-        "meanReferenceTokens": 336.06
+        "samples": 133,
+        "meanAbsoluteError": 90.48,
+        "meanSignedError": -89.65,
+        "meanReferenceTokens": 346.57
       }
     },
     "pt": {
       "cl100k_base": {
-        "samples": 7284,
-        "meanAbsoluteError": 80.7,
-        "meanSignedError": -79.93,
-        "meanReferenceTokens": 470.83
+        "samples": 7710,
+        "meanAbsoluteError": 80.62,
+        "meanSignedError": -79.86,
+        "meanReferenceTokens": 469.71
       },
       "o200k_base": {
-        "samples": 7284,
-        "meanAbsoluteError": 19.48,
-        "meanSignedError": -5.59,
-        "meanReferenceTokens": 396.49
+        "samples": 7710,
+        "meanAbsoluteError": 19.43,
+        "meanSignedError": -5.74,
+        "meanReferenceTokens": 395.59
       }
     },
     "ru": {
       "cl100k_base": {
-        "samples": 10611,
-        "meanAbsoluteError": 281.2,
-        "meanSignedError": -280.59,
-        "meanReferenceTokens": 563.56
+        "samples": 11200,
+        "meanAbsoluteError": 281.63,
+        "meanSignedError": -281.05,
+        "meanReferenceTokens": 564.54
       },
       "o200k_base": {
-        "samples": 10611,
-        "meanAbsoluteError": 66.14,
-        "meanSignedError": -65.46,
-        "meanReferenceTokens": 348.42
+        "samples": 11200,
+        "meanAbsoluteError": 66.16,
+        "meanSignedError": -65.49,
+        "meanReferenceTokens": 348.98
       }
     },
     "sv": {
       "cl100k_base": {
-        "samples": 27,
-        "meanAbsoluteError": 23.59,
-        "meanSignedError": -23.22,
-        "meanReferenceTokens": 95.63
+        "samples": 29,
+        "meanAbsoluteError": 22.45,
+        "meanSignedError": -22.1,
+        "meanReferenceTokens": 91.72
       },
       "o200k_base": {
-        "samples": 27,
-        "meanAbsoluteError": 11.33,
-        "meanSignedError": -10.89,
-        "meanReferenceTokens": 83.3
+        "samples": 29,
+        "meanAbsoluteError": 10.93,
+        "meanSignedError": -10.52,
+        "meanReferenceTokens": 80.14
       }
     },
     "th": {
       "cl100k_base": {
-        "samples": 64,
-        "meanAbsoluteError": 352.48,
-        "meanSignedError": -352.48,
-        "meanReferenceTokens": 533.52
+        "samples": 70,
+        "meanAbsoluteError": 340.17,
+        "meanSignedError": -340.17,
+        "meanReferenceTokens": 514.76
       },
       "o200k_base": {
-        "samples": 64,
-        "meanAbsoluteError": 90.73,
-        "meanSignedError": -90.73,
-        "meanReferenceTokens": 271.77
+        "samples": 70,
+        "meanAbsoluteError": 87.33,
+        "meanSignedError": -87.33,
+        "meanReferenceTokens": 261.91
       }
     },
     "tr": {
       "cl100k_base": {
-        "samples": 103,
-        "meanAbsoluteError": 122.41,
-        "meanSignedError": -118.74,
-        "meanReferenceTokens": 321.28
+        "samples": 110,
+        "meanAbsoluteError": 123.64,
+        "meanSignedError": -120.2,
+        "meanReferenceTokens": 324.99
       },
       "o200k_base": {
-        "samples": 103,
-        "meanAbsoluteError": 59.88,
-        "meanSignedError": -56.21,
-        "meanReferenceTokens": 258.76
+        "samples": 110,
+        "meanAbsoluteError": 59.92,
+        "meanSignedError": -56.48,
+        "meanReferenceTokens": 261.27
       }
     },
     "uk": {
       "cl100k_base": {
-        "samples": 92,
-        "meanAbsoluteError": 224.85,
-        "meanSignedError": -224.85,
-        "meanReferenceTokens": 387.21
+        "samples": 95,
+        "meanAbsoluteError": 223.2,
+        "meanSignedError": -223.2,
+        "meanReferenceTokens": 384.74
       },
       "o200k_base": {
-        "samples": 92,
-        "meanAbsoluteError": 78.78,
-        "meanSignedError": -78.78,
-        "meanReferenceTokens": 241.14
+        "samples": 95,
+        "meanAbsoluteError": 78.24,
+        "meanSignedError": -78.24,
+        "meanReferenceTokens": 239.78
       }
     },
     "vi": {
       "cl100k_base": {
-        "samples": 921,
-        "meanAbsoluteError": 222.5,
-        "meanSignedError": -222.28,
-        "meanReferenceTokens": 453.9
+        "samples": 960,
+        "meanAbsoluteError": 222.13,
+        "meanSignedError": -221.91,
+        "meanReferenceTokens": 452.71
       },
       "o200k_base": {
-        "samples": 921,
-        "meanAbsoluteError": 59.37,
-        "meanSignedError": -59.05,
-        "meanReferenceTokens": 290.67
+        "samples": 960,
+        "meanAbsoluteError": 59.4,
+        "meanSignedError": -59.09,
+        "meanReferenceTokens": 289.88
       }
     },
     "zh": {
       "cl100k_base": {
-        "samples": 410,
-        "meanAbsoluteError": 447.07,
-        "meanSignedError": -446.91,
-        "meanReferenceTokens": 574.09
+        "samples": 433,
+        "meanAbsoluteError": 437.18,
+        "meanSignedError": -437.02,
+        "meanReferenceTokens": 561.45
       },
       "o200k_base": {
-        "samples": 410,
-        "meanAbsoluteError": 258.98,
-        "meanSignedError": -258.8,
-        "meanReferenceTokens": 385.97
+        "samples": 433,
+        "meanAbsoluteError": 253.15,
+        "meanSignedError": -252.97,
+        "meanReferenceTokens": 377.4
       }
     }
   },

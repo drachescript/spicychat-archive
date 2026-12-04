@@ -6,4 +6,4 @@ The creator page shows coverage and median of existing numeric indexed message c
 
 The authenticated native creator analytics CSV contains requests, users, conversations, average depth, ratings, likes/unlikes and tags. Its date window belongs to the export. Do not ingest owner-only exports, conversation histories, private persona associations, or account data into the public Archive. Public message counters are not equivalent to these analytics fields. Public statistical extensions must reuse public evidence, and local personal metrics belong in QoL or authorized private creator tools.
 
-Tests: `node --test tests/bot-metric-history.test.mjs`. No native generation or public-data scan is needed.
+Tests: `node --test --experimental-default-type=module tests/bot-metric-history.test.mjs`. No native generation or public-data scan is needed.

@@ -1,6 +1,7 @@
 import {loadCoverage} from './archive-coverage.js';
 import {botTimestamp,reportedBotTimestamp} from './bot-dates.js';
 import {recordBotView} from './bot-popularity.js';
+import {mountMetricHistory} from './bot-metric-history.js';
 import {exactBotId,bindExactBotLookup} from './bot-id-search.js';
 const asset = (path) => new URL(`../${path}`, import.meta.url);
 const app = document.querySelector('#app');
@@ -1125,11 +1126,13 @@ async function botPage(){
       ${points.length>1?`<div class="version-controls"><label>Older<select id="version-older">${options}</select></label><label>Newer<select id="version-newer">${options}</select></label><a class="secondary-button" id="snapshot-link" href="#">Permalink newer point</a></div><div id="version-compare"></div>`:'<p class="detail-sub">No meaningful creator-content edits have been recorded yet.</p>'}
     </section>
     <section class="section"><h2>Image history</h2>${imageHistory.length?imageHistory.slice(0,50).map(h=>`<details class="history-item"><summary><b>Image changed</b> · ${date(h.at)}</summary><div class="history-diff"><div><span>Before</span><div class="pre">${esc(compareValueText(h.from))}</div></div><div><span>After</span><div class="pre">${esc(compareValueText(h.to))}</div></div></div></details>`).join(''):'<p class="detail-sub">No archived image URL changes have been recorded yet.</p>'}</section>
+    <section class="section" id="public-metric-history"></section>
     <section class="section"><h2>Latest metrics</h2><div class="pre">${esc(JSON.stringify(record.metrics?.latest||{},null,2))}</div><p class="detail-sub">Token count changes are preserved as archive history because they can indicate a definition edit even when the definition text itself is not public.</p></section>
     <section class="section"><h2>Availability history</h2><div class="pre">${esc(JSON.stringify(record.availabilityHistory||[],null,2))}</div></section>
     <section class="section"><h2>Field history</h2>${history||'<p class="detail-sub">No meaningful field changes recorded yet.</p>'}</section>
     <section class="section"><h2>Raw latest observations</h2><div class="pre">${esc(JSON.stringify(record.current||{},null,2))}</div></section>
   </article>`;
+  mountMetricHistory(document.querySelector('#public-metric-history'),record,requestedAt||null);
   const older=document.querySelector('#version-older'),newer=document.querySelector('#version-newer'),compare=document.querySelector('#version-compare');
   if(older&&newer&&compare){
     older.value=points.find(x=>x!=='current'&&x!==requestedAt)||points[1]||'current';newer.value=requestedAt||'current';

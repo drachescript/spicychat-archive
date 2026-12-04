@@ -1,0 +1,9 @@
+# Public metric history and portfolio coverage
+
+The bot detail page derives historical metric observations from the existing loaded record. It makes no additional network requests, R2 writes, rescans or API schema changes. Public crawler source allowlist and explicit public Character API snapshot checks follow the existing reference metadata contract; unverified imports, merged latest values and private records are not used. Invalid values and conflicting source/time/metric observations are excluded; exact repeats collapse. Zero is valid. Current source snapshots can supply a dated observation. A selected historical permalink limits observations to its date. The retained record history is sparse and change-only, not daily usage. Source-specific windows end at the last observation of that series, show actual span, and retain counter decreases without calling them negative usage. Raw rating score is not a vote percentage. No interpolation or exact daily traffic reconstruction.
+
+The creator page shows coverage and median of existing numeric indexed message counters for the currently filtered public/deleted archive records. Those compact index values are asynchronous legacy summaries without per-field provenance, not a combined native account total or comparable historical time series. No individual bot detail fan-out or new index.
+
+The authenticated native creator analytics CSV contains requests, users, conversations, average depth, ratings, likes/unlikes and tags. Its date window belongs to the export. Do not ingest owner-only exports, conversation histories, private persona associations, or account data into the public Archive. Public message counters are not equivalent to these analytics fields. Public statistical extensions must reuse public evidence, and local personal metrics belong in QoL or authorized private creator tools.
+
+Tests: `node --test tests/bot-metric-history.test.mjs`. No native generation or public-data scan is needed.

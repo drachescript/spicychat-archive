@@ -1,5 +1,6 @@
 """Aggregate public creation research. No raw text leaves the analyzer."""
 from collections import Counter
+from public_performance import cohorts
 import hashlib
 import json
 import math
@@ -116,6 +117,7 @@ class Stats:
         if shared:self.add(p,"overlapRecords");self.add(p,"exactOverlapUnits",shared)
     def bot(self,r):
         p="chatbot/"+status(r);self.add(p,"records")
+        cohorts(r,self)
         current=r.get("current") or {}
         docs=[d for s,d in current.items() if public_source(s) and public_doc(d)]
         docs.sort(key=lambda d:0 if d is current.get("character-api") else 1)

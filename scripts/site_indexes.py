@@ -19,6 +19,7 @@ from typing import Any
 
 from storage_r2 import R2ArchiveStore
 from rich_field_index import field_flags, field_mask
+from public_performance import performance_meta
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_VERSION = 3
@@ -280,6 +281,7 @@ def creator_bot_meta(record: dict[str, Any]) -> dict[str, Any]:
         "definitionSize": str(lk.get("definition_size_category") or "").lower(),
         "hasLorebooks": has_lorebooks,
         "language": str(lk.get("language") or "").lower(),
+        **({"performance": performance} if (performance := performance_meta(record)) is not None else {}),
     }
 
 

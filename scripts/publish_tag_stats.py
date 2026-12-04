@@ -17,6 +17,7 @@ import archive as legacy
 from publish_name_trends import _read_shards
 from site_indexes import _fnv1a32
 from storage_r2 import R2ArchiveStore
+from public_performance import PortfolioResearch
 
 SCHEMA_VERSION = 1
 CREATOR_SHARDS = 256
@@ -40,6 +41,7 @@ def count_rows(counts: Counter[str], labels: dict[str, str], limit: int, *, leas
 
 
 def aggregate(shards: Iterable[dict[str, Any]], generated_at: str) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+    performance = PortfolioResearch(generated_at)
     counts: Counter[str] = Counter()
     labels: dict[str, str] = {}
     pairs: Counter[tuple[str, str]] = Counter()
@@ -70,6 +72,7 @@ def aggregate(shards: Iterable[dict[str, Any]], generated_at: str) -> tuple[dict
                 indexed += 1
                 raw_tags = meta.get("tags")
                 if not isinstance(raw_tags, list):
+                    performance.add(bot_key, meta, [])
                     continue
                 tags: set[str] = set()
                 for value in raw_tags:
@@ -77,6 +80,7 @@ def aggregate(shards: Iterable[dict[str, Any]], generated_at: str) -> tuple[dict
                     if key:
                         tags.add(key)
                         labels.setdefault(key, " ".join(unicodedata.normalize("NFKC", value).split()).strip())
+                performance.add(bot_key, meta, tags)
                 if not tags:
                     continue
                 tagged += 1
@@ -107,6 +111,13 @@ def aggregate(shards: Iterable[dict[str, Any]], generated_at: str) -> tuple[dict
             "withTags": all_pairs.get(key, {}),
         }
 
+    for compound, value in performance.tags.items():
+        tag, _, group = compound.rpartition("|")
+        # Compound key is tag|source|age; split from the right so tag text is opaque.
+        tag, _, source = tag.rpartition("|")
+        entry = lookup[bucket_for(tag)].get(tag)
+        if entry is not None:
+            entry.setdefault("performance", {})[source+"|"+group] = value
     best_pairs = sorted(pairs.items(), key=lambda row: (-row[1], row[0]))[:75]
     overview = {
         "schemaVersion": SCHEMA_VERSION,
@@ -120,6 +131,7 @@ def aggregate(shards: Iterable[dict[str, Any]], generated_at: str) -> tuple[dict
             "tagShards": TAG_SHARDS,
             "source": "Last-known tag fields on creator-indexed Archive bots",
         },
+        "performance": performance.report(),
         "distinctTags": len(counts),
         "oneUseTags": sum(n == 1 for n in counts.values()),
         "allTagLabels": [labels[key] for key in sorted(counts)],
@@ -141,6 +153,9 @@ def updated_history(existing: Any, overview: dict[str, Any], all_counts: dict[st
         raise RuntimeError("Malformed tag-statistics history")
     date = overview["generatedAt"][:10]
     entry = {"date": date, "indexedBots": overview["coverage"]["indexedBots"], "counts": all_counts}
+    # Keep only top 80 tags per snapshot; no old performance is fabricated.
+    if overview.get("performance"):
+        entry["performance"] = overview["performance"]["coverage"]
     replacement = [r for r in rows if isinstance(r, dict) and r.get("date") != date]
     replacement.append(entry)
     replacement.sort(key=lambda r: str(r.get("date") or ""))
@@ -152,6 +167,9 @@ def publish(store: R2ArchiveStore, overview: dict[str, Any], lookup: dict[str, d
     old_history = store.get_json(history_key, None)
     all_counts = {key: entry["count"] for group in lookup.values() for key, entry in group.items()}
     history = updated_history(old_history, overview, all_counts)
+    if overview.get("performance"):
+        top = {row["key"] for row in overview.get("topTags", [])}
+        history["snapshots"][-1]["tagPerformance"] = {tag: lookup[bucket_for(tag)][tag]["performance"] for tag in sorted(top) if lookup[bucket_for(tag)][tag].get("performance")}
     for shard, entries in sorted(lookup.items()):
         store.put_json(
             store.key("indexes", "tag-stats", shard + ".json"),

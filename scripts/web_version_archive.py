@@ -179,11 +179,16 @@ def run(root,fetcher=fetch,now=None):
         atomic_json(path,catalog);print("Known complete version:",version,"(detection only)");return True
     last=parse_time(row.get("lastCaptureAttemptAt"))
     current=parse_time(now)
-    if last and current and current-last<timedelta(hours=6):
+    # A bounded batch may leave untouched asset refs; finish them on the next check.
+    # Retry failed page/asset requests only after the six-hour failure backoff.
+    pending=any(x.get("status")=="pending" for x in row["assets"].values())
+    backoff=bool(last and current and current-last<timedelta(hours=6))
+    if backoff and not pending:
         atomic_json(path,catalog);print("Known incomplete version:",version,"(capture retry backoff)");return True
-    row["lastCaptureAttemptAt"]=now
+    if not backoff:row["lastCaptureAttemptAt"]=now
     for key,route in PAGES.items():
         prev=row["pages"].get(key,{})
+        if backoff and prev:continue
         if prev.get("status")=="captured" and not prev.get("structureTruncated") and not prev.get("assetRefsTruncated"):continue
         try:
             body=raw if key=="home" else fetcher(ORIGIN+route,HTML_LIMIT,"html")
@@ -198,10 +203,10 @@ def run(root,fetcher=fetch,now=None):
         except (HTTPError,URLError,ValueError,OSError,TimeoutError) as exc:
             row["pages"][key]={"status":error_code(exc),"attemptedAt":now}
     # Asset references can overlap across pages. Store only hashes and sizes, never bodies.
-    total=0;attempts=0
-    for url,entry in sorted(row["assets"].items()):
-        if entry.get("status")=="hashed":continue
-        if attempts>=MAX_ASSET_GETS or total+ASSET_LIMIT>TOTAL_ASSET_BYTES:break
+    total=0;attempts=0;deadline=time.monotonic()+240
+    for url,entry in sorted(row["assets"].items(),key=lambda item:(item[1].get("status")!="pending",item[0])):
+        if entry.get("status")=="hashed" or (backoff and entry.get("status")!="pending"):continue
+        if attempts>=MAX_ASSET_GETS or total+ASSET_LIMIT>TOTAL_ASSET_BYTES or time.monotonic()>=deadline:break
         attempts+=1
         try:
             body=fetcher(url,ASSET_LIMIT,"asset");total+=len(body)

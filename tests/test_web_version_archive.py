@@ -54,6 +54,17 @@ class VersionTests(unittest.TestCase):
         with self.assertRaises(ValueError):imp.validate({**d,"route":"chat/123"})
         with self.assertRaises(ValueError):imp.validate({**d,"apiEvidence":[{"method":"GET","routeTemplate":"/chat/private","status":200,"classification":"observed-passive"}]})
         with self.assertRaises(ValueError):imp.project(HTML,"4.13.7","2026-12-04T00:00:00Z","inspector","chat","modal")
+    def test_reviewed_coverage_is_idempotent_and_omits_fingerprint(self):
+        d=imp.project(HTML,"4.13.6","2026-12-04T00:00:00Z","inspector","chat","modal")
+        d["apiEvidence"]=[{"method":"GET","routeTemplate":"/characters/:botId","status":200,"classification":"observed-passive"}]
+        c={"schemaVersion":1,"versions":{}}
+        imp.add_reviewed_coverage(c,d);imp.add_reviewed_coverage(c,d)
+        row=c["versions"]["4.13.6"]
+        self.assertEqual(len(row["authenticatedCoverage"]),1)
+        self.assertEqual(len(row["apiEvidence"]),1)
+        self.assertIsNone(row["firstObservedAt"])
+        self.assertNotIn("structureSha256",json.dumps(c))
+        self.assertNotIn("counts",json.dumps(c))
     def test_diff_does_not_infer_missing_pages(self):
         a={"version":"4.13.5","pages":{"home":{"status":"captured","structureSha256":"a","counts":{"div":1}}},"assets":{}}
         b={"version":"4.13.6","pages":{"home":{"status":"captured","structureSha256":"b","counts":{"div":2}},"recommendations":{"status":"http-403"}},"assets":{}}

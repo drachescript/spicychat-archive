@@ -117,6 +117,12 @@ def main() -> int:
     else:
         values["explore_pages"] = "0"
 
+    from quota_maintenance import active
+    maintenance = active(config)
+    if maintenance:
+        values["explore_pages"] = str(min(50, int(values.get("explore_pages") or 0)))
+        values["replay_write_budget"] = "0"
+    values["maintenance_active"] = str(maintenance).lower()
     values["requested_explore_pages"] = str(requested_pages)
     values["manual_explore_pages"] = str(manual_pages or 0)
 

@@ -51,12 +51,21 @@ jobs:
       - name: Test public Rulebook privacy and shared-export compatibility
         run: python -m unittest tests.test_rulebook_archive tests.test_rulebook_listing_only -v
 
+      - name: Select maintenance cadence
+        id: cadence
+        run: |
+          if [[ "$(python scripts/quota_maintenance.py)" == true && "${{ github.event_name }}" == schedule && "$(date -u +%H)" -ge 02 ]]; then
+            echo "allowed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "allowed=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Check R2 safety guard
         id: r2guard
         run: python scripts/r2_guard_adaptive.py --github-output "$GITHUB_OUTPUT" --status-file data/r2-usage.json
 
       - name: Archive public Rulebook listings
-        if: steps.r2guard.outputs.mode == 'r2'
+        if: steps.r2guard.outputs.mode == 'r2' && steps.cadence.outputs.allowed == 'true'
         run: python scripts/rulebook_archive.py
 
       - name: Report Rulebook test coverage

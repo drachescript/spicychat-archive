@@ -43,8 +43,16 @@ jobs:
       - name: Check R2 free-tier guard
         id: guard
         run: python scripts/r2_guard_adaptive.py --github-output "$GITHUB_OUTPUT" --status-file "$RUNNER_TEMP/archive-id-audit-usage.json"
+      - name: Select inventory cadence
+        id: cadence
+        run: |
+          if [[ "$(python scripts/quota_maintenance.py)" == true && "${{ github.event_name }}" == schedule && "$(date -u +%u)" != 1 ]]; then
+            echo "allowed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "allowed=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Compare every discovered ID with search indexes and actual R2 bot JSON keys
-        if: steps.guard.outputs.mode == 'r2'
+        if: steps.guard.outputs.mode == 'r2' && steps.cadence.outputs.allowed == 'true'
         run: |
           set -o pipefail
           python scripts/audit_discovery_ids.py --max-list-pages 2000 | tee "$RUNNER_TEMP/archive-id-audit.log"
@@ -58,7 +66,7 @@ jobs:
             echo "Public report: https://data.spicychatarchive.drache.uk/indexes/discovery-id-audit.json"
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Publish verified inventory mirror
-        if: steps.guard.outputs.mode == 'r2'
+        if: steps.guard.outputs.mode == 'r2' && steps.cadence.outputs.allowed == 'true'
         shell: bash
         run: |
           set -euo pipefail

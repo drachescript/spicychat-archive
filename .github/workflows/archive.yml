@@ -76,6 +76,12 @@ jobs:
         id: cooldown
         shell: bash
         run: |
+          if [[ "$(python scripts/quota_maintenance.py)" == true ]]; then
+            case "${{ github.event_name }}:${{ github.event.schedule }}:${{ inputs.run_mode }}" in
+              schedule:37\ */6\ \*\ \*\ \*:|workflow_run::*|workflow_dispatch::import-only) ;;
+              *) echo "allowed=false" >> "$GITHUB_OUTPUT"; echo "Deep and extra verification scans suspended during quota maintenance."; exit 0;;
+            esac
+          fi
           python scripts/manual_discovery_cooldown.py \
             --pages "${{ (github.event_name == 'push' && contains(github.event.head_commit.message, 'Run sequential public archive sweep')) && '2500' || (inputs.run_mode == 'recover-catalog') && '2500' || (github.event_name == 'schedule' && github.event.schedule == '17 2 * * 1,3,5') && '2500' || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'discovery' && inputs.discovery_pages || '0') }}" \
             --github-output "$GITHUB_OUTPUT"
@@ -218,6 +224,7 @@ jobs:
         if: >-
           ${{ env.SPICYCHAT_ARCHIVE_VERIFY_MISSING != 'true' &&
               steps.r2guard.outputs.mode == 'r2' &&
+              steps.r2guard.outputs.maintenance_active != 'true' &&
               (inputs.run_mode != 'import-only' || steps.importcheck.outputs.public_pending == 'true') }}
         run: python scripts/review_bot_status_submissions.py --summary-file "$RUNNER_TEMP/public-submission-summary.md"
 
@@ -225,6 +232,7 @@ jobs:
         if: >-
           ${{ env.SPICYCHAT_ARCHIVE_VERIFY_MISSING != 'true' &&
               steps.r2guard.outputs.mode == 'r2' &&
+              steps.r2guard.outputs.maintenance_active != 'true' &&
               (inputs.run_mode != 'import-only' || steps.importcheck.outputs.private_pending == 'true') }}
         run: python scripts/r2_accel_runner.py import --inbox --summary-file "$RUNNER_TEMP/bot-status-import-summary.md"
 

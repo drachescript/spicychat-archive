@@ -694,7 +694,10 @@ def maintenance_configure_cloud(config: dict[str, Any], store):
     state, bloom = _original_configure_cloud(config, store)
 
     crawler = config.setdefault("crawler", {})
-    if crawler.get("verify_missing_only"):
+    if crawler.get("quota_maintenance_active"):
+        # Leave catch-up state intact but do not promote the budget this cycle.
+        crawler["missing_verification_budget"] = min(50, int(crawler.get("missing_verification_budget") or 50))
+    elif crawler.get("verify_missing_only"):
         # One verification kickoff enables scheduled catch-up until the
         # missing-ID queue actually drains. No arbitrary run-count expiry.
         pending = len(state.get("missingChecks") or {})

@@ -268,6 +268,12 @@ def main() -> int:
         else:
             _install_manual_archive_target()
 
+    # Apply reduced caps AFTER any manual/catch-up profile so it cannot bypass them.
+    if target_name == "archive":
+        from quota_maintenance import apply
+        configured_load = legacy.load_config
+        legacy.load_config = lambda: apply(configured_load())
+
     old_argv = sys.argv[:]
     code = 0
     uncaught: BaseException | None = None

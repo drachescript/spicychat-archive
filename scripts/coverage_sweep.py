@@ -25,6 +25,8 @@ def select_missing(order, stored, excluded, cursor, limit, *, eligible=None):
     return selected, positions
 
 def safe_budget(status, config):
+    from quota_maintenance import active
+    if active(config):return 0
     usage = status.get("usage") or {}
     guard = (config.get("storage") or {}).get("quota_guard") or {}
     if status.get("selectedMode") != "r2" or not status.get("r2ReadAllowed"):

@@ -135,6 +135,10 @@ def main() -> int:
         return 1
     now = datetime.now(timezone.utc)
     try:
+        from quota_maintenance import active
+        if active(json.loads((ROOT / "config.json").read_text(encoding="utf-8"))):
+            print("Deep sweep recovery suspended during temporary quota maintenance.")
+            return 0
         stats = json.loads(STATS.read_text(encoding="utf-8"))
         usage = json.loads(USAGE.read_text(encoding="utf-8"))
         response = github_api(

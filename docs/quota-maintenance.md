@@ -1,0 +1,5 @@
+# Temporary Class A maintenance window
+
+Until 2026-12-28 00:00 UTC (configured billing boundary), suspend deep and extra missing-verification jobs, automatic detailed recovery and watchdog recovery; keep latest-first collection (four pages maximum, 100 rolling checks, 50 missing checks) and preserve cursors. Replay and queued imports are deferred. Scheduled physical inventories run only Mondays; scheduled book crawls only in the early UTC slot, subject to scheduler delay. Read-oriented optimizer and existing statistics jobs continue under their quota guards. Web version monitoring is independent.
+
+After expiry existing normal profiles resume automatically, subject to fresh provider quota guard. The 950,000 pause and 900,000 resume thresholds are unchanged. This is a workload reduction, not an exact global daily Class A meter: index writes, LISTs, external submissions and already-running jobs can still consume operations. Monitor fresh provider metrics before further manual campaigns. No data deletion or quota override.

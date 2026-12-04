@@ -22,6 +22,7 @@
     ['/merge/', 'Merge Lab'],
     ['/name-trends/', 'Names & trends'],
     ['/tag-stats/', 'Tag stats'],
+    ['/web-versions/', 'Web Version History'],
     ['/themes/', 'Community themes'],
     ['/presets/', 'Blocking presets'],
     ['/health/', 'Archive health'],

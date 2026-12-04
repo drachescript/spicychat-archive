@@ -9,7 +9,7 @@ WORKFLOW = ROOT / ".github" / "workflows" / "pages.yml"
 ROUTES = (
     "bot", "bots", "deleted", "deleted-lorebooks", "lorebook", "lorebooks",
     "recovery", "guide", "merge", "name-trends", "tag-stats", "creator", "changes",
-    "activity", "search", "explorer", "restored", "health", "stats", "faq",
+    "activity", "search", "explorer", "restored", "health", "stats", "web-versions", "faq",
     "rulebook", "rulebooks", "deleted-rulebooks",
 )
 

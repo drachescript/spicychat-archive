@@ -1,0 +1,55 @@
+name: Watch SpicyChat web version
+on:
+  schedule:
+    - cron: '47 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/web_version_archive.py'
+      - '.github/workflows/web-version-watch.yml'
+permissions:
+  contents: write
+concurrency:
+  group: spicychat-web-version-watch
+  cancel-in-progress: false
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+          path: source
+      - uses: actions/checkout@v4
+        with:
+          ref: web-version-history
+          path: version-data
+      - name: Detect and capture public web version
+        id: capture
+        shell: bash
+        run: |
+          set -euo pipefail
+          result=0
+          python source/scripts/web_version_archive.py --state-dir version-data || result=$?
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          if [[ "$result" != 0 && "$result" != 2 ]]; then exit "$result"; fi
+      - name: Publish evidence to dedicated history branch
+        working-directory: version-data
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- catalog.json
+          if [[ -d objects ]]; then git add -- objects; fi
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Record public web version observation"
+          git push origin HEAD:web-version-history
+      - name: Surface detection failure
+        if: steps.capture.outputs.result == '2'
+        run: |
+          echo "::error::Unauthenticated HTTP detection did not return a valid app-version; inspect catalog lastCheckStatus. No browser fallback or bypass attempted."
+          exit 1

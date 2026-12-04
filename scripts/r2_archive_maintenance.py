@@ -16,12 +16,13 @@ from __future__ import annotations
 import time
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
+from datetime import datetime, timezone
 from typing import Any
 
 import archive as legacy
 import r2_archive_batched as batched
 import r2_archive_optimized as optimized
-from coverage_sweep import select_missing
+from coverage_sweep import select_missing, small_audit_candidates
 
 
 _original_configure_cloud = optimized.optimized_configure_cloud
@@ -355,8 +356,35 @@ def _maintenance_character_refresh(
         coverage_ids = set(coverage)
         priority = [bot_id for bot_id in priority if bot_id not in coverage_ids]
         print(f"Coverage sweep: {len(coverage):,} known IDs without saved files prioritized; {inventory['r2ListPages']:,} R2 listing pages.", flush=True)
-    regular_room = max(0, min(priority_budget, budget)-len(coverage))
-    priority_selected = coverage + priority[:regular_room]
+    # Small remaining gaps reuse the last complete inventory's bounded examples.
+    # At most ten HEAD checks and ten ordinary verification slots; no R2 LIST.
+    targeted = []
+    targeted_state = None
+    if crawler.get("scheduled_latest_only") and not crawler.get("coverage_sweep_only") and not crawler.get("verify_missing_only"):
+        try:
+            audit = store.get_json(store.key("indexes","discovery-id-audit.json"),None)
+            if isinstance(audit,dict) and isinstance(audit.get("generatedAt"),str):
+                saved = run_state.get("smallGapRepair") or {}
+                attempted = set(saved.get("attempted") or []) if saved.get("auditAt")==audit["generatedAt"] else set()
+                choices = small_audit_candidates(audit,store.known_ids,
+                    set(store.deleted_index)|set(run_state.get("missingChecks") or {}),attempted,
+                    datetime.now(timezone.utc),min(priority_budget,budget,10))
+                if choices:
+                    targeted_state={"auditAt":audit["generatedAt"],"attempted":sorted(attempted)}
+                    run_state["smallGapRepair"]=targeted_state
+                    for bid in choices:
+                        if store.exists(store.bot_key(bid)):
+                            attempted.add(bid)
+                        else:
+                            targeted.append(bid)
+                    targeted_state["attempted"]=sorted(attempted)
+        except Exception as exc:
+            print("Small-gap audit evidence unavailable:",type(exc).__name__,flush=True)
+            targeted=[]
+    targeted_ids=set(targeted)
+    priority=[bid for bid in priority if bid not in targeted_ids]
+    regular_room = max(0, min(priority_budget, budget)-len(coverage)-len(targeted))
+    priority_selected = coverage + targeted + priority[:regular_room]
     remaining_priority = priority[regular_room:]
     selected_ids = set(priority_selected)
 
@@ -431,6 +459,8 @@ def _maintenance_character_refresh(
         nonlocal missing, restricted, restored, transient
 
         processed += 1
+        if bot_id in targeted_ids and targeted_state is not None:
+            targeted_state["attempted"]=sorted(set(targeted_state["attempted"])|{bot_id})
 
         if response.ok:
             payload = legacy.unwrap_character_payload(response.data)
@@ -468,7 +498,12 @@ def _maintenance_character_refresh(
             )
             metrics_changed = new_metrics != old_metrics
 
-            if did_change:
+            # Even if an immutable discovery fallback has identical content,
+            # materialize a confirmed missing standalone object after explicit
+            # public native evidence. Never rewrite just for a stale audit.
+            repair = (bot_id in targeted_ids and payload.get("visibility")=="public"
+                      and (record or {}).get("status",{}).get("current")=="public")
+            if did_change or repair:
                 legacy.save_bot(record)
                 # Message/rating counters change constantly and are still worth
                 # archiving, but they should not make the maintenance log claim
@@ -610,8 +645,11 @@ def _maintenance_character_refresh(
                               lastSelected=len(coverage), lastIndexedAttempted=attempted_indexed,
                               lastIndexedSelected=len(indexed_coverage))
         print(f"Coverage sweep: {attempted_coverage:,}/{len(coverage):,} missing-file candidates checked; {max(0, processed-attempted_coverage):,} other checks.", flush=True)
+    if targeted_state is not None:
+        targeted_state["lastRunAt"]=at
+        targeted_state["lastSelected"]=len(targeted)
     run_state["priorityEnrichment"] = []
-    unprocessed_priority = priority_selected[priority_processed:]
+    unprocessed_priority = [bid for bid in priority_selected[priority_processed:] if bid not in targeted_ids or bid in original_priority]
     if coverage_state is not None:
         # The coverage cursor resumes unattempted missing IDs. Do not flood the
         # ordinary bounded priority queue with up to 50k unattempted IDs.

@@ -49,3 +49,19 @@ class CoverageSweepTests(unittest.TestCase):
         self.assertFalse(automatic_coverage_decision(row,"2026-11-30T06:00:00Z",now)[0])
         self.assertFalse(automatic_coverage_decision({**row,"generatedAt":"2026-11-26T00:00:00Z"},None,now)[0])
         self.assertFalse(automatic_coverage_decision({},None,now)[0])
+
+    def test_small_gap_reuses_only_verified_fresh_audit_examples(self):
+        from coverage_sweep import small_audit_candidates
+        from datetime import datetime,timezone
+        now=datetime(2026,12,4,12,tzinfo=timezone.utc)
+        ids=[uid(i) for i in range(44)]
+        report={"complete":True,"readOnly":True,"generatedAt":"2026-12-04T06:00:00Z",
+                "observedWithoutStoredFile":44,"indexedWithoutStoredFile":44,"storedBotFileIds":100,
+                "observedWithoutStoredFileExamples":ids[:30],
+                "availabilityBreakdown":{"source":"saved-authoritative-unavailable-index",
+                   "observedMissingConfirmedUnavailable":0,"observedMissingNotConfirmedUnavailable":44,
+                   "indexedMissingConfirmedUnavailable":0,"indexedMissingNotConfirmedUnavailable":44,
+                   "observedStoredConfirmedUnavailable":0}}
+        self.assertEqual(small_audit_candidates(report,set(ids),{ids[0]},{ids[1]},now),ids[2:12])
+        self.assertEqual(small_audit_candidates({**report,"complete":False},set(ids),set(),set(),now),[])
+        self.assertEqual(small_audit_candidates({**report,"generatedAt":"2026-11-20T00:00:00Z"},set(ids),set(),set(),now),[])

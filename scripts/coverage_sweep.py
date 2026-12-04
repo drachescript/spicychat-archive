@@ -73,3 +73,23 @@ def automatic_coverage_decision(audit, last_run_at, now):
     if last_run_at and (last is None or now-last<timedelta(hours=12)):
         return False,"coverage cooldown"
     return True,"coverage candidates and cooldown allow a bounded batch"
+
+
+def small_audit_candidates(audit, known, excluded, attempted, now, limit=10):
+    """Reuse saved bounded examples, never list the bucket for a tiny gap.
+    Only complete verified audits with <=100 gaps are eligible. The examples
+    need not cover every missing ID, and are not proof that it is still absent.
+    """
+    if not isinstance(audit,dict) or audit.get("complete") is not True or audit.get("readOnly") is not True:
+        return []
+    try:
+        if not valid_breakdown(audit):return []
+        at=datetime.fromisoformat(audit["generatedAt"].replace("Z","+00:00"))
+        if at.tzinfo is None or not timedelta(0)<=now-at<=timedelta(days=7):return []
+        n=audit["observedWithoutStoredFile"]
+        if type(n) is not int or not 0<n<=100:return []
+    except (KeyError,ValueError,TypeError,AttributeError):return []
+    examples=audit.get("observedWithoutStoredFileExamples")
+    if not isinstance(examples,list) or len(examples)>100:return []
+    return [x for x in dict.fromkeys(x for x in examples if isinstance(x,str) and UUID.fullmatch(x))
+            if x in known and x not in excluded and x not in attempted][:max(0,min(10,limit))]

@@ -1,6 +1,0 @@
-Requested 2026-11-15: Start one safe bounded missing-ID verification catch-up with the parallel verifier.
-Prioritize first-404 confirmations, never-queried records, and transient errors; never mark deleted from a listing miss alone.
-Use up to 10,000 Character API checks, eight workers at eight requests/sec and checkpoint every 250 checked IDs.
-Require two 404 confirmations on independent runs. Keep empty HTTP 200s and API failures unresolved.
-Skip Typesense catalog scanning and image archiving. Respect serialized GitHub writer queue and R2 quota guard.
-Resume remaining queue via the scheduled every-four-hour verification and normal six-hour maintenance runs.

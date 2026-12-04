@@ -7,6 +7,8 @@ on:
     branches: [main]
     paths:
       - 'scripts/web_version_archive.py'
+      - 'scripts/web_guest_capture.py'
+      - 'scripts/web_release_discovery.py'
       - '.github/workflows/web-version-watch.yml'
 permissions:
   contents: write
@@ -16,7 +18,7 @@ concurrency:
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,6 +38,24 @@ jobs:
           python source/scripts/web_version_archive.py --state-dir version-data || result=$?
           echo "result=$result" >> "$GITHUB_OUTPUT"
           if [[ "$result" != 0 && "$result" != 2 ]]; then exit "$result"; fi
+      - name: Check whether restricted guest rendering is needed
+        id: guest
+        if: steps.capture.outputs.result == '0'
+        run: echo "needed=$(python source/scripts/web_guest_capture.py --state-dir version-data --needed)" >> "$GITHUB_OUTPUT"
+      - name: Install isolated guest browser
+        id: browser
+        if: steps.guest.outputs.needed == 'true'
+        continue-on-error: true
+        run: |
+          python -m pip install playwright==1.65.3
+          python -m playwright install --with-deps chromium
+      - name: Capture restricted public guest structure
+        if: steps.guest.outputs.needed == 'true' && steps.browser.outcome == 'success'
+        continue-on-error: true
+        run: python source/scripts/web_guest_capture.py --state-dir version-data
+      - name: Discover public announcement candidates (weekly gate)
+        if: steps.capture.outputs.result == '0'
+        run: python source/scripts/web_release_discovery.py --state-dir version-data
       - name: Publish evidence to dedicated history branch
         working-directory: version-data
         shell: bash

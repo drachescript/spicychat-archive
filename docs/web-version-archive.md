@@ -22,3 +22,9 @@ Local projection requires a matching app-version meta. The input is read only an
 
 ## Inspector boundary
 Optional manually initiated or already-observed DOM projection only. No automation against Profile 4, SCT, Test Driver, or active chat sessions; no tab creation, navigation, login, sending, regenerating, editing or API replay. Do not extract private chat content or definitions. Do not auto-publish. No competing watcher in coordination. See tests/test_web_version_archive.py.
+
+## Restricted public rendering and announcement evidence
+
+The existing hourly watcher conditionally installs Playwright 1.65.3 only for a complete observed version with an uncaptured guest page or a failed guest capture eligible for a 24-hour retry. Fresh Chromium contexts, service workers and WebSockets blocked, no credentials or persistent profile; all network requests intercepted. Only fixed public page HTML and same-origin JS/CSS are fetched through the bounded, no-cookie HTTP helper. No native API, external requests, mutation, generation, login, age-gate click or authenticated navigation. A successful structural projection is recorded once per version; identical HTTP shell results are explicitly shell-only. Raw rendered HTML remains in memory, not persisted. Blocked requests may leave UI incomplete. No R2 writes. Failed installation does not replace HTTP evidence.
+
+Public blog link discovery is bounded to one attempt per seven days, fixed official HTTPS path and no redirects. It records candidate URLs and observation dates, never a release date or inferred web version. Reviewed public/Guides release evidence lives in data/web-release-evidence.json; entries explicitly distinguish original official pages from secondary guide reports and leave unknown version associations null. SpicyChat's support home points to Discord for release notes, which is not automatically scraped; use reviewed authorized evidence. No competing Guides or coordination watcher.

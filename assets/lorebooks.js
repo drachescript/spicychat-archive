@@ -1,3 +1,4 @@
+import {decodeLorebookSnapshots} from './lorebook-snapshot-codec.js';
 const app=document.querySelector('#app');
 const TRANSLATION_ENDPOINT='https://spicychat-archive-import.dragongraf.workers.dev/api/translate';
 const TRANSLATION_PREF='sca-translate-bots-v1';
@@ -155,7 +156,7 @@ async function detail(){
   const id=qs('id').trim().toLowerCase();if(!id){app.innerHTML='<div class="error">No Lorebook ID supplied.</div>';return;}
   const rt=await runtime(),compact=id.replaceAll('-',''),prefix=compact.slice(0,2)||'__';
   let record;
-  try{record=await fetchJsonRetryStale404(base(rt)+'/lorebooks/'+prefix+'/'+encodeURIComponent(id)+'.json');}catch{app.innerHTML='<div class="error">This Lorebook does not have an archived record yet.</div>';return;}
+  try{record=decodeLorebookSnapshots(await fetchJsonRetryStale404(base(rt)+'/lorebooks/'+prefix+'/'+encodeURIComponent(id)+'.json'));}catch{app.innerHTML='<div class="error">This Lorebook record is unavailable or could not be decoded.</div>';return;}
   const detail=record.detail||record.listing||{},entries=Array.isArray(detail.entries)?detail.entries:[],tags=normalizeTags(detail.tags||record.listing?.tags);
   document.title=(detail.name||'Lorebook')+' · SpicyChat Archive';
   const img=imageUrl(detail.avatar_url||record.listing?.avatar_url);

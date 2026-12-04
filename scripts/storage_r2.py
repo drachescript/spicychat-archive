@@ -419,7 +419,12 @@ class R2ArchiveStore:
         raw = self.get_bytes(key)
         if raw is None:
             return deepcopy(default)
-        return json.loads(raw.decode("utf-8"))
+        value = json.loads(raw.decode("utf-8"))
+        # Reader preparation only: no writer emits compact Lorebook objects.
+        if key.startswith("lorebooks/") and isinstance(value, dict):
+            from lorebook_snapshot_codec import decode
+            return decode(value)
+        return value
 
     def put_json(
         self, key: str, data: Any, *, public: bool = False, category: str = "data", known_new: bool = False

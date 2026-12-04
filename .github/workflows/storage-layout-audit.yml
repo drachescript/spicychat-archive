@@ -36,11 +36,20 @@ jobs:
         run: |
           python -m unittest discover -s tests -p test_storage_layout_audit.py -v
           python -m unittest discover -s tests -p test_r2_read_retry.py -v
+      - name: Select audit cadence
+        id: cadence
+        run: |
+          if [[ "$(python scripts/quota_maintenance.py)" == true && "${{ github.event_name }}" != workflow_dispatch ]]; then
+            echo "allowed=false" >> "$GITHUB_OUTPUT"
+            echo "Live inventory deferred during Class A maintenance; local tests still ran."
+          else
+            echo "allowed=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Fresh R2 quota check
         id: guard
         run: python scripts/r2_guard_adaptive.py --github-output "$GITHUB_OUTPUT" --status-file "$RUNNER_TEMP/storage-layout-quota.json"
       - name: Read-only storage inventory and overlap sampling
-        if: steps.guard.outputs.mode == 'r2'
+        if: steps.guard.outputs.mode == 'r2' && steps.cadence.outputs.allowed == 'true'
         run: |
           python scripts/audit_storage_layout.py --quota "$RUNNER_TEMP/storage-layout-quota.json" --output "$RUNNER_TEMP/storage-layout-audit.json"
           {
@@ -52,7 +61,7 @@ jobs:
             echo '~~~'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload aggregate audit report
-        if: steps.guard.outputs.mode == 'r2'
+        if: steps.guard.outputs.mode == 'r2' && steps.cadence.outputs.allowed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: storage-layout-audit

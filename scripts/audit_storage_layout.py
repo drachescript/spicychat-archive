@@ -329,24 +329,16 @@ def snapshot_roundtrip_evidence(value):
         return {}
     if "_researchSnapshotTable" in value or any("_researchSnapshotRef" in v for v in versions):
         return {"snapshotRoundtripSkipped":1}
-    table=[]
-    lookup={}
-    encoded=[]
-    for version in versions:
-        raw=json.dumps(version["snapshot"],sort_keys=True,ensure_ascii=False,separators=(",",":"),allow_nan=False)
-        if raw not in lookup:
-            lookup[raw]=len(table)
-            table.append(version["snapshot"])
-        encoded.append({**{k:v for k,v in version.items() if k!="snapshot"},"_researchSnapshotRef":lookup[raw]})
-    compact={**value,"versions":encoded,"_researchSnapshotTable":table}
-    restored={k:v for k,v in compact.items() if k!="_researchSnapshotTable"}
-    restored["versions"]=[{**{k:v for k,v in row.items() if k!="_researchSnapshotRef"},"snapshot":table[row["_researchSnapshotRef"]]} for row in encoded]
-    def canonical(v):
-        return json.dumps(v,sort_keys=True,ensure_ascii=False,separators=(",",":"),allow_nan=False)
-    if canonical(restored)!=canonical(value):
+    from lorebook_snapshot_codec import encode, decode, canonical, gzip_size, TABLE
+    try:
+        compact=encode(value)
+    except ValueError:
+        return {"snapshotRoundtripSkipped":1}
+    if canonical(decode(compact))!=canonical(value):
         raise RuntimeError("Snapshot table roundtrip lost data")
-    original=len(gzip.compress(canonical(value).encode(),compresslevel=6,mtime=0))
-    proposed=len(gzip.compress(canonical(compact).encode(),compresslevel=6,mtime=0))
+    table=compact[TABLE]
+    original=gzip_size(value)
+    proposed=gzip_size(compact)
     return {"snapshotRoundtripVerified":1,"snapshotRoundtripVersions":len(versions),
             "snapshotRoundtripUniqueSnapshots":len(table),
             "snapshotOriginalGzip6Bytes":original,"snapshotTableGzip6Bytes":proposed,

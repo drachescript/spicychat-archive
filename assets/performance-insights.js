@@ -15,14 +15,18 @@ export function milestones(rows,thresholds=[100,1000,10000,100000,1000000,100000
     return [{threshold,observedAt:rows[index].at,previousBelow:index>0&&rows[index-1].value<threshold?rows[index-1].at:null,alreadyReached:index===0}];
   });
 }
-export function editComparisons(record,rows,days=7){
+export function editComparisons(record,rows,days=7,asOf=null){
+  const cutoff=asOf==null?Infinity:when(/^\d{4}-\d{2}-\d{2}$/.test(asOf)?asOf+"T23:59:59.999Z":asOf);
+  if(cutoff===null)return [];
   const names=new Set(["title","description","greeting","greetings","persona","personality","definition","character_definition","characterDefinition","scenario","dialogue","example_dialogue","example_dialogues"]);
-  const edits=[...new Set((Array.isArray(record.fieldHistory)?record.fieldHistory:[]).filter(e=>e&&SOURCES.includes(e.source)&&e.source!=="character-api"&&names.has(String(e.path||"").split(".").pop())&&["changed","value","value-change"].includes(e.kind)&&typeof e.from==="string"&&typeof e.to==="string"&&e.from!==e.to&&when(e.at)!=null).map(e=>when(e.at)))].sort((a,b)=>a-b);
+  const edits=[...new Set((Array.isArray(record.fieldHistory)?record.fieldHistory:[]).filter(e=>e&&SOURCES.includes(e.source)&&e.source!=="character-api"&&names.has(String(e.path||"").split(".").pop())&&["changed","value","value-change"].includes(e.kind)&&typeof e.from==="string"&&typeof e.to==="string"&&e.from!==e.to&&when(e.at)!=null&&when(e.at)<=cutoff).map(e=>when(e.at)))].sort((a,b)=>a-b);
   // Require observed points on each side, no neighboring known edit within the comparison window.
   return edits.slice(-30).flatMap(t=>{
     if(edits.some(other=>other!==t&&Math.abs(other-t)<=days*DAYS))return [];
     const left=rows.filter(p=>when(p.at)>=t-days*DAYS&&when(p.at)<t);
     const right=rows.filter(p=>when(p.at)>t&&when(p.at)<=t+days*DAYS);
+    const monotonic=series=>series.every((p,i)=>i===0||p.value>=series[i-1].value);
+    if(!monotonic(left)||!monotonic(right))return [];
     const a=metricSummary(left),b=metricSummary(right);
     if(a.spanDays==null||b.spanDays==null||a.spanDays<1||b.spanDays<1||a.delta<0||b.delta<0)return [];
     return [{at:new Date(t).toISOString(),before:a.delta/a.spanDays,after:b.delta/b.spanDays,beforeDays:a.spanDays,afterDays:b.spanDays}];
@@ -36,7 +40,7 @@ export function concentration(rows){
 export function freshness(at,now=Date.now()){
   const t=when(at);if(t===null||t>now)return "Unknown";
   const days=Math.floor((now-t)/DAYS);
-  return days===0?"Within 24 hours":days+" days old"+(days>30?" · stale":"");
+  return days===0?"Within 24 hours":days+(days===1?" day old":" days old")+(days>30?" · stale":"");
 }
 function ageBand(days){return days<=7?"0-7d":days<=30?"8-30d":days<=90?"31-90d":days<=365?"91-365d":"366d-plus";}
 function nativeDate(v){
@@ -67,7 +71,7 @@ export function mountBotInsights(root,record,asOf=null,base=""){
   const sel=root.querySelector("[data-insight-source]"),out=root.querySelector("[data-insight-output]");
   const render=()=>{
     const rows=metricWindow(points,"num_messages",sel.value),last=rows.at(-1),recent=metricSummary(metricWindow(points,"num_messages",sel.value,7));
-    const m=milestones(rows),edits=editComparisons(record,rows).filter(e=>!asOf||when(e.at)<=when(last.at));
+    const m=milestones(rows),edits=editComparisons(record,rows,7,asOf).filter(e=>!asOf||when(e.at)<=when(last.at));
     out.innerHTML='<p>Latest source observation: '+esc(last.at)+' · '+esc(freshness(last.at))+'</p><p>Last 7-day series window: '+(recent.delta==null?"insufficient endpoints":esc(fmt(recent.delta)+" net change over "+fmt(recent.spanDays)+" observed days"))+'</p><h3>Milestones</h3>'+table(["Counter threshold","First observed at/above","Prior below observation"],m.map(x=>[fmt(x.threshold),esc(x.observedAt),esc(x.previousBelow??"Already reached at first sample")]))+'<h3>Before and after recorded edits</h3><p class="detail-sub">Nonoverlapping observed edits only; at least two points and one day on each side. A change in rate is not evidence that the edit caused it.</p>'+table(["Observed edit","Before counter change/day","After counter change/day","Actual spans (days)"],edits.map(e=>[esc(e.at),fmt(e.before),fmt(e.after),fmt(e.beforeDays)+" / "+fmt(e.afterDays)]));
   };sel.addEventListener("change",render);render();
   const button=root.querySelector("[data-peer]");
@@ -79,7 +83,7 @@ export function mountBotInsights(root,record,asOf=null,base=""){
       const res=await fetch(base.replace(/\/$/,"")+"/indexes/tag-stats.json",{cache:"no-cache"});
       if(!res.ok)throw Error("Index unavailable");
       const report=(await res.json()).performance;
-      if(!report||report.schemaVersion!==1||freshness(report.generatedAt).includes("stale"))throw Error("Performance index not ready or stale");
+      if(!report||report.schemaVersion!==1||freshness(report.generatedAt)==="Unknown"||freshness(report.generatedAt).includes("stale"))throw Error("Performance index not ready or stale");
       const key=cohort.source+"|"+cohort.band;
       const groups=[["Same age and source",report.groups?.[key]],["Same age, source and definition size",report.groups?.[key+"|size:"+cohort.size]]].filter(([,g])=>g?.count>=20);
       target.innerHTML='<p>Bot: '+fmt(cohort.messages)+' at age '+fmt(cohort.age)+' days ('+esc(cohort.source)+'). Published peer cohort '+esc(report.generatedAt)+'. Cohorts include the bot itself if indexed. Counter totals are not user engagement rates.</p>'+table(["Peer cohort","Sample","Mean counter"],groups.map(([label,g])=>[esc(label),fmt(g.count),fmt(g.sum/g.count)]));
@@ -89,6 +93,18 @@ export function mountBotInsights(root,record,asOf=null,base=""){
 export function portfolioConcentrationMarkup(rows){
   const x=concentration(rows);
   return '<p class="detail-sub">Indexed counter concentration (asynchronous legacy summaries, not account totals): '+fmt(x.n)+' bots with numeric counters. Top bot: '+(x.top1==null?"—":fmt(x.top1*100)+"%")+'; top ten: '+(x.top10==null?"—":fmt(x.top10*100)+"%")+'. Missing values excluded; filtered portfolio only.</p>';
+}
+export function classificationMarkup(report){
+  const c=report?.counts||{},n=c["classification/records"],total=report?.coverage?.byCreationType?.chatbot;
+  if(!Number.isSafeInteger(n)||n<=0||!Number.isSafeInteger(total)||n>total)return '<h3>Public classification research</h3><p>Classification coverage unavailable.</p>';
+  const categories=[...new Set(Object.keys(c).filter(k=>/^classification\/[a-z-]+\/(nativeTagOnly|textLabelOnly|both)$/.test(k)).map(k=>k.split("/")[1]))].sort();
+  const rows=categories.flatMap(k=>{
+    const values=["nativeTagOnly","textLabelOnly","both"].map(field=>c["classification/"+k+"/"+field]??0);
+    if(values.some(v=>!Number.isSafeInteger(v)||v<0)||values.reduce((a,b)=>a+b,0)>n)return [];
+    return [[esc(k),...values.map(fmt),fmt(100*values.reduce((a,b)=>a+b,0)/n)+"%"]];
+  });
+  const knownCount=k=>Number.isSafeInteger(c[k])&&c[k]>=0&&c[k]<=n?fmt(c[k]):"—";
+  return '<h3>Public classification research</h3><p>'+fmt(n)+' / '+fmt(total)+' chatbot checkpoint records have eligible public metadata projections. This is a partial refreshed corpus, not a representative population survey. Native tags and title/name candidates are separate; no label does not establish AnyPOV or a single character.</p><p>No explicit POV label in available fields: '+knownCount("classification/noExplicitPOV")+'; potential explicit conflicts: '+knownCount("classification/potentialConflict")+'.</p>'+table(["Category","Native tag only","Text candidate only","Both","% of eligible"],rows);
 }
 export async function mountGlobalPerformance(root,base,reportUrl){
   if(!root)return;
@@ -105,6 +121,7 @@ export async function mountGlobalPerformance(root,base,reportUrl){
       }else body+='<p>Age cohort index has not been published yet.</p>';
       const groups=Object.entries(counts).filter(([k,v])=>k.startsWith("performance/")&&k.endsWith("/messages/count")&&v>=20).map(([k,n])=>{const prefix=k.slice(0,-5);return [k.split("/").slice(1,-2).join(" / "),n,(counts[prefix+"sum"]||0)/n];});
       body+='<h3>Definition characteristics and popularity</h3><p class="detail-sub">Optimizer public-record sample: '+fmt(counts["performance/eligibleBots"]??0)+' bots with eligible dated age/counter evidence in refreshed checkpoints, out of '+fmt(optimizer?.coverage?.byCreationType?.chatbot)+' bots in existing corpus checkpoints; new cohorts populate during normal refreshes. Minimum 20 per row. Same source and age bands, observational comparisons only.</p>'+table(["Source / age / dimension / category","Sample","Mean public counter"],groups.sort((a,b)=>b[1]-a[1]).slice(0,180).map(g=>[esc(g[0]),fmt(g[1]),fmt(g[2])]));
+      body+=classificationMarkup(optimizer);
       out.innerHTML=body;
       const sel=out.querySelector("[data-cohort]"),ranks=out.querySelector("[data-ranks]");
       if(sel&&ranks){const render=()=>{const k=sel.value,g=p.groups[k];ranks.innerHTML=(g?'<p>'+fmt(g.count)+' eligible records; mean '+fmt(g.sum/g.count)+'</p>':'')+["","|rising","|declining"].map((suffix,i)=>'<h3>'+["Highest observed message counters","Rising counters","Declining counters"][i]+'</h3>'+table(i===0?["Chatbot","Counter","Age (days)","Observed"]:["Chatbot","Net change","Span (days)","Observed"],(p.leaders?.[k+suffix]||[]).map(x=>[link(x),fmt(i===0?x.messages:x.delta),fmt(i===0?x.ageDays:x.days),esc(x.at)]))).join("");};sel.addEventListener("change",render);render();}

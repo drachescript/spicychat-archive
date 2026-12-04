@@ -1,0 +1,26 @@
+name: Sample compact public metadata coverage
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/sample_compact_metadata.py"
+      - ".github/workflows/compact-metadata-sample.yml"
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Four bounded public shard reads
+        run: python scripts/sample_compact_metadata.py --output "$RUNNER_TEMP/compact-metadata-sample.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compact-metadata-sample
+          path: ${{ runner.temp }}/compact-metadata-sample.json
+          retention-days: 30

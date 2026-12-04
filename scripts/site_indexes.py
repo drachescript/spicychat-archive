@@ -21,6 +21,7 @@ from storage_r2 import R2ArchiveStore
 from rich_field_index import field_flags, field_mask
 from public_performance import performance_meta
 from public_metadata_enrichment import compact_metadata
+from compact_metadata_coverage import measure_for_publish, manifest_coverage
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_VERSION = 3
@@ -756,13 +757,12 @@ def flush_indexes(store: R2ArchiveStore, *, force: bool = False) -> None:
             "creators": creators,
         }, public=True)
     state["dirtyCreators"].clear()
+    measured = {}
     for bucket in sorted(state["dirtyText"]):
         bots = state["textShards"].get(bucket) or {}
-        store.put_json(_text_key(store, bucket), {
-            "schemaVersion": SCHEMA_VERSION,
-            "generatedAt": now,
-            "bots": bots,
-        }, public=True)
+        payload = {"schemaVersion": SCHEMA_VERSION, "generatedAt": now, "bots": bots}
+        store.put_json(_text_key(store, bucket), payload, public=True)
+        measured[bucket] = measure_for_publish(payload)
     if state["dirtyText"]:
         manifest = store.get_json(_index_key(store, "text-search.json"), {}) or {}
         buckets = [f"{i:02x}" for i in range(TEXT_SEARCH_SHARDS)]
@@ -782,6 +782,7 @@ def flush_indexes(store: R2ArchiveStore, *, force: bool = False) -> None:
             "generatedAt": now,
             "shards": buckets,
             "shardCounts": shard_counts,
+            "compactMetadataCoverage": manifest_coverage((manifest.get("compactMetadataCoverage") or {}).get("byShard"), measured, shard_counts),
             "botCount": sum(shard_counts.values()),
             "bloomBytes": TEXT_BLOOM_BYTES,
             "hashes": TEXT_BLOOM_HASHES,
@@ -978,12 +979,11 @@ def rebuild_indexes(store: R2ArchiveStore, *, workers: int = 24) -> dict[str, An
         "staleAfterDays": 30,
         "bots": repair_rows,
     }, public=True)
+    measured = {}
     for bucket in [f"{i:02x}" for i in range(TEXT_SEARCH_SHARDS)]:
-        store.put_json(_text_key(store, bucket), {
-            "schemaVersion": SCHEMA_VERSION,
-            "generatedAt": now,
-            "bots": text_shards.get(bucket, {}),
-        }, public=True)
+        payload = {"schemaVersion": SCHEMA_VERSION, "generatedAt": now, "bots": text_shards.get(bucket, {})}
+        store.put_json(_text_key(store, bucket), payload, public=True)
+        measured[bucket] = measure_for_publish(payload)
     store.put_json(_index_key(store, "text-search.json"), {
         "schemaVersion": SCHEMA_VERSION,
         "generatedAt": now,
@@ -991,6 +991,7 @@ def rebuild_indexes(store: R2ArchiveStore, *, workers: int = 24) -> dict[str, An
         "botCount": sum(len(x) for x in text_shards.values()),
         "shardCounts": {f"{i:02x}": len(text_shards.get(f"{i:02x}", {}))
                         for i in range(TEXT_SEARCH_SHARDS)},
+        "compactMetadataCoverage": manifest_coverage({}, measured, {f"{i:02x}": len(text_shards.get(f"{i:02x}", {})) for i in range(TEXT_SEARCH_SHARDS)}),
         "bloomBytes": TEXT_BLOOM_BYTES,
         "hashes": TEXT_BLOOM_HASHES,
     }, public=True)

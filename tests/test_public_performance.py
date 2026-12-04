@@ -18,6 +18,13 @@ class PublicPerformanceTests(unittest.TestCase):
         del r["current"]["typesense"]["createdAt"]
         r["firstSeenAt"]=B
         self.assertIsNone(performance_meta(r)["ageDays"])
+    def test_latest_listing_and_missing_history(self):
+        r=record()
+        r["current"]["typesense:latest"]=r["current"].pop("typesense")
+        r["sources"]["typesense:latest"]=r["sources"].pop("typesense")
+        r["availabilityHistory"][0]["source"]="typesense:latest"
+        r["metrics"]=None
+        self.assertEqual(performance_meta(r)["source"],"typesense:latest")
     def test_private_and_missing_source_excluded(self):
         r=record();r["current"]["typesense"]["visibility"]="private"
         self.assertIsNone(performance_meta(r))

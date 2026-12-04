@@ -1,5 +1,5 @@
 import {publicMetricPoints,metricWindow,metricSummary} from './bot-metric-history.js';
-const SOURCES=["typesense","typesense:explore","typesense:popular","typesense:trending","typesense:top-rated","character-api"];
+const SOURCES=["typesense","typesense:latest","typesense:explore","typesense:popular","typesense:trending","typesense:top-rated","character-api"];
 const DAYS=86400000;
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=v=>v==null?"—":Number(v).toLocaleString(undefined,{maximumFractionDigits:2});
@@ -7,7 +7,7 @@ const count=v=>Number.isSafeInteger(v)&&v>=0;
 const when=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T/.test(v)&&/(?:Z|[+-]\d{2}:\d{2})$/.test(v)&&Number.isFinite(Date.parse(v))?Date.parse(v):null;
 const table=(headers,rows)=>rows.length?'<div style="overflow:auto"><table class="stats-table"><thead><tr>'+headers.map(x=>'<th>'+esc(x)+'</th>').join("")+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>':'<p class="detail-sub">Not enough comparable observations yet.</p>';
 const safeId=id=>typeof id==="string"&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id);
-const link=id=>safeId(id)?'<a href="../bot/?id='+encodeURIComponent(id)+'">'+esc(id)+'</a>':'—';
+const link=row=>safeId(row.id)?'<a href="../bot/?id='+encodeURIComponent(row.id)+'">'+esc(row.name||row.id)+'</a>'+(row.title?'<br><small>'+esc(row.title)+'</small>':""):'—';
 export function milestones(rows,thresholds=[100,1000,10000,100000,1000000,10000000]){
   return thresholds.flatMap(threshold=>{
     const index=rows.findIndex(p=>p.value>=threshold);
@@ -45,7 +45,7 @@ function nativeDate(v){
 }
 export function botCohort(record,points){
   if(record?.status?.current!=="public")return null;
-  const candidates=points.filter(p=>p.field==="num_messages").slice().reverse();
+  const candidates=points.filter(p=>p.field==="num_messages").slice().sort((a,b)=>when(b.at)-when(a.at)||SOURCES.indexOf(a.source)-SOURCES.indexOf(b.source));
   for(const p of candidates){
     const doc=record.current?.[p.source],at=when(record.sources?.[p.source]?.lastSeenAt);
     if(!doc||at!==when(p.at)||doc.num_messages!==p.value||!count(p.value))continue;
@@ -104,10 +104,10 @@ export async function mountGlobalPerformance(root,base,reportUrl){
         body+='<p>Published '+esc(p.generatedAt)+' · '+fmt(p.coverage?.dated)+' dated counters of '+fmt(p.coverage?.publicIndexed)+' public indexed bots; '+fmt(p.coverage?.aged)+' fresh with native age; '+fmt(p.coverage?.changeEligible)+' with comparable ~7-day endpoints.</p><p class="detail-sub">Age at observation, not Archive age. Counter age ≤30 days at publication; different listing sources are not mixed. Rising/declining rank by net counter change across actual 6–8 day windows, not user activity.</p><label>Age/source cohort <select data-cohort>'+Object.keys(p.groups||{}).filter(k=>k.split("|").length===2).sort().map(k=>'<option>'+esc(k)+'</option>').join("")+'</select></label><div data-ranks></div>';
       }else body+='<p>Age cohort index has not been published yet.</p>';
       const groups=Object.entries(counts).filter(([k,v])=>k.startsWith("performance/")&&k.endsWith("/messages/count")&&v>=20).map(([k,n])=>{const prefix=k.slice(0,-5);return [k.split("/").slice(1,-2).join(" / "),n,(counts[prefix+"sum"]||0)/n];});
-      body+='<h3>Definition characteristics and popularity</h3><p class="detail-sub">Optimizer public-record sample: '+fmt(optimizer?.coverage?.byCreationType?.chatbot)+' bots in existing corpus checkpoints; new cohorts populate during normal refreshes. Minimum 20 per row. Same source and age bands, observational comparisons only.</p>'+table(["Source / age / dimension / category","Sample","Mean public counter"],groups.sort((a,b)=>b[1]-a[1]).slice(0,180).map(g=>[esc(g[0]),fmt(g[1]),fmt(g[2])]));
+      body+='<h3>Definition characteristics and popularity</h3><p class="detail-sub">Optimizer public-record sample: '+fmt(counts["performance/eligibleBots"]??0)+' bots with eligible dated age/counter evidence in refreshed checkpoints, out of '+fmt(optimizer?.coverage?.byCreationType?.chatbot)+' bots in existing corpus checkpoints; new cohorts populate during normal refreshes. Minimum 20 per row. Same source and age bands, observational comparisons only.</p>'+table(["Source / age / dimension / category","Sample","Mean public counter"],groups.sort((a,b)=>b[1]-a[1]).slice(0,180).map(g=>[esc(g[0]),fmt(g[1]),fmt(g[2])]));
       out.innerHTML=body;
       const sel=out.querySelector("[data-cohort]"),ranks=out.querySelector("[data-ranks]");
-      if(sel&&ranks){const render=()=>{const k=sel.value,g=p.groups[k];ranks.innerHTML=(g?'<p>'+fmt(g.count)+' eligible records; mean '+fmt(g.sum/g.count)+'</p>':'')+["","|rising","|declining"].map((suffix,i)=>'<h3>'+["Highest observed message counters","Rising counters","Declining counters"][i]+'</h3>'+table(i===0?["Bot ID","Counter","Age (days)","Observed"]:["Bot ID","Net change","Span (days)","Observed"],(p.leaders?.[k+suffix]||[]).map(x=>[link(x.id),fmt(i===0?x.messages:x.delta),fmt(i===0?x.ageDays:x.days),esc(x.at)]))).join("");};sel.addEventListener("change",render);render();}
+      if(sel&&ranks){const render=()=>{const k=sel.value,g=p.groups[k];ranks.innerHTML=(g?'<p>'+fmt(g.count)+' eligible records; mean '+fmt(g.sum/g.count)+'</p>':'')+["","|rising","|declining"].map((suffix,i)=>'<h3>'+["Highest observed message counters","Rising counters","Declining counters"][i]+'</h3>'+table(i===0?["Chatbot","Counter","Age (days)","Observed"]:["Chatbot","Net change","Span (days)","Observed"],(p.leaders?.[k+suffix]||[]).map(x=>[link(x),fmt(i===0?x.messages:x.delta),fmt(i===0?x.ageDays:x.days),esc(x.at)]))).join("");};sel.addEventListener("change",render);render();}
     }catch{out.textContent="Performance research could not load.";}finally{b.disabled=false;}
   });
 }

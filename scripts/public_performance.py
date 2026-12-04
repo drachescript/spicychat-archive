@@ -4,10 +4,9 @@ import hashlib
 import json
 import unicodedata
 import re
-from collections import Counter
 import math
 
-SOURCES = ("typesense", "typesense:explore", "typesense:popular", "typesense:trending", "typesense:top-rated", "character-api")
+SOURCES = ("typesense", "typesense:latest", "typesense:explore", "typesense:popular", "typesense:trending", "typesense:top-rated", "character-api")
 AGE_BANDS = ("0-7d", "8-30d", "31-90d", "91-365d", "366d-plus")
 SIZE_BANDS = ("small", "medium", "large", "very-large", "very_large", "unknown")
 
@@ -73,7 +72,7 @@ def performance_meta(record):
     if created and days is not None:out["createdAt"]=created.isoformat()
     # Latest comparable historical endpoints, actual spans, not calendar-day totals.
     old={}
-    for row in record.get("metrics",{}).get("history",[]):
+    for row in (record.get("metrics") or {}).get("history") or []:
         if not isinstance(row,dict) or row.get("source")!=source or source=="character-api":continue
         t=time_value(row.get("at"));v=row.get("num_messages")
         if t and t<at and count(v):
@@ -88,6 +87,7 @@ def performance_meta(record):
 def cohorts(record, stats):
     m=performance_meta(record)
     if (record.get("status") or {}).get("current")!="public" or not m or not m["ageBand"]:return
+    stats.add("performance", "eligibleBots")
     p="performance/"+m["source"].replace(":","-")+"/"+m["ageBand"]
     # All dimensions use the same source snapshot, not lastKnown or unknown defaults.
     for dim,key in (("size",m["size"]),("visible",str(m["definitionVisible"]).lower()),("lorebook",str(m["hasLorebooks"]).lower())):
@@ -137,7 +137,9 @@ class PortfolioResearch:
         if size in SIZE_BANDS and size!="unknown":add_group(self.groups,group+"|size:"+size,m)
         key=group
         rows=self.leaders.setdefault(key,[])
-        rows.append({"id":bot_id,"messages":m["messages"],"at":m["at"],"ageDays":m.get("ageDays")})
+        # Names/titles already exist in the public creator index; do not read definitions.
+        label={k:meta[k][:240] for k in ("name","title") if isinstance(meta.get(k),str)}
+        rows.append({"id":bot_id,**label,"messages":m["messages"],"at":m["at"],"ageDays":m.get("ageDays")})
         rows.sort(key=lambda x:(-x["messages"],x["id"]));del rows[20:]
         delta=m.get("change7d")
         if isinstance(delta,dict) and type(delta.get("delta")) is int and type(delta.get("days")) in (int,float) and 6<=delta["days"]<=8:
@@ -145,7 +147,7 @@ class PortfolioResearch:
             for direction in ("rising","declining"):
                 if (delta["delta"]>0 if direction=="rising" else delta["delta"]<0):
                     rows=self.leaders.setdefault(group+"|"+direction,[])
-                    rows.append({"id":bot_id,"delta":delta["delta"],"days":delta["days"],"at":m["at"],"fromAt":delta.get("fromAt")})
+                    rows.append({"id":bot_id,**label,"delta":delta["delta"],"days":delta["days"],"at":m["at"],"fromAt":delta.get("fromAt")})
                     rows.sort(key=lambda x:((-1 if direction=="rising" else 1)*x["delta"],x["id"]));del rows[20:]
     def ranking_report(self,top_tags):
         # Retrospective cohort: only current public indexed tags, not historical assignments.
@@ -157,7 +159,7 @@ class PortfolioResearch:
                     if tag in top_tags:
                         row=groups.setdefault(tag,{"count":0,"sum":0})
                         row["count"]+=1;row["sum"]+=value
-            result.append({"capturedAt":snap["capturedAt"],"listing":snap["listing"],"rows":len(snap["rows"]),
+            result.append({"capturedAt":snap["capturedAt"],"listingObservedAt":snap.get("listingObservedAt"),"listing":snap["listing"],"rows":len(snap["rows"]),
                 "joinedRows":sum(ident in self.ranked_tags for ident in snap["rows"]),"tags":groups})
         return result
 
@@ -188,8 +190,11 @@ def ranking_samples(store,at,days=14):
             rows={i:metrics[i]["num_messages"] for i in ids if isinstance(i,str) and re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}",i) and isinstance(metrics.get(i),dict) and count(metrics[i].get("num_messages"))}
             if not rows:continue
             fp=hashlib.sha256(json.dumps(rows,sort_keys=True,separators=(",",":")).encode()).digest()
-            if last.get(listing)==fp:continue
-            last[listing]=fp
-            out.append({"capturedAt":captured.isoformat(),"listing":listing,"rows":rows})
+            observed=time_value((snap.get("listingObservedAt") or {}).get(listing))
+            if observed and observed>captured:observed=None
+            signature=(fp,observed)
+            if last.get(listing)==signature:continue
+            last[listing]=signature
+            out.append({"capturedAt":captured.isoformat(),"listingObservedAt":observed.isoformat() if observed else None,"listing":listing,"rows":rows})
     return out
 

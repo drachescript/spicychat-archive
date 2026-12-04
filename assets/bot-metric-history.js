@@ -1,5 +1,5 @@
 // Public observations already available in the loaded bot record; no fetch or storage.
-const SOURCES=["character-api","typesense","typesense:trending","typesense:popular","typesense:top-rated","typesense:explore"];
+const SOURCES=["character-api","typesense","typesense:latest","typesense:trending","typesense:popular","typesense:top-rated","typesense:explore"];
 export const METRICS={num_messages:"Public message counter",num_messages_24h:"Reported 24-hour message counter",rating_score:"Raw rating score",rating_count:"Reported rating count",token_count:"Reported token count"};
 const valid=(field,v)=>typeof v==="number"&&Number.isFinite(v)&&(field==="rating_score"||(Number.isSafeInteger(v)&&v>=0));
 const iso=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T/.test(v)&&/(?:Z|[+-]\d{2}:\d{2})$/.test(v)&&Number.isFinite(Date.parse(v))?new Date(v).toISOString():null;

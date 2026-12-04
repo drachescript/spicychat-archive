@@ -709,6 +709,7 @@ def configure_cloud(config: dict[str, Any], store: R2ArchiveStore):
             "capturedAt": at,
             "listings": {name: info.get("ids", []) for name, info in listings.items() if info.get("ok")},
             "metrics": {name: info.get("metrics", {}) for name, info in listings.items() if info.get("ok")},
+            "listingObservedAt": {name: at for name, info in listings.items() if info.get("ok")},
         }
         prior = store.load_latest_ranking()
         if (config.get("crawler") or {}).get("scheduled_latest_only"):
@@ -721,6 +722,9 @@ def configure_cloud(config: dict[str, Any], store: R2ArchiveStore):
                 compact["listings"] = {**old_listings, **compact["listings"]}
             if isinstance(old_metrics, dict):
                 compact["metrics"] = {**old_metrics, **compact["metrics"]}
+            old_times = prior.get("listingObservedAt") or {}
+            if isinstance(old_times, dict):
+                compact["listingObservedAt"] = {**{k:v for k,v in old_times.items() if k in compact["listings"]}, **compact["listingObservedAt"]}
         if prior.get("listings") == compact["listings"] and prior.get("metrics") == compact["metrics"]:
             return False
         safe = at.replace(":", "").replace("-", "")

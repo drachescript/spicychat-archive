@@ -503,7 +503,7 @@ def _maintenance_character_refresh(
             # public native evidence. Never rewrite just for a stale audit.
             repair = (bot_id in targeted_ids and payload.get("visibility")=="public"
                       and (record or {}).get("status",{}).get("current")=="public")
-            if did_change or repair:
+            if (did_change and bot_id not in targeted_ids) or repair:
                 legacy.save_bot(record)
                 # Message/rating counters change constantly and are still worth
                 # archiving, but they should not make the maintenance log claim

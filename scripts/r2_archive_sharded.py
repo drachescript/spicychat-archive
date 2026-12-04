@@ -280,6 +280,17 @@ def _flush_locator_indexes(store: R2ArchiveStore) -> int:
 
         bots.update(by_prefix.get(prefix, {}))
 
+        # Crash recovery can replay a locator journal after the corresponding
+        # index PUT succeeded. Retire it without rewriting an identical valid
+        # durable index; never skip missing, malformed, or different mappings.
+        if (isinstance(prior, dict) and prior.get("schemaVersion") == INDEX_SCHEMA
+                and prior.get("prefix") == prefix and prior.get("count") == len(bots)
+                and prior.get("bots") == bots):
+            counters = getattr(store, "avoided_class_a", None)
+            if counters is not None:
+                counters["locators"] += 1
+            continue
+
         store.put_json(
             key,
             {

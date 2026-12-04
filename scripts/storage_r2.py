@@ -105,6 +105,10 @@ class R2ArchiveStore:
         self._usage_lock = threading.Lock()
         self._usage: dict[str, Any] | None = None
         self._usage_dirty_writes = 0
+        self._last_usage_bytes = None
+        self._persisted_bloom_digest = None
+        self._persisted_state_digest = None
+        self.avoided_class_a = {"usage": 0, "bloom": 0, "state": 0, "deletedIndex": 0, "locators": 0}
 
         account_id = os.environ.get("CLOUDFLARE_R2_ACCOUNT_ID", "").strip()
         access = os.environ.get("CLOUDFLARE_R2_ACCESS_KEY_ID", "").strip()
@@ -219,6 +223,7 @@ class R2ArchiveStore:
         data = self.get_json(self.usage_key, None)
         if isinstance(data, dict) and "totalBytes" in data:
             self._usage = self._normalize_usage(data)
+            self._last_usage_bytes = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         elif reconcile_if_missing:
             return self.recalculate_usage()
         else:
@@ -235,6 +240,12 @@ class R2ArchiveStore:
         payload["warningBytes"] = self.warning_bytes
         payload["mediaLimitBytes"] = self.media_limit_bytes
         raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        # Even forced finalization need not write an already durable, identical ledger.
+        if raw == getattr(self, "_last_usage_bytes", None):
+            self._usage = payload
+            self._usage_dirty_writes = 0
+            self.avoided_class_a["usage"] += 1
+            return
         # Usage metadata is deliberately excluded from its own byte counter.
         self.s3.put_object(
             Bucket=self.bucket,
@@ -244,6 +255,7 @@ class R2ArchiveStore:
             CacheControl="no-store",
         )
         self._usage = payload
+        self._last_usage_bytes = raw
         self._usage_dirty_writes = 0
 
     def _reserve_usage(self, *, key: str, new_size: int, old_size: int, category: str) -> tuple[int, int, bool]:
@@ -458,7 +470,11 @@ class R2ArchiveStore:
         self.put_json(self.marker_key, payload)
 
     def load_state(self) -> dict[str, Any]:
-        state = self.get_json(self.state_key, {"schemaVersion": 2})
+        state = self.get_json(self.state_key, None)
+        if isinstance(state, dict):
+            self._persisted_state_digest = hashlib.sha256(json.dumps(state, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).digest()
+        else:
+            self._persisted_state_digest = None
         if not isinstance(state, dict):
             state = {"schemaVersion": 2}
         state["schemaVersion"] = max(2, int(state.get("schemaVersion") or 0))
@@ -479,7 +495,12 @@ class R2ArchiveStore:
         clean.pop("enrichmentQueue", None)
         clean.pop("imageQueue", None)
         (clean.get("exploration") or {}).pop("seenThisPass", None)
+        digest = hashlib.sha256(json.dumps(clean, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).digest()
+        if digest == getattr(self, "_persisted_state_digest", None):
+            self.avoided_class_a["state"] += 1
+            return
         self.put_json(self.state_key, clean)
+        self._persisted_state_digest = digest
 
     def _list_keys(self, prefix: str) -> list[str]:
         keys: list[str] = []
@@ -585,10 +606,17 @@ class R2ArchiveStore:
 
     def load_bloom(self, *, size_bytes: int = 8 * 1024 * 1024, hashes: int = 7) -> BloomFilter:
         raw = self.get_bytes(self.bloom_key)
+        self._persisted_bloom_digest = hashlib.sha256(raw).digest() if raw is not None else None
         return BloomFilter(size_bytes=size_bytes, hashes=hashes, data=raw)
 
     def save_bloom(self, bloom: BloomFilter) -> None:
-        self.put_bytes(self.bloom_key, bloom.to_bytes(), content_type="application/octet-stream", gzip_content=False, cache_control="no-store")
+        raw = bloom.to_bytes()
+        digest = hashlib.sha256(raw).digest()
+        if digest == getattr(self, "_persisted_bloom_digest", None):
+            self.avoided_class_a["bloom"] += 1
+            return
+        self.put_bytes(self.bloom_key, raw, content_type="application/octet-stream", gzip_content=False, cache_control="no-store")
+        self._persisted_bloom_digest = digest
 
     def bot_key(self, bot_id: str) -> str:
         compact = str(bot_id).replace("-", "").lower()
@@ -671,9 +699,11 @@ class R2ArchiveStore:
         except Exception:
             current = None
         current_rows = current.get("bots") if isinstance(current, dict) else None
-        if force or self.deleted_dirty or current_rows != rows:
+        if force or current_rows != rows:
             # Deleted counts should update immediately; do not edge-cache this index.
             self.put_json(key, {"bots": rows}, public=False)
+        else:
+            self.avoided_class_a["deletedIndex"] += 1
 
         url = self.public_url(key)
         if not url:

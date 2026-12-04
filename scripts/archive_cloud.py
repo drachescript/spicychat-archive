@@ -925,6 +925,7 @@ def run() -> int:
     flush_rich_field_index(store)
     flush_site_indexes(store)
     store.flush_usage(force=True)
+    print("R2 redundant PUTs avoided: " + json.dumps(getattr(store, "avoided_class_a", {}), sort_keys=True), flush=True)
     usage = store.storage_usage()
     print(
         f"R2 usage: {usage.get('totalBytes', 0):,}/{store.hard_limit_bytes:,} bytes "

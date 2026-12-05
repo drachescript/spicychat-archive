@@ -38,8 +38,31 @@
     "lastSuccessAt": "2026-12-04T17:35:34.232362Z",
     "status": "observed"
   },
+  "apiVersionObservations": [
+    {
+      "classification": "observed-passive-aggregate",
+      "contract": "spicychat-api-version-observations-v1",
+      "eligibleResponses": 1826,
+      "headerBearingResponses": 1826,
+      "headerName": "x-api-version",
+      "method": "POST",
+      "observedFrom": "2026-12-03T21:41:14.731Z",
+      "observedTo": "2026-12-04T20:37:24.056Z",
+      "producer": "inspector",
+      "producerVersion": "0.1.25",
+      "reportDate": "2026-12-05",
+      "routeTemplate": "/chat",
+      "schemaVersion": 1,
+      "scope": "native-generation-responses",
+      "versionCounts": {
+        "4.13.5": 177,
+        "4.13.6": 1426,
+        "4.13.7": 223
+      }
+    }
+  ],
   "currentObservedVersion": "4.13.8",
-  "lastCheckAt": "2026-12-05T03:09:35.348771Z",
+  "lastCheckAt": "2026-12-05T12:40:39.629861Z",
   "lastCheckStatus": "http-meta-confirmed",
   "schemaVersion": 1,
   "versions": {
@@ -1208,6 +1231,14 @@
       },
       "completeness": "incomplete",
       "firstObservedAt": "2026-12-04T21:14:46.370592Z",
+      "frontendReferences": [
+        {
+          "classification": "observed-saved-html-meta",
+          "evidence": "Reviewed saved rendered chat HTML explicitly contains native app-version 4.13.7. Inspector 0.1.25 and QoL 0.3.15 markers are present; not a pristine native-only DOM. Exact capture timestamp is not independently established.",
+          "observedAt": null,
+          "reportDate": "2026-12-05"
+        }
+      ],
       "lastCaptureAttemptAt": "2026-12-04T21:14:46.370592Z",
       "lastObservedAt": "2026-12-04T21:14:46.370592Z",
       "pages": {
@@ -1389,15 +1420,7 @@
         }
       },
       "releaseNotes": [],
-      "version": "4.13.7",
-      "frontendReferences": [
-        {
-          "classification": "observed-saved-html-meta",
-          "reportDate": "2026-12-05",
-          "observedAt": null,
-          "evidence": "Reviewed saved rendered chat HTML explicitly contains native app-version 4.13.7. Inspector 0.1.25 and QoL 0.3.15 markers are present; not a pristine native-only DOM. Exact capture timestamp is not independently established."
-        }
-      ]
+      "version": "4.13.7"
     },
     "4.13.8": {
       "apiEvidence": [],
@@ -1787,10 +1810,16 @@
           "status": "hashed"
         },
         "https://spicychat.ai/assets/useToast-DGw8OlDR.js": {
-          "status": "pending"
+          "bytes": 855,
+          "observedAt": "2026-12-05T12:40:39.629861Z",
+          "sha256": "d1fa22e64bf7f9e00b6f63f60cc3967584d60294506339a854a17fdb6ad24da7",
+          "status": "hashed"
         },
         "https://spicychat.ai/assets/utils-DfPSnqGj.js": {
-          "status": "pending"
+          "bytes": 153461,
+          "observedAt": "2026-12-05T12:40:39.629861Z",
+          "sha256": "681a0eab212137a86ec6576e03f23d61e40737b43dc1b43229e64222565488f5",
+          "status": "hashed"
         }
       },
       "comparison": {
@@ -1931,10 +1960,48 @@
         },
         "previousVersion": "4.13.7"
       },
-      "completeness": "incomplete",
+      "completeness": "complete",
       "firstObservedAt": "2026-12-05T03:09:35.348771Z",
-      "lastCaptureAttemptAt": "2026-12-05T03:09:35.348771Z",
-      "lastObservedAt": "2026-12-05T03:09:35.348771Z",
+      "guestPages": {
+        "home": {
+          "attemptedAt": "2026-12-05T12:41:05.522931Z",
+          "blockedRequests": 4,
+          "counts": {
+            "body": 1,
+            "div": 3,
+            "head": 1,
+            "html": 1,
+            "role:main": 1,
+            "role:status": 1,
+            "span": 1
+          },
+          "coverage": "restricted-public-structure-only",
+          "method": "restricted-guest-browser",
+          "observedAt": "2026-12-05T12:41:05.522931Z",
+          "status": "shell-only",
+          "structureSha256": "d0bdf4653f580ba7f3f42c7043fcf45edb2d57fd2ade2f72181506fa99323cf4"
+        },
+        "recommendations": {
+          "attemptedAt": "2026-12-05T12:41:07.664606Z",
+          "blockedRequests": 4,
+          "counts": {
+            "body": 1,
+            "div": 3,
+            "head": 1,
+            "html": 1,
+            "role:main": 1,
+            "role:status": 1,
+            "span": 1
+          },
+          "coverage": "restricted-public-structure-only",
+          "method": "restricted-guest-browser",
+          "observedAt": "2026-12-05T12:41:07.664606Z",
+          "status": "shell-only",
+          "structureSha256": "d0bdf4653f580ba7f3f42c7043fcf45edb2d57fd2ade2f72181506fa99323cf4"
+        }
+      },
+      "lastCaptureAttemptAt": "2026-12-05T12:40:39.629861Z",
+      "lastObservedAt": "2026-12-05T12:40:39.629861Z",
       "pages": {
         "home": {
           "assetRefs": [
@@ -2116,28 +2183,5 @@
       "releaseNotes": [],
       "version": "4.13.8"
     }
-  },
-  "apiVersionObservations": [
-    {
-      "contract": "spicychat-api-version-observations-v1",
-      "schemaVersion": 1,
-      "producer": "inspector",
-      "producerVersion": "0.1.25",
-      "classification": "observed-passive-aggregate",
-      "reportDate": "2026-12-05",
-      "observedFrom": "2026-12-03T21:41:14.731Z",
-      "observedTo": "2026-12-04T20:37:24.056Z",
-      "scope": "native-generation-responses",
-      "method": "POST",
-      "routeTemplate": "/chat",
-      "headerName": "x-api-version",
-      "eligibleResponses": 1826,
-      "headerBearingResponses": 1826,
-      "versionCounts": {
-        "4.13.5": 177,
-        "4.13.6": 1426,
-        "4.13.7": 223
-      }
-    }
-  ]
+  }
 }

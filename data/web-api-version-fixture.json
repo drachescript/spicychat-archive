@@ -1,0 +1,20 @@
+{
+  "contract": "spicychat-api-version-observations-v1",
+  "schemaVersion": 1,
+  "producer": "inspector",
+  "producerVersion": null,
+  "classification": "observed-passive-aggregate",
+  "reportDate": "2026-01-01",
+  "observedFrom": "2026-01-01T10:00:00Z",
+  "observedTo": "2026-01-01T10:05:00Z",
+  "scope": "native-generation-responses",
+  "method": "POST",
+  "routeTemplate": "/chat",
+  "headerName": "x-api-version",
+  "eligibleResponses": 6,
+  "headerBearingResponses": 5,
+  "versionCounts": {
+    "1.2.3": 2,
+    "1.2.4": 3
+  }
+}

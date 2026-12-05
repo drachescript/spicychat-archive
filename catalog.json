@@ -1392,10 +1392,10 @@
       "version": "4.13.7",
       "frontendReferences": [
         {
-          "classification": "owner-reported-saved-html-meta",
+          "classification": "observed-saved-html-meta",
           "reportDate": "2026-12-05",
           "observedAt": null,
-          "evidence": "Saved rendered chat HTML reportedly contains native app-version 4.13.7; source file not independently accessible in this review."
+          "evidence": "Reviewed saved rendered chat HTML explicitly contains native app-version 4.13.7. Inspector 0.1.25 and QoL 0.3.15 markers are present; not a pristine native-only DOM. Exact capture timestamp is not independently established."
         }
       ]
     },
@@ -2122,16 +2122,16 @@
       "contract": "spicychat-api-version-observations-v1",
       "schemaVersion": 1,
       "producer": "inspector",
-      "producerVersion": null,
-      "classification": "owner-reported-aggregate",
+      "producerVersion": "0.1.25",
+      "classification": "observed-passive-aggregate",
       "reportDate": "2026-12-05",
-      "observedFrom": null,
-      "observedTo": null,
+      "observedFrom": "2026-12-03T21:41:14.731Z",
+      "observedTo": "2026-12-04T20:37:24.056Z",
       "scope": "native-generation-responses",
-      "method": null,
-      "routeTemplate": null,
-      "headerName": null,
-      "eligibleResponses": null,
+      "method": "POST",
+      "routeTemplate": "/chat",
+      "headerName": "x-api-version",
+      "eligibleResponses": 1826,
       "headerBearingResponses": 1826,
       "versionCounts": {
         "4.13.5": 177,

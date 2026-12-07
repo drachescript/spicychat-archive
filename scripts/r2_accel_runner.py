@@ -270,9 +270,10 @@ def main() -> int:
 
     # Apply reduced caps AFTER any manual/catch-up profile so it cannot bypass them.
     if target_name == "archive":
-        from quota_maintenance import apply
+        from quota_maintenance import apply, fresh_status
         configured_load = legacy.load_config
-        legacy.load_config = lambda: apply(configured_load())
+        pacing_status = fresh_status()
+        legacy.load_config = lambda: apply(configured_load(), status=pacing_status)
 
     old_argv = sys.argv[:]
     code = 0

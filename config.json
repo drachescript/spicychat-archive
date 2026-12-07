@@ -93,7 +93,19 @@
     },
     "maintenance_window": {
       "until": "2026-12-28T00:00:00Z",
-      "reason": "Preserve Class A headroom following high coverage recovery; resume normal schedules after configured billing reset subject to fresh guard."
+      "reason": "Use available Class A headroom for paced useful maintenance toward 900,000 by reset; retain hard guard and suspend deep campaigns.",
+      "class_a_pacing": {
+        "anchor_at": "2026-12-06T21:10:28Z",
+        "anchor_class_a": 707156,
+        "month_start": "2026-11-28T00:00:00Z",
+        "target_class_a": 900000,
+        "max_verification_per_run": 4000,
+        "max_latest_pages": 12,
+        "lead_hours": 16,
+        "max_planned_ops_per_run": 9500,
+        "base_reserve_ops": 1500,
+        "estimated_ops_per_extra_verification": 2
+      }
     }
   },
   "listings": {

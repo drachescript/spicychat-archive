@@ -1,26 +1,71 @@
-"""Temporary, fail-closed maintenance policy; hard R2 guard remains authoritative."""
-from datetime import datetime, timezone
+"""Temporary maintenance and conservative Class A pacing; hard guard is authoritative."""
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 import json
+import os
 
 ROOT=Path(__file__).resolve().parents[1]
+
+def stamp(value):
+    d=datetime.fromisoformat(value.replace("Z","+00:00"))
+    if d.tzinfo is None:raise ValueError("timezone required")
+    return d
+
 def active(config, now=None):
     policy=(config.get("storage") or {}).get("maintenance_window")
     if not policy:return False
     try:
-        end=datetime.fromisoformat(policy["until"].replace("Z","+00:00"))
-        if end.tzinfo is None:return True
-        return (now or datetime.now(timezone.utc))<end
+        return (now or datetime.now(timezone.utc))<stamp(policy["until"])
     except (TypeError,ValueError,KeyError,AttributeError):
         return True
 
-def apply(config, now=None):
+def fresh_status():
+    # Only a workflow explicitly passing its just-checked guard output may
+    # authorize the higher budgets. Manual/local invocations stay conservative.
+    path=os.environ.get("SPICYCHAT_ARCHIVE_MAINTENANCE_STATUS")
+    if not path:return None
+    try:return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError,ValueError,TypeError):return None
+
+def paced_caps(config,status,now):
+    base=(4,100,50)
+    try:
+        storage=config["storage"]; policy=storage["maintenance_window"]; p=policy["class_a_pacing"]
+        end=stamp(policy["until"]); anchor=stamp(p["anchor_at"])
+        checked=stamp(status["checkedAt"])
+        if not anchor<=now<end or not timedelta(0)<=now-checked<=timedelta(hours=2):return base
+        if status["monthStart"]!=p["month_start"] or status["selectedMode"]!="r2" or status["r2ReadAllowed"] is not True or status.get("reasonCodes"):return base
+        usage=status["usage"]
+        a,b,stored=(usage[k] for k in ("classA","classB","storageBytes"))
+        if any(type(x) is not int or x<0 for x in (a,b,stored)):return base
+        guard=storage["quota_guard"]
+        start=p["anchor_class_a"];target=p["target_class_a"];pause=guard["class_a_pause"]
+        if not 0<=start<=a or not start<target<=pause-50000:return base
+        if b>=guard["class_b_pause"]-50000 or stored>=guard["storage_pause_bytes"]-100000000:return base
+        # Allow a bounded lead so sparse/delayed scheduled runs can catch up.
+        # If actual spending is above the trajectory, revert to basic upkeep.
+        fraction=min(1,(now+timedelta(hours=p["lead_hours"])-anchor).total_seconds()/(end-anchor).total_seconds())
+        ceiling=int(start+(target-start)*fraction)
+        room=max(0,min(p["max_planned_ops_per_run"],ceiling-a,pause-a-guard["class_a_reserve_per_run"]))
+        extra=max(0,(room-p["base_reserve_ops"])//p["estimated_ops_per_extra_verification"])
+        verification=min(p["max_verification_per_run"],100+extra)
+        pages=min(p["max_latest_pages"],4+extra//300)
+        return max(4,pages),max(100,verification),min(1000,max(50,verification//4))
+    except (KeyError,TypeError,ValueError,AttributeError,OverflowError,ZeroDivisionError):
+        return base
+
+def apply(config, now=None, status=None):
+    now=now or datetime.now(timezone.utc)
     if active(config,now):
         crawler=config.setdefault("crawler",{})
         crawler["quota_maintenance_active"]=True
-        for key,cap in {"latest_max_pages":4,"maintenance_verification_budget":100,"maintenance_priority_budget":50,
-                        "missing_verification_budget":50,"enrichment_budget":50,"explore_pages_per_run":50,"explore_pages_max":50}.items():
+        pages,verification,priority=(4,100,50)
+        if crawler.get("scheduled_latest_only") and not crawler.get("verify_missing_only") and not crawler.get("coverage_sweep_only"):
+            pages,verification,priority=paced_caps(config,status,now)
+        for key,cap in {"latest_max_pages":pages,"maintenance_verification_budget":verification,"maintenance_priority_budget":priority,
+                        "missing_verification_budget":50,"enrichment_budget":min(200,verification),"explore_pages_per_run":50,"explore_pages_max":50}.items():
             crawler[key]=min(int(crawler.get(key) or cap),cap)
+        print(f"Quota maintenance: latest pages={crawler['latest_max_pages']}, rolling checks={crawler['maintenance_verification_budget']}, priority={crawler['maintenance_priority_budget']}",flush=True)
     return config
 
 if __name__=="__main__":

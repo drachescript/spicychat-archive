@@ -139,3 +139,27 @@ class InspectorSuppliedFixtureTests(unittest.TestCase):
             for timing in (c["responseDurationMs"],c["durationByTransport"]["fetch"]):
                 timing.update({k:1.23456 for k in draft.STATS})
         with self.assertRaisesRegex(ValueError,"millisecond precision"):draft.validate(d)
+
+    def test_v028_final_seven_header_fixtures(self):
+        import base64, gzip, hashlib
+        import web_api_version_import as v1
+        p=Path(__file__).resolve().parent/"fixtures"/"inspector-v028-final-header-expectations.json.gz.b64"
+        raw=gzip.decompress(base64.b64decode(p.read_text().strip(),validate=True))
+        self.assertEqual(hashlib.sha256(raw).hexdigest(),"69c87a6624db330424ba1d5518cb3abb087e0e909d3d96c49877528f04de07d4")
+        rows=json.loads(raw)["cases"]
+        self.assertEqual(len(rows),7)
+        categories=["malformed","malformed","malformed","conflicting","malformed","conflicting","conflicting"]
+        for row,category in zip(rows,categories):
+            with self.subTest(case=row["name"]):
+                d=row["expectedCompanion"]
+                self.assertEqual(d["exporterVersion"],"0.1.28")
+                self.assertEqual(draft.validate(d),d)
+                self.assertEqual(d["coverage"]["eligibleResponses"],1)
+                for quality in d["headerQuality"].values():
+                    self.assertEqual(quality,{k:int(k==category) for k in draft.QUALITY})
+                self.assertIsNone(row["expectedV1"])
+                self.assertEqual(d["versionPairs"],[])
+                self.assertEqual(d["apiVersions"],[])
+                catalog={"schemaVersion":1,"versions":{}}
+                with self.assertRaises(ValueError):v1.add_reviewed_observations(catalog,d)
+                self.assertEqual(catalog,{"schemaVersion":1,"versions":{}})

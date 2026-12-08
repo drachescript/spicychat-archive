@@ -1,3 +1,4 @@
+import {mountCompanionResearch} from "./web-api-companions.js";
 const BASE="https://raw.githubusercontent.com/drachescript/spicychat-archive/web-version-history/";
 const root=document.querySelector("#web-versions");
 const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -27,6 +28,7 @@ function render(data){
   const api=document.createElement("section");api.className="section";root.append(api);
   const reports=Array.isArray(data.apiVersionObservations)?data.apiVersionObservations:[];
   api.innerHTML='<h2>API-reported versions</h2><p class="detail-sub">Independent passive response-header evidence, not frontend builds or release dates. Each report is a separate sample; overlapping reports must not be summed. Percentages use only valid header-bearing responses.</p>'+(reports.length?reports.slice().sort((a,b)=>String(b.reportDate).localeCompare(String(a.reportDate))).map(r=>'<h3>Report date: '+esc(r.reportDate)+'</h3><p>'+esc(r.classification)+' · '+esc(r.producer)+' · '+esc(r.scope)+'</p><p>Observation interval: '+esc(r.observedFrom)+' — '+esc(r.observedTo)+' · Header: '+esc(r.headerName??"Not supplied")+' · Eligible responses: '+esc(r.eligibleResponses??"Unknown")+' · Header-bearing: '+esc(r.headerBearingResponses)+'</p>'+table(["API-reported version","Responses","Share"],Object.entries(r.versionCounts||{}).filter(([v,n])=>version(v)&&Number.isSafeInteger(n)&&n>0).sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true})).map(([v,n])=>[esc(v),esc(n.toLocaleString()),esc(Number.isSafeInteger(r.headerBearingResponses)&&r.headerBearingResponses>0?(100*n/r.headerBearingResponses).toFixed(2)+"%":"—")]))).join(""):"<p>No API-version reports recorded yet.</p>");
+  mountCompanionResearch(root,data);
   const release=document.createElement("section");release.className="section";root.append(release);
   const candidates=Object.values(data.announcementDiscovery?.candidates||{});
   release.innerHTML="<h2>Public announcement history</h2><p>Dates and links are not automatically associated with a native web version. Discovered blog links are candidates, not verified release notes.</p>"+table(["Official blog candidate","First observed","Last observed"],candidates.map(e=>[esc(e.sourceUrl),esc(e.firstObservedAt),esc(e.lastObservedAt)]));

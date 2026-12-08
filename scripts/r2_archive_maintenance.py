@@ -331,6 +331,8 @@ def _maintenance_character_refresh(
     priority = list(dict.fromkeys(run_state.setdefault("priorityEnrichment", [])))
     original_priority = set(priority)
     coverage, positions = [], []
+    coverage_ids = set()
+    recovery_only = bool(crawler.get("coverage_sweep_only") and crawler.get("quota_maintenance_active"))
     indexed_coverage, indexed_positions = [], []
     coverage_state = None
     if crawler.get("coverage_sweep_only"):
@@ -384,8 +386,8 @@ def _maintenance_character_refresh(
     targeted_ids=set(targeted)
     priority=[bid for bid in priority if bid not in targeted_ids]
     regular_room = max(0, min(priority_budget, budget)-len(coverage)-len(targeted))
-    priority_selected = coverage + targeted + priority[:regular_room]
-    remaining_priority = priority[regular_room:]
+    priority_selected = coverage + targeted + ([] if recovery_only else priority[:regular_room])
+    remaining_priority = priority if recovery_only else priority[regular_room:]
     selected_ids = set(priority_selected)
 
     sweep = run_state.setdefault("verificationSweep", {})
@@ -501,9 +503,10 @@ def _maintenance_character_refresh(
             # Even if an immutable discovery fallback has identical content,
             # materialize a confirmed missing standalone object after explicit
             # public native evidence. Never rewrite just for a stale audit.
-            repair = (bot_id in targeted_ids and payload.get("visibility")=="public"
+            repair_ids = targeted_ids | coverage_ids
+            repair = (bot_id in repair_ids and payload.get("visibility")=="public"
                       and (record or {}).get("status",{}).get("current")=="public")
-            if (did_change and bot_id not in targeted_ids) or repair:
+            if (did_change and bot_id not in repair_ids) or repair:
                 legacy.save_bot(record)
                 # Message/rating counters change constantly and are still worth
                 # archiving, but they should not make the maintenance log claim
@@ -585,6 +588,7 @@ def _maintenance_character_refresh(
             traversed = 0
             while (
                 total
+                and not recovery_only
                 and processed < budget
                 and traversed < total
                 and not out_of_time()

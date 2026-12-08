@@ -24,9 +24,11 @@ def select_missing(order, stored, excluded, cursor, limit, *, eligible=None):
                 break
     return selected, positions
 
-def safe_budget(status, config):
-    from quota_maintenance import active
-    if active(config):return 0
+def safe_budget(status, config, *, automatic=False, now=None):
+    from quota_maintenance import active, recovery_budget
+    now=now or datetime.now(timezone.utc)
+    if active(config,now):
+        return recovery_budget(config,status,now) if automatic else 0
     usage = status.get("usage") or {}
     guard = (config.get("storage") or {}).get("quota_guard") or {}
     if status.get("selectedMode") != "r2" or not status.get("r2ReadAllowed"):
@@ -54,7 +56,7 @@ def valid_breakdown(report):
             and data[keys[2]] + data[keys[3]] == report.get("indexedWithoutStoredFile")
             and data[keys[4]] <= report["storedBotFileIds"])
 
-def automatic_coverage_decision(audit, last_run_at, now):
+def automatic_coverage_decision(audit, last_run_at, now, *, min_candidates=5000):
     """Fail closed for stale/invalid coverage. No public-count arithmetic."""
     if not isinstance(audit,dict) or audit.get("complete") is not True or audit.get("readOnly") is not True or not valid_breakdown(audit):
         return False, "missing or invalid verified coverage"
@@ -67,8 +69,8 @@ def automatic_coverage_decision(audit, last_run_at, now):
     checked=stamp(audit.get("generatedAt"))
     if checked is None or not timedelta(0)<=now-checked<=timedelta(hours=48):
         return False,"verified coverage is stale"
-    if audit["availabilityBreakdown"]["observedMissingNotConfirmedUnavailable"]<5000:
-        return False,"fewer than 5,000 remaining candidates"
+    if audit["availabilityBreakdown"]["observedMissingNotConfirmedUnavailable"]<min_candidates:
+        return False,f"fewer than {min_candidates:,} remaining candidates"
     last=stamp(last_run_at)
     if last_run_at and (last is None or now-last<timedelta(hours=12)):
         return False,"coverage cooldown"

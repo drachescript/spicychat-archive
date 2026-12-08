@@ -76,18 +76,22 @@ jobs:
           sys.path.insert(0,"scripts")
           from coverage_sweep import safe_budget, automatic_coverage_decision
           from datetime import datetime, timezone
+          from quota_maintenance import active
           config=json.loads(Path("config.json").read_text())
-          budget=safe_budget(json.loads(Path("data/r2-usage.json").read_text()),config)
           automatic=os.environ.get("AUTO_COVERAGE")=="true"
-          if automatic and budget >= 500:
+          now=datetime.now(timezone.utc)
+          maintenance=active(config,now)
+          minimum=101 if maintenance else 500
+          budget=safe_budget(json.loads(Path("data/r2-usage.json").read_text()),config,automatic=automatic,now=now)
+          if automatic and budget >= minimum:
               from storage_r2 import R2ArchiveStore
               store=R2ArchiveStore(config)
               state=store.load_state()
               audit=store.get_json(store.key("indexes","discovery-id-audit.json"),None)
-              allowed,reason=automatic_coverage_decision(audit,(state.get("coverageSweep") or {}).get("lastRunAt"),datetime.now(timezone.utc))
+              allowed,reason=automatic_coverage_decision(audit,(state.get("coverageSweep") or {}).get("lastRunAt"),now,min_candidates=101 if maintenance else 5000)
               print("Automatic coverage: "+reason)
               budget=min(budget,20000) if allowed else 0
-          if budget < 500:
+          if budget < minimum:
               if not automatic:
                   raise SystemExit("Insufficient safe quota for another detailed sweep batch; stopping campaign.")
               budget=0
@@ -100,6 +104,7 @@ jobs:
         if: steps.guard.outputs.mode == 'r2' && steps.guard.outputs.budget != '0'
         env:
           SPICYCHAT_ARCHIVE_COVERAGE_BUDGET: ${{ steps.guard.outputs.budget }}
+          SPICYCHAT_ARCHIVE_MAINTENANCE_STATUS: data/r2-usage.json
         run: python scripts/r2_accel_runner.py archive --summary-file "$RUNNER_TEMP/archive-summary.md"
       - name: Publish batch feed
         if: always() && steps.crawl.outcome == 'success'

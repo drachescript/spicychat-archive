@@ -25,3 +25,21 @@ class ApiVersionTests(TestCase):
         for bad in ({"rawHeaders":{}},{"messageUuid":"private"},{"versionCounts":{"1.2.3":4}},{"headerBearingResponses":True},{"eligibleResponses":4},{"observedTo":"2025-01-01T10:00:00Z"},{"headerName":"authorization"},{"routeTemplate":"/chat/private"},{"versionCounts":{"private":5}},{"observedTo":None},{"producerVersion":"private"}):
             with self.subTest(bad=bad):
                 with self.assertRaises(ValueError):imp.validate(d|bad)
+
+    def test_draft_companion_cannot_enter_v1_history(self):
+        catalog={"schemaVersion":1,"versions":{},"currentObservedVersion":None}
+        original=copy.deepcopy(catalog)
+        draft=self.fixture()|{"contract":"spicychat-api-version-research-companion-draft-v1"}
+        with self.assertRaises(ValueError):
+            imp.add_reviewed_observations(catalog,draft)
+        self.assertEqual(catalog,original)
+        with self.assertRaises(ValueError):
+            imp.add_reviewed_observations(catalog,self.fixture()|{"durationStats":{}})
+        self.assertEqual(catalog,original)
+
+    def test_unknown_producer_preserved_in_reviewed_history(self):
+        doc=self.fixture()|{"producerVersion":None}
+        catalog={"schemaVersion":1,"versions":{}}
+        imp.add_reviewed_observations(catalog,doc)
+        self.assertIsNone(catalog["apiVersionObservations"][0]["producerVersion"])
+        self.assertEqual(catalog["versions"],{})

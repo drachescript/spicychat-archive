@@ -81,6 +81,402 @@
       }
     }
   ],
+  "apiVersionResearchCompanions": [
+    {
+      "apiVersions": [
+        {
+          "apiVersion": "4.13.10",
+          "durationByTransport": {
+            "xhr": {
+              "conflictingCount": 0,
+              "maximum": 14462.3,
+              "median": 9217.95,
+              "minimum": 2569.5,
+              "p90": 13672.5,
+              "p95": 14043,
+              "p99": 14462.3,
+              "responseCount": 42,
+              "sampleCount": 42,
+              "unavailableCount": 0
+            }
+          },
+          "firstObservedAt": "2026-12-07T22:57:15.184Z",
+          "httpStatusCounts": {
+            "200": 42
+          },
+          "lastObservedAt": "2026-12-08T00:24:44.097Z",
+          "responseCount": 42,
+          "responseDurationMs": {
+            "conflictingCount": 0,
+            "maximum": 14462.3,
+            "median": 9217.95,
+            "minimum": 2569.5,
+            "p90": 13672.5,
+            "p95": 14043,
+            "p99": 14462.3,
+            "sampleCount": 42,
+            "unavailableCount": 0
+          }
+        },
+        {
+          "apiVersion": "4.13.8",
+          "durationByTransport": {
+            "xhr": {
+              "conflictingCount": 0,
+              "maximum": 25269.8,
+              "median": 8434.7,
+              "minimum": 2775.1,
+              "p90": 15443.9,
+              "p95": 16239.6,
+              "p99": 19145.8,
+              "responseCount": 153,
+              "sampleCount": 153,
+              "unavailableCount": 0
+            }
+          },
+          "firstObservedAt": "2026-12-05T12:12:41.030Z",
+          "httpStatusCounts": {
+            "200": 153
+          },
+          "lastObservedAt": "2026-12-05T20:17:02.351Z",
+          "responseCount": 153,
+          "responseDurationMs": {
+            "conflictingCount": 0,
+            "maximum": 25269.8,
+            "median": 8434.7,
+            "minimum": 2775.1,
+            "p90": 15443.9,
+            "p95": 16239.6,
+            "p99": 19145.8,
+            "sampleCount": 153,
+            "unavailableCount": 0
+          }
+        },
+        {
+          "apiVersion": "4.13.9",
+          "durationByTransport": {
+            "xhr": {
+              "conflictingCount": 0,
+              "maximum": 20211.7,
+              "median": 13503.8,
+              "minimum": 2849.6,
+              "p90": 18418.5,
+              "p95": 20211.7,
+              "p99": 20211.7,
+              "responseCount": 18,
+              "sampleCount": 18,
+              "unavailableCount": 0
+            }
+          },
+          "firstObservedAt": "2026-12-06T23:53:52.948Z",
+          "httpStatusCounts": {
+            "200": 18
+          },
+          "lastObservedAt": "2026-12-07T04:18:07.963Z",
+          "responseCount": 18,
+          "responseDurationMs": {
+            "conflictingCount": 0,
+            "maximum": 20211.7,
+            "median": 13503.8,
+            "minimum": 2849.6,
+            "p90": 18418.5,
+            "p95": 20211.7,
+            "p99": 20211.7,
+            "sampleCount": 18,
+            "unavailableCount": 0
+          }
+        }
+      ],
+      "classification": "observed-passive-aggregate",
+      "contract": "spicychat-api-version-research-companion-v1",
+      "contractStatus": "finalized",
+      "coverage": {
+        "ambiguousIdentityGroups": 0,
+        "ambiguousRequestStartResponses": 0,
+        "duplicateRepresentations": 0,
+        "eligibleResponses": 213,
+        "excludedAmbiguousRows": 0,
+        "excludedNoHttpStatus": 0,
+        "excludedNoObservationTime": 0,
+        "excludedUnidentified": 0,
+        "knownProducerResponses": 0,
+        "producerVersionCounts": {},
+        "routeResponseRows": 213,
+        "scannedNetworkRows": 2899,
+        "unknownProducerResponses": 213
+      },
+      "coveragePolicy": "Retained observations only; bounds are not deployment times or continuous coverage. Missing means missing from a retained available map; unavailable is not missing. No frontend DOM version inference. Overlapping reports are not additive.",
+      "durationPolicy": {
+        "fetch": "request start to response headers",
+        "median": "middle-or-mean-of-two",
+        "percentiles": "nearest-rank",
+        "unit": "ms",
+        "xhr": "request start to loadend observation (may include response processing)"
+      },
+      "exporterVersion": null,
+      "headerQuality": {
+        "requestAppVersion": {
+          "conflicting": 0,
+          "malformed": 0,
+          "missing": 0,
+          "unavailable": 0,
+          "valid": 213
+        },
+        "responseApiVersion": {
+          "conflicting": 0,
+          "malformed": 0,
+          "missing": 0,
+          "unavailable": 0,
+          "valid": 213
+        }
+      },
+      "method": "POST",
+      "observedFrom": "2026-12-05T12:12:41.030Z",
+      "observedTo": "2026-12-08T00:24:44.097Z",
+      "overall": {
+        "durationByTransport": {
+          "xhr": {
+            "conflictingCount": 0,
+            "maximum": 25269.8,
+            "median": 9054.3,
+            "minimum": 2569.5,
+            "p90": 15443.9,
+            "p95": 16633.4,
+            "p99": 19145.8,
+            "responseCount": 213,
+            "sampleCount": 213,
+            "unavailableCount": 0
+          }
+        },
+        "firstObservedAt": "2026-12-05T12:12:41.030Z",
+        "httpStatusCounts": {
+          "200": 213
+        },
+        "lastObservedAt": "2026-12-08T00:24:44.097Z",
+        "responseCount": 213,
+        "responseDurationMs": {
+          "conflictingCount": 0,
+          "maximum": 25269.8,
+          "median": 9054.3,
+          "minimum": 2569.5,
+          "p90": 15443.9,
+          "p95": 16633.4,
+          "p99": 19145.8,
+          "sampleCount": 213,
+          "unavailableCount": 0
+        }
+      },
+      "pairCoverage": {
+        "differentVersionResponses": 60,
+        "equalVersionResponses": 153,
+        "pairedResponses": 213,
+        "unpairedResponses": 0
+      },
+      "producer": "inspector",
+      "producerVersion": null,
+      "reportDate": "2026-12-08",
+      "routeTemplate": "/chat",
+      "schemaVersion": 1,
+      "scope": "native-generation-responses",
+      "versionPairs": [
+        {
+          "requestAppVersion": "4.13.8",
+          "responseApiVersion": "4.13.10",
+          "responseCount": 42
+        },
+        {
+          "requestAppVersion": "4.13.8",
+          "responseApiVersion": "4.13.8",
+          "responseCount": 153
+        },
+        {
+          "requestAppVersion": "4.13.8",
+          "responseApiVersion": "4.13.9",
+          "responseCount": 18
+        }
+      ]
+    },
+    {
+      "apiVersions": [
+        {
+          "apiVersion": "4.13.10",
+          "durationByTransport": {
+            "xhr": {
+              "conflictingCount": 0,
+              "maximum": 10458.6,
+              "median": 3059.3,
+              "minimum": 161.7,
+              "p90": 4145.2,
+              "p95": 4662.8,
+              "p99": 5849.7,
+              "responseCount": 2015,
+              "sampleCount": 2015,
+              "unavailableCount": 0
+            }
+          },
+          "firstObservedAt": "2026-12-07T15:56:07.477Z",
+          "httpStatusCounts": {
+            "200": 2004,
+            "429": 11
+          },
+          "lastObservedAt": "2026-12-08T16:27:18.577Z",
+          "responseCount": 2015,
+          "responseDurationMs": {
+            "conflictingCount": 0,
+            "maximum": 10458.6,
+            "median": 3059.3,
+            "minimum": 161.7,
+            "p90": 4145.2,
+            "p95": 4662.8,
+            "p99": 5849.7,
+            "sampleCount": 2015,
+            "unavailableCount": 0
+          }
+        },
+        {
+          "apiVersion": "4.14.0",
+          "durationByTransport": {
+            "xhr": {
+              "conflictingCount": 0,
+              "maximum": 6659.1,
+              "median": 3057.1,
+              "minimum": 389.6,
+              "p90": 4019.9,
+              "p95": 4446.3,
+              "p99": 5130.3,
+              "responseCount": 649,
+              "sampleCount": 649,
+              "unavailableCount": 0
+            }
+          },
+          "firstObservedAt": "2026-12-08T16:24:01.772Z",
+          "httpStatusCounts": {
+            "200": 648,
+            "429": 1
+          },
+          "lastObservedAt": "2026-12-08T17:57:19.487Z",
+          "responseCount": 649,
+          "responseDurationMs": {
+            "conflictingCount": 0,
+            "maximum": 6659.1,
+            "median": 3057.1,
+            "minimum": 389.6,
+            "p90": 4019.9,
+            "p95": 4446.3,
+            "p99": 5130.3,
+            "sampleCount": 649,
+            "unavailableCount": 0
+          }
+        }
+      ],
+      "classification": "observed-passive-aggregate",
+      "contract": "spicychat-api-version-research-companion-v1",
+      "contractStatus": "finalized",
+      "coverage": {
+        "ambiguousIdentityGroups": 0,
+        "ambiguousRequestStartResponses": 0,
+        "duplicateRepresentations": 0,
+        "eligibleResponses": 2664,
+        "excludedAmbiguousRows": 0,
+        "excludedNoHttpStatus": 0,
+        "excludedNoObservationTime": 0,
+        "excludedUnidentified": 0,
+        "knownProducerResponses": 394,
+        "producerVersionCounts": {
+          "0.1.28": 394
+        },
+        "routeResponseRows": 2664,
+        "scannedNetworkRows": 4908,
+        "unknownProducerResponses": 2270
+      },
+      "coveragePolicy": "Retained observations only; bounds are not deployment times or continuous coverage. Missing means missing from a retained available map; unavailable is not missing. No frontend DOM version inference. Overlapping reports are not additive.",
+      "durationPolicy": {
+        "fetch": "request start to response headers",
+        "median": "middle-or-mean-of-two",
+        "percentiles": "nearest-rank",
+        "unit": "ms",
+        "xhr": "request start to loadend observation (may include response processing)"
+      },
+      "exporterVersion": null,
+      "headerQuality": {
+        "requestAppVersion": {
+          "conflicting": 0,
+          "malformed": 0,
+          "missing": 0,
+          "unavailable": 0,
+          "valid": 2664
+        },
+        "responseApiVersion": {
+          "conflicting": 0,
+          "malformed": 0,
+          "missing": 0,
+          "unavailable": 0,
+          "valid": 2664
+        }
+      },
+      "method": "POST",
+      "observedFrom": "2026-12-07T15:56:07.477Z",
+      "observedTo": "2026-12-08T17:57:19.487Z",
+      "overall": {
+        "durationByTransport": {
+          "xhr": {
+            "conflictingCount": 0,
+            "maximum": 10458.6,
+            "median": 3059.2,
+            "minimum": 161.7,
+            "p90": 4113.3,
+            "p95": 4628.1,
+            "p99": 5638.9,
+            "responseCount": 2664,
+            "sampleCount": 2664,
+            "unavailableCount": 0
+          }
+        },
+        "firstObservedAt": "2026-12-07T15:56:07.477Z",
+        "httpStatusCounts": {
+          "200": 2652,
+          "429": 12
+        },
+        "lastObservedAt": "2026-12-08T17:57:19.487Z",
+        "responseCount": 2664,
+        "responseDurationMs": {
+          "conflictingCount": 0,
+          "maximum": 10458.6,
+          "median": 3059.2,
+          "minimum": 161.7,
+          "p90": 4113.3,
+          "p95": 4628.1,
+          "p99": 5638.9,
+          "sampleCount": 2664,
+          "unavailableCount": 0
+        }
+      },
+      "pairCoverage": {
+        "differentVersionResponses": 2664,
+        "equalVersionResponses": 0,
+        "pairedResponses": 2664,
+        "unpairedResponses": 0
+      },
+      "producer": "inspector",
+      "producerVersion": null,
+      "reportDate": "2026-12-08",
+      "routeTemplate": "/chat",
+      "schemaVersion": 1,
+      "scope": "native-generation-responses",
+      "versionPairs": [
+        {
+          "requestAppVersion": "4.13.8",
+          "responseApiVersion": "4.13.10",
+          "responseCount": 2015
+        },
+        {
+          "requestAppVersion": "4.13.8",
+          "responseApiVersion": "4.14.0",
+          "responseCount": 649
+        }
+      ]
+    }
+  ],
   "currentObservedVersion": "4.13.8",
   "lastCheckAt": "2026-12-08T16:00:06.475026Z",
   "lastCheckStatus": "http-meta-confirmed",

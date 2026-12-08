@@ -2,6 +2,7 @@
 """Local proposal validation only. Deliberately no import or publication action."""
 import argparse
 from collections import Counter
+from decimal import Decimal
 import json
 import math
 from pathlib import Path
@@ -70,6 +71,7 @@ def timing(obj, total, field, extra=()):
     else:
         need(all(type(x) in (int,float) and 0 <= x <= 86_400_000 and math.isfinite(x) for x in vals), field + " numeric bounds")
         need(vals == sorted(vals), field + " monotonic statistics")
+        need(all(Decimal(str(x))*1000 == (Decimal(str(x))*1000).to_integral_value() for x in vals), field + " millisecond precision")
         if ns[0] == 1:
             need(vals[0] == vals[-1], field + " one sample")
     return ns

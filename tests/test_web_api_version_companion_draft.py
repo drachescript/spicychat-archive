@@ -74,3 +74,36 @@ class DraftTests(unittest.TestCase):
             for raw in ('{"x":1,"x":2}', '{"x":NaN}'," "*(draft.MAX_BYTES+1)):
                 p.write_text(raw)
                 with self.assertRaises(ValueError):draft.load(p)
+
+class InspectorSuppliedFixtureTests(unittest.TestCase):
+    def test_all_nine_exact_inspector_aggregate_expectations(self):
+        import base64, gzip, hashlib
+        import web_api_version_import as v1
+        p=Path(__file__).resolve().parent/"fixtures"/"inspector-v028-aggregate-expectations.json.gz.b64"
+        raw=gzip.decompress(base64.b64decode(p.read_text().strip(),validate=True))
+        self.assertEqual(hashlib.sha256(raw).hexdigest(),"c225637dd0e6d15636f70450079d4601b2654607658b66a2d7aded849cc7b4b3")
+        rows=json.loads(raw)["cases"]
+        self.assertEqual(len(rows),9)
+        valid=0
+        for row in rows:
+            with self.subTest(case=row["name"]):
+                d=row["expectedCompanion"]
+                self.assertEqual(draft.validate(d),d)
+                v=row["expectedV1"]
+                if v is None:
+                    self.assertEqual(d["headerQuality"]["responseApiVersion"]["valid"],0)
+                    continue
+                valid+=1
+                self.assertEqual(v1.validate(v),v)
+                self.assertEqual(v["eligibleResponses"],d["coverage"]["eligibleResponses"])
+                self.assertEqual(v["headerBearingResponses"],d["headerQuality"]["responseApiVersion"]["valid"])
+                self.assertEqual(v["versionCounts"],{x["apiVersion"]:x["responseCount"] for x in d["apiVersions"]})
+                self.assertEqual((v["observedFrom"],v["observedTo"]),(d["observedFrom"],d["observedTo"]))
+                catalog={"schemaVersion":1,"versions":{}}
+                v1.add_reviewed_observations(catalog,v)
+                v1.add_reviewed_observations(catalog,v)
+                self.assertEqual(catalog["apiVersionObservations"],[v])
+                self.assertEqual(catalog["versions"],{})
+                with self.assertRaises(ValueError):v1.add_reviewed_observations(catalog,d)
+                self.assertEqual(catalog["apiVersionObservations"],[v])
+        self.assertEqual(valid,8)

@@ -61,28 +61,28 @@
       }
     },
     {
-      "contract": "spicychat-api-version-observations-v1",
-      "schemaVersion": 1,
-      "producer": "inspector",
-      "producerVersion": null,
       "classification": "observed-passive-aggregate",
-      "reportDate": "2026-12-07",
-      "observedFrom": "2026-12-06T11:03:54.086Z",
-      "observedTo": "2026-12-07T12:26:39.352Z",
-      "scope": "native-generation-responses",
-      "method": "POST",
-      "routeTemplate": "/chat",
-      "headerName": "x-api-version",
+      "contract": "spicychat-api-version-observations-v1",
       "eligibleResponses": 2122,
       "headerBearingResponses": 2122,
+      "headerName": "x-api-version",
+      "method": "POST",
+      "observedFrom": "2026-12-06T11:03:54.086Z",
+      "observedTo": "2026-12-07T12:26:39.352Z",
+      "producer": "inspector",
+      "producerVersion": null,
+      "reportDate": "2026-12-07",
+      "routeTemplate": "/chat",
+      "schemaVersion": 1,
+      "scope": "native-generation-responses",
       "versionCounts": {
-        "4.13.9": 994,
-        "4.13.10": 1128
+        "4.13.10": 1128,
+        "4.13.9": 994
       }
     }
   ],
   "currentObservedVersion": "4.13.8",
-  "lastCheckAt": "2026-12-07T14:17:43.641205Z",
+  "lastCheckAt": "2026-12-08T03:51:01.697149Z",
   "lastCheckStatus": "http-meta-confirmed",
   "schemaVersion": 1,
   "versions": {
@@ -1982,6 +1982,14 @@
       },
       "completeness": "complete",
       "firstObservedAt": "2026-12-05T03:09:35.348771Z",
+      "frontendReferences": [
+        {
+          "classification": "observed-saved-html-meta",
+          "evidence": "Reviewed saved rendered chat HTML explicitly contains native app-version 4.13.8. Extension-modified DOM; exact capture timestamp not independently established.",
+          "observedAt": null,
+          "reportDate": "2026-12-07"
+        }
+      ],
       "guestPages": {
         "home": {
           "attemptedAt": "2026-12-05T12:41:05.522931Z",
@@ -2021,7 +2029,7 @@
         }
       },
       "lastCaptureAttemptAt": "2026-12-05T12:40:39.629861Z",
-      "lastObservedAt": "2026-12-07T14:17:43.641205Z",
+      "lastObservedAt": "2026-12-08T03:51:01.697149Z",
       "pages": {
         "home": {
           "assetRefs": [
@@ -2201,15 +2209,7 @@
         }
       },
       "releaseNotes": [],
-      "version": "4.13.8",
-      "frontendReferences": [
-        {
-          "classification": "observed-saved-html-meta",
-          "reportDate": "2026-12-07",
-          "observedAt": null,
-          "evidence": "Reviewed saved rendered chat HTML explicitly contains native app-version 4.13.8. Extension-modified DOM; exact capture timestamp not independently established."
-        }
-      ]
+      "version": "4.13.8"
     }
   }
 }

@@ -23,3 +23,4 @@ class CoverageTests(TestCase):
         r=run(fetch)
         self.assertEqual(calls,list(BUCKETS));self.assertEqual(r["shards"]["00"]["status"],"unavailable")
         self.assertNotIn("rows",r["shards"]["00"])
+        self.assertEqual(r["sampleTotals"],{"shardsMeasured":3,"shardsRequested":4,"rows":15,"compactRows":3})

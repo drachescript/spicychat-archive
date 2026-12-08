@@ -49,6 +49,9 @@ class CoverageSweepTests(unittest.TestCase):
         self.assertFalse(automatic_coverage_decision(row,"2026-11-30T06:00:00Z",now)[0])
         self.assertFalse(automatic_coverage_decision({**row,"generatedAt":"2026-11-26T00:00:00Z"},None,now)[0])
         self.assertFalse(automatic_coverage_decision({},None,now)[0])
+        moderate={**row,"observedWithoutStoredFile":2339,"availabilityBreakdown":{**row["availabilityBreakdown"],"observedMissingNotConfirmedUnavailable":2339}}
+        self.assertFalse(automatic_coverage_decision(moderate,None,now)[0])
+        self.assertTrue(automatic_coverage_decision(moderate,None,now,min_candidates=101)[0])
 
     def test_small_gap_reuses_only_verified_fresh_audit_examples(self):
         from coverage_sweep import small_audit_candidates

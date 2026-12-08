@@ -107,3 +107,35 @@ class InspectorSuppliedFixtureTests(unittest.TestCase):
                 with self.assertRaises(ValueError):v1.add_reviewed_observations(catalog,d)
                 self.assertEqual(catalog["apiVersionObservations"],[v])
         self.assertEqual(valid,8)
+
+    def test_v029_five_duration_fixtures(self):
+        import base64, gzip, hashlib
+        import web_api_version_import as v1
+        p=Path(__file__).resolve().parent/"fixtures"/"inspector-v029-duration-expectations.json.gz.b64"
+        raw=gzip.decompress(base64.b64decode(p.read_text().strip(),validate=True))
+        self.assertEqual(hashlib.sha256(raw).hexdigest(),"e21d524b20f2bef80b5025b363ea5fea9186a73ae21d9939e16b1446ffa75a18")
+        rows=json.loads(raw)["cases"]
+        self.assertEqual(len(rows),5)
+        for row in rows:
+            with self.subTest(case=row["name"]):
+                d=row["expectedCompanion"]
+                self.assertEqual(d["exporterVersion"],"0.1.29")
+                self.assertEqual(draft.validate(d),d)
+                v=row["expectedV1"]
+                self.assertEqual(v1.validate(v),v)
+                self.assertEqual(v["eligibleResponses"],d["coverage"]["eligibleResponses"])
+                self.assertEqual(v["headerBearingResponses"],d["headerQuality"]["responseApiVersion"]["valid"])
+                self.assertEqual(v["versionCounts"],{x["apiVersion"]:x["responseCount"] for x in d["apiVersions"]})
+                self.assertEqual((v["observedFrom"],v["observedTo"]),(d["observedFrom"],d["observedTo"]))
+                catalog={"schemaVersion":1,"versions":{}}
+                v1.add_reviewed_observations(catalog,v)
+                v1.add_reviewed_observations(catalog,v)
+                self.assertEqual(catalog["apiVersionObservations"],[v])
+                with self.assertRaises(ValueError):v1.add_reviewed_observations(catalog,d)
+                self.assertEqual(catalog["apiVersionObservations"],[v])
+    def test_reject_excess_precision_even_when_monotonic(self):
+        d=fixture()
+        for c in (d["overall"],d["apiVersions"][0]):
+            for timing in (c["responseDurationMs"],c["durationByTransport"]["fetch"]):
+                timing.update({k:1.23456 for k in draft.STATS})
+        with self.assertRaisesRegex(ValueError,"millisecond precision"):draft.validate(d)

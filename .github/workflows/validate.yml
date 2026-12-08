@@ -122,6 +122,8 @@ jobs:
           node --test --experimental-default-type=module tests/rulebook-filters.test.mjs tests/rulebook-tags-catalog.test.mjs
           node --check assets/site-shell.js
           node --check assets/web-versions.js
+          node --check assets/web-api-companions.js
+          node --test --experimental-default-type=module tests/web-api-companions.test.mjs
           node --check assets/recovery.js
           node --check assets/recovery-index.js
           node --check assets/archive-coverage.js

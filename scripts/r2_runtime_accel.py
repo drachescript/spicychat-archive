@@ -15,6 +15,8 @@ The accelerators are opt-in. Importing this module alone changes nothing.
 """
 from __future__ import annotations
 
+from archive_takedowns import suppressed, redact
+
 import gzip
 import json
 import threading
@@ -253,6 +255,7 @@ def _async_put_bytes(
 
 
 def _parallel_save_bot(self: R2ArchiveStore, record: dict[str, Any]) -> bool:
+    if suppressed(record.get('id')): return False
     bot_id = str(record["id"]).lower()
     key = self.bot_key(bot_id)
     state = _state(self)

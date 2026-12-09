@@ -1,3 +1,4 @@
+import {isTakenDown} from './takedowns.js';
 import {loadCoverage} from './archive-coverage.js';
 import {botTimestamp,reportedBotTimestamp} from './bot-dates.js';
 import {recordBotView} from './bot-popularity.js';
@@ -596,6 +597,7 @@ async function typesenseMultiSearch(runtime,searches){
       if(!r.ok){last=new Error(`Typesense ${r.status}`);continue;}
       const data=await r.json(),results=Array.isArray(data.results)?data.results:[];
       if(!results.length){last=new Error('Typesense returned no search results');continue;}
+      for(const result of results){if(Array.isArray(result.hits)){const blocked=await Promise.all(result.hits.map(h=>isTakenDown(h?.document?.character_id||h?.document?.id)));result.hits=result.hits.filter((_,i)=>!blocked[i]);}}
       return results;
     }catch(e){last=e;}
   }
@@ -1051,7 +1053,7 @@ function archivedAvatar(record,runtime){
   return '';
 }
 async function botPage(){
-  const id=qs('id');if(!id){app.innerHTML='<div class="error">No bot ID supplied.</div>';return;}
+  const id=qs('id');if(await isTakenDown(id)){app.textContent='This record is unavailable.';return;}if(!id){app.innerHTML='<div class="error">No bot ID supplied.</div>';return;}
   const runtime=await loadRuntime();let record;
   try{record=await loadBotRecord(id,runtime);}catch(e){
     const paused=e?.code==='R2_READ_BUDGET_PAUSED';

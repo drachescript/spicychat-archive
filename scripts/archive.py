@@ -28,6 +28,7 @@ from typing import Any, Iterable
 from urllib.parse import urlparse
 
 import requests
+from archive_takedowns import suppressed
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config.json"
@@ -92,7 +93,7 @@ def normalize_id(doc: dict[str, Any]) -> str | None:
     for key in ("character_id", "id", "characterId", "uuid"):
         value = str(doc.get(key) or "").strip()
         if value:
-            return value.lower()
+            return None if suppressed(value) else value.lower()
     return None
 
 

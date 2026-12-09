@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "worker/**"
+      - ".github/archive-takedowns.json"
       - "scripts/rich_field_index.py"
       - "scripts/site_indexes.py"
       - "scripts/archive_cloud.py"
@@ -43,6 +44,9 @@ jobs:
             echo "Missing repository secret SPICYCHAT_ARCHIVE_IMPORT_TOKEN"
             exit 1
           fi
+
+      - name: Generate safety registry
+        run: python scripts/generate_takedown_registry.py
 
       - name: Test public community-tag lookup
         run: node --test --experimental-default-type=module tests/community-tags-worker.test.mjs

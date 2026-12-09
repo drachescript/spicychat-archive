@@ -1,3 +1,10 @@
+// Generated from the permanent hash-only takedown registry at deployment.
+const TAKEDOWN_HASHES = new Set(["271b8e25de1622ce9b9efd2e14f71a5d7bb4b23e83446deea5005e4983ea0999"]);
+async function isTakenDown(id){
+  if(typeof id!=="string")return false;
+  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(id.trim().toLowerCase()));
+  return TAKEDOWN_HASHES.has(Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join(""));
+}
 const MAX_UPLOAD_BYTES = 64 * 1024 * 1024;
 const ARCHIVE_FIELD_BATCH_MAX = 250;
 
@@ -142,7 +149,7 @@ async function handleArchiveFieldPresence(request, env) {
   if (index.complete !== true) return json({ ok: false, error: "rich_field_index_rebuilding" }, 503);
 
   const fields = {};
-  for (const id of ids) fields[id] = archiveFieldFlagsFromMask(index.bots?.[id]);
+  for (const id of ids) if(!(await isTakenDown(id))) fields[id] = archiveFieldFlagsFromMask(index.bots?.[id]);
   return json({ ok: true, fields });
 }
 
@@ -213,6 +220,7 @@ function archiveBotText(record, botId) {
 async function handleArchiveBotText(request, env, botId) {
   const id = validArchiveBotId(botId);
   if (!id) return json({ ok: false, error: "invalid_bot_id" }, 400);
+  if(await isTakenDown(id)) return new Response(null,{status:410,headers:{'Cache-Control':'no-store'}});
   const cache = globalThis.caches?.default;
   const cacheRequest = new Request(new URL("/api/archive/bot/" + id + ".txt", request.url).href);
   if (cache) {
@@ -1420,6 +1428,7 @@ function refResponse(out,status,cacheSeconds=0){
 }
 async function handleArchiveReference(request,env,type,rawId){
   const id=validArchiveBotId(rawId);
+  if(await isTakenDown(id)) return new Response(null,{status:410,headers:{'Cache-Control':'no-store'}});
   const url=new URL(request.url);
   if(!id || !REF_TYPES.has(type) || url.search || rawId.toLowerCase()!==id)
     return json({ok:false,error:"invalid_reference"},400);

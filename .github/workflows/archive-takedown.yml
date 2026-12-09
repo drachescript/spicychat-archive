@@ -1,0 +1,35 @@
+name: Archive safety takedown
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/archive-takedowns.json"
+      - ".github/workflows/archive-takedown.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: spicychat-archive-writer
+  cancel-in-progress: false
+  queue: max
+jobs:
+  remove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      CLOUDFLARE_R2_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
+      CLOUDFLARE_R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
+      CLOUDFLARE_R2_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Remove canonical objects and scrub public indexes and queued copies
+        run: python scripts/purge_takedowns.py
+      - name: Audit and scrub historical snapshots
+        run: python scripts/purge_takedowns.py --extended

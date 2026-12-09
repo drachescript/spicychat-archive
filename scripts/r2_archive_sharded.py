@@ -20,6 +20,8 @@ shard locations on its next run.
 """
 from __future__ import annotations
 
+from archive_takedowns import suppressed, redact
+
 from copy import deepcopy
 from datetime import datetime, timezone
 from typing import Any
@@ -328,6 +330,7 @@ def sharded_save_discovery_order(self: R2ArchiveStore, force: bool = False) -> N
 
 
 def sharded_save_bot(self: R2ArchiveStore, record: dict[str, Any]) -> bool:
+    if suppressed(record.get('id')): return False
     _ensure_state(self)
     bot_id = str(record["id"]).lower()
 

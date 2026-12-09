@@ -17,6 +17,8 @@ Safety rules:
 """
 from __future__ import annotations
 
+from archive_takedowns import suppressed, redact
+
 import argparse
 import gzip
 import hashlib

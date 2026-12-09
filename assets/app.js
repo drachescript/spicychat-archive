@@ -1,3 +1,4 @@
+import {readLanguageFilter,languageParams,mountLanguageFilter,languageMatches,addLanguageLabels} from './language-filter.js';
 import {isTakenDown} from './takedowns.js';
 import {loadCoverage} from './archive-coverage.js';
 import {botTimestamp,reportedBotTimestamp} from './bot-dates.js';
@@ -176,6 +177,7 @@ function setQuery(state,push=false){
   set('definitionSize',state.definitionSize==='any'?'':state.definitionSize);
   set('lorebook',state.lorebook==='any'?'':state.lorebook);
   set('language',state.language==='any'?'':state.language);
+  for(const [key,v] of Object.entries(languageParams(state.langFilter||readLanguageFilter())))set(key,v);
   set('rating',state.contentRating==='any'?'':state.contentRating);
   set('created',state.created==='any'?'':state.created);
   set('firstSeen',state.firstSeen==='any'?'':state.firstSeen);
@@ -358,6 +360,7 @@ async function renderHistoricalPublicMatches(runtime,state,el){
     const q=state.q.toLowerCase(),creator=state.creator.toLowerCase();
     const rows=[...members.values()].filter(item=>{
       const b=item.bot;
+      if(!languageMatches(b,state.langFilter))return false;
       const matching=new Set([...item.tags,...(b.tags||[]).map(historyTagKey)]);
       if(state.match!=='any'&&!state.include.every(t=>matching.has(historyTagKey(t))))return false;
       if(!state.showBlocked&&(b.tags||[]).some(t=>state.exclude.some(x=>historyTagKey(x)===historyTagKey(t))))return false;
@@ -414,7 +417,7 @@ function tagSidebar(state,tags){
         <label>Definition size<select class="filter-select" data-meta-filter="definitionSize"><option value="any"${selected(state.definitionSize,'any')}>Any size</option><option value="low"${selected(state.definitionSize,'low')}>Low</option><option value="mid"${selected(state.definitionSize,'mid')}>Medium</option><option value="high"${selected(state.definitionSize,'high')}>High</option></select></label>
         <label>Lorebook<select class="filter-select" data-meta-filter="lorebook"><option value="any"${selected(state.lorebook,'any')}>Any</option><option value="yes"${selected(state.lorebook,'yes')}>Has lorebook</option><option value="no"${selected(state.lorebook,'no')}>No lorebook</option></select></label>
         <label>Language<select class="filter-select" data-meta-filter="language"><option value="any"${selected(state.language,'any')}>Any language</option><option value="en"${selected(state.language,'en')}>English</option><option value="non-en"${selected(state.language,'non-en')}>Non-English</option></select></label>
-        <label>Content<select class="filter-select" data-meta-filter="contentRating"><option value="any"${selected(state.contentRating,'any')}>SFW + NSFW</option><option value="sfw"${selected(state.contentRating,'sfw')}>SFW only</option><option value="nsfw"${selected(state.contentRating,'nsfw')}>NSFW only</option></select></label>
+        <div id="detected-language-filter"></div><label>Content<select class="filter-select" data-meta-filter="contentRating"><option value="any"${selected(state.contentRating,'any')}>SFW + NSFW</option><option value="sfw"${selected(state.contentRating,'sfw')}>SFW only</option><option value="nsfw"${selected(state.contentRating,'nsfw')}>NSFW only</option></select></label>
         <label>Created<select class="filter-select" data-meta-filter="created"><option value="any"${selected(state.created,'any')}>Any time</option><option value="1d"${selected(state.created,'1d')}>Last 24 hours</option><option value="7d"${selected(state.created,'7d')}>Last 7 days</option><option value="30d"${selected(state.created,'30d')}>Last 30 days</option></select></label>
         <label>First captured<select class="filter-select" data-meta-filter="firstSeen"><option value="any"${selected(state.firstSeen,'any')}>Any time</option><option value="1d"${selected(state.firstSeen,'1d')}>Last 24 hours</option><option value="7d"${selected(state.firstSeen,'7d')}>Last 7 days</option><option value="30d"${selected(state.firstSeen,'30d')}>Last 30 days</option><option value="90d"${selected(state.firstSeen,'90d')}>Last 90 days</option><option value="1y"${selected(state.firstSeen,'1y')}>Last year</option></select></label>
         <label>Last seen<select class="filter-select" data-meta-filter="lastSeen"><option value="any"${selected(state.lastSeen,'any')}>Any time</option><option value="1d"${selected(state.lastSeen,'1d')}>Last 24 hours</option><option value="7d"${selected(state.lastSeen,'7d')}>Last 7 days</option><option value="30d"${selected(state.lastSeen,'30d')}>Last 30 days</option><option value="90d"${selected(state.lastSeen,'90d')}>Last 90 days</option><option value="1y"${selected(state.lastSeen,'1y')}>Last year</option></select></label>
@@ -431,6 +434,7 @@ function selectedFilterChips(state){
 }
 function attachSidebar(state,onChange){
   const filters=document.querySelector('#filters');
+  const syncLanguage=mountLanguageFilter(document.querySelector('#detected-language-filter'),state.langFilter,onChange);
   const selected=document.querySelector('#selected-filters');
   const redraw=()=>{
     if(selected)selected.innerHTML=selectedFilterChips(state);
@@ -473,6 +477,7 @@ function attachSidebar(state,onChange){
   document.querySelector('#reset-filters')?.addEventListener('click',()=>{
     state.q='';state.creator='';state.include=[];state.exclude=[...DEFAULT_EXCLUDED];state.match='all';state.includeHistorical=false;
     const historic=document.querySelector('#include-historic-tags');if(historic)historic.checked=false;state.sort=page==='deleted'?'deleted-newest':'trending';
+    Object.assign(state.langFilter,{mode:'include',codes:[],keepUnknown:true,labels:false});syncLanguage?.();
     state.definition='any';state.definitionSize='any';state.lorebook='any';state.language='any';state.contentRating='any';state.created='any';state.firstSeen='any';state.lastSeen='any';state.savedField='any';state.roleHint='any';
     const s=document.querySelector('#search');if(s)s.value='';
     const c=document.querySelector('#creator');if(c)c.value='';
@@ -667,6 +672,7 @@ function localFilterAndSort(bots,state,formerTagMembers=new Map()){
     if(state.definition==='exposed'&&b.definitionVisible!==true)return false;if(state.definition==='hidden'&&b.definitionVisible!==false)return false;
     if(state.definitionSize&&state.definitionSize!=='any'&&String(b.definitionSize||'').toLowerCase()!==state.definitionSize)return false;
     if(state.lorebook==='yes'&&b.hasLorebooks!==true)return false;if(state.lorebook==='no'&&b.hasLorebooks!==false)return false;
+    if(!languageMatches(b,state.langFilter))return false;
     if(state.language==='en'&&!isEnglishLanguage(b.language))return false;if(state.language==='non-en'&&(!b.language||isEnglishLanguage(b.language)))return false;
     if(state.contentRating==='sfw'&&b.isNsfw)return false;if(state.contentRating==='nsfw'&&!b.isNsfw)return false;
     if(createdCutoff&&Number(b.createdAt||0)<createdCutoff)return false;
@@ -770,7 +776,7 @@ function enhanceRenderedCards(grid,bots){setupHoverAnimatedImages(grid);void tra
 
 
 async function browseLive(runtime,manifest,tags,stats){
-  const state={q:qs('q')||'',include:parseTags(qs('include')),exclude:readExcluded(),creator:qs('creator')||'',sort:qs('sort')||'trending',match:qs('match')||'all',definition:qs('definition')||'any',definitionSize:qs('definitionSize')||'any',lorebook:qs('lorebook')||'any',language:qs('language')||'any',contentRating:qs('rating')||'any',created:qs('created')||'any',firstSeen:qs('firstSeen')||'any',lastSeen:qs('lastSeen')||'any',savedField:qs('savedField')||'any',roleHint:qs('roleHint')||'any',includeHistorical:qs('past')==='1',blurNsfw:localStorage.getItem('sca-blur-nsfw')!=='0',showBlocked:false,page:parsePage(qs('p'))};
+  const state={q:qs('q')||'',include:parseTags(qs('include')),exclude:readExcluded(),creator:qs('creator')||'',sort:qs('sort')||'trending',match:qs('match')||'all',definition:qs('definition')||'any',definitionSize:qs('definitionSize')||'any',lorebook:qs('lorebook')||'any',language:qs('language')||'any',langFilter:readLanguageFilter(),contentRating:qs('rating')||'any',created:qs('created')||'any',firstSeen:qs('firstSeen')||'any',lastSeen:qs('lastSeen')||'any',savedField:qs('savedField')||'any',roleHint:qs('roleHint')||'any',includeHistorical:qs('past')==='1',blurNsfw:localStorage.getItem('sca-blur-nsfw')!=='0',showBlocked:false,page:parsePage(qs('p'))};
   let blockedOverride=false;
   app.innerHTML=`<section class="hero"><div class="hero-row"><div><h1>Public bots</h1><p>Browse SpicyChat characters that are currently publicly discoverable, together with the archive data captured for them.</p></div><button type="button" class="secondary-button blocked-override-button" id="blocked-override">Show blocked bots temporarily</button></div><p class="blocked-override-note" id="blocked-override-note" hidden>Blocked/default-excluded bot tags are temporarily visible. Turn this back off to restore your exclusions.</p></section>
     ${growthBanner(stats)}<div class="layout">${tagSidebar(state,tags)}<section class="results">${toolbar(state,false)}
@@ -798,8 +804,8 @@ async function browseLive(runtime,manifest,tags,stats){
       if(!archivePredicate){
         const result=await typesenseSearch(runtime,search);if(token!==requestNo)return;found=Number(result.found||0);const totalPages=Math.max(1,Math.ceil(found/PAGE_SIZE));
         if(found&&state.page>totalPages){state.page=totalPages;setQuery(state);return run();}
-        const rows=(result.hits||[]).map(h=>docToCard(h.document||{})).filter(b=>b.id);grid.innerHTML=rows.length?rows.map(b=>card(b,state.blurNsfw)).join(''):'<div class="empty">No public bots match these filters.</div>';
-        const start=found?((state.page-1)*PAGE_SIZE)+1:0,end=Math.min(found,state.page*PAGE_SIZE);count.textContent=found?`${start.toLocaleString()}–${end.toLocaleString()} of ${found.toLocaleString()} matches`:'0 matches';renderPagers(state.page,totalPages);enhanceRenderedCards(grid,rows);
+        const loaded=(result.hits||[]).map(h=>docToCard(h.document||{})).filter(b=>b.id);const rows=loaded.filter(b=>languageMatches(b,state.langFilter));grid.innerHTML=rows.length?rows.map(b=>card(b,state.blurNsfw)).join(''):'<div class="empty">No public bots match these filters.</div>';
+        const start=found?((state.page-1)*PAGE_SIZE)+1:0,end=Math.min(found,state.page*PAGE_SIZE);count.textContent=found?`${start.toLocaleString()}–${end.toLocaleString()} of ${found.toLocaleString()} matches`:'0 matches';renderPagers(state.page,totalPages);if(state.langFilter.codes.length)count.textContent=`${rows.length} of ${loaded.length} on loaded page · ${found.toLocaleString()} before detected-language filtering`;addLanguageLabels(grid,rows,state.langFilter);enhanceRenderedCards(grid,rows);
       }else{
         const cacheKey=JSON.stringify({q:search.q,filter:search.filter_by,sort:search.sort_by,field:state.savedField,firstSeen:state.firstSeen,lastSeen:state.lastSeen,roleHint:state.roleHint});
         let scan=fieldScanCache.get(cacheKey);
@@ -830,7 +836,7 @@ async function browseLive(runtime,manifest,tags,stats){
         }
         const startIndex=(state.page-1)*PAGE_SIZE;
         const pageDocs=scan.matched.slice(startIndex,startIndex+PAGE_SIZE);
-        const rows=pageDocs.map(docToCard).filter(b=>b.id);
+        const loaded=pageDocs.map(docToCard).filter(b=>b.id);const rows=loaded.filter(b=>languageMatches(b,state.langFilter));
         const hasNext=scan.matched.length>state.page*PAGE_SIZE||!scan.exhausted;
         const exactTotal=scan.exhausted?scan.matched.length:null;
         const exactPages=exactTotal!=null?Math.max(1,Math.ceil(exactTotal/PAGE_SIZE)):null;
@@ -850,7 +856,7 @@ async function browseLive(runtime,manifest,tags,stats){
               ? `${start.toLocaleString()}–${end.toLocaleString()} with saved ${label} · checked ${checked.toLocaleString()} matching public bots; narrow search/tags to scan deeper`
               : `${start.toLocaleString()}–${end.toLocaleString()} with saved ${label}`);
         renderSavedFieldPagers(state.page,hasNext,exactPages);
-        enhanceRenderedCards(grid,rows);
+        if(state.langFilter.codes.length)count.textContent=`${rows.length} of ${loaded.length} on loaded page · detected-language filter`;addLanguageLabels(grid,rows,state.langFilter);enhanceRenderedCards(grid,rows);
       }
     }catch(e){if(token!==requestNo)return;grid.innerHTML=`<div class="error">Could not query the public bot index: ${esc(e.message||e)}</div>`;count.textContent='';renderPagers(1,1);}
   }
@@ -873,7 +879,7 @@ async function browseLive(runtime,manifest,tags,stats){
 
 async function browseDeleted(runtime,manifest,tags,stats){
   if(runtime.r2ReadAllowed===false){app.innerHTML='<section class="hero"><h1>Deleted bots</h1></section><div class="error">Archived details are temporarily paused by the R2 quota safety guard.</div>';return;}
-  const state={q:qs('q')||'',include:parseTags(qs('include')),exclude:readExcluded(),creator:qs('creator')||'',sort:qs('sort')||'deleted-newest',match:qs('match')||'all',definition:qs('definition')||'any',definitionSize:qs('definitionSize')||'any',lorebook:qs('lorebook')||'any',language:qs('language')||'any',contentRating:qs('rating')||'any',created:qs('created')||'any',firstSeen:qs('firstSeen')||'any',lastSeen:qs('lastSeen')||'any',savedField:qs('savedField')||'any',roleHint:qs('roleHint')||'any',includeHistorical:qs('past')==='1',blurNsfw:localStorage.getItem('sca-blur-nsfw')!=='0',showBlocked:false,page:parsePage(qs('p'))};
+  const state={q:qs('q')||'',include:parseTags(qs('include')),exclude:readExcluded(),creator:qs('creator')||'',sort:qs('sort')||'deleted-newest',match:qs('match')||'all',definition:qs('definition')||'any',definitionSize:qs('definitionSize')||'any',lorebook:qs('lorebook')||'any',language:qs('language')||'any',langFilter:readLanguageFilter(),contentRating:qs('rating')||'any',created:qs('created')||'any',firstSeen:qs('firstSeen')||'any',lastSeen:qs('lastSeen')||'any',savedField:qs('savedField')||'any',roleHint:qs('roleHint')||'any',includeHistorical:qs('past')==='1',blurNsfw:localStorage.getItem('sca-blur-nsfw')!=='0',showBlocked:false,page:parsePage(qs('p'))};
   let blockedOverride=false;
   let bots=[];if(runtime.deletedIndexUrl){try{const payload=await fetchJson(runtime.deletedIndexUrl);if(Array.isArray(payload?.bots))bots=payload.bots;else if(payload&&typeof payload==='object')bots=Object.values(payload).filter(row=>row&&typeof row==='object');}catch{}}
   app.innerHTML=`<section class="hero"><div class="hero-row"><div><h1>Deleted bots</h1><p>Characters confirmed unavailable by repeated public character API 404s. Last-known public data remains preserved.</p></div><button type="button" class="secondary-button blocked-override-button" id="blocked-override">Show blocked bots temporarily</button></div><p class="blocked-override-note" id="blocked-override-note" hidden>Blocked/default-excluded bot tags are temporarily visible. Turn this back off to restore your exclusions.</p></section>
@@ -908,7 +914,7 @@ async function browseDeleted(runtime,manifest,tags,stats){
     const rows=localFilterAndSort(bots,state,former),totalConfirmed=Math.max(bots.length,Number(stats?.deletedBots)||0),totalPages=Math.max(1,Math.ceil(rows.length/PAGE_SIZE));if(state.page>totalPages)state.page=totalPages;
     const startIndex=(state.page-1)*PAGE_SIZE,visible=rows.slice(startIndex,startIndex+PAGE_SIZE),start=rows.length?startIndex+1:0,end=Math.min(rows.length,startIndex+PAGE_SIZE);
     count.textContent=rows.length===totalConfirmed?`${start.toLocaleString()}–${end.toLocaleString()} of ${totalConfirmed.toLocaleString()} confirmed`:`${start.toLocaleString()}–${end.toLocaleString()} of ${rows.length.toLocaleString()} matching · ${totalConfirmed.toLocaleString()} confirmed total`;
-    grid.innerHTML=visible.length?visible.map(b=>card(b,state.blurNsfw)).join(''):'<div class="empty">No deleted bots match these filters.</div>';renderPagers(state.page,totalPages);enhanceRenderedCards(grid,visible);
+    grid.innerHTML=visible.length?visible.map(b=>card(b,state.blurNsfw)).join(''):'<div class="empty">No deleted bots match these filters.</div>';renderPagers(state.page,totalPages);addLanguageLabels(grid,visible,state.langFilter);enhanceRenderedCards(grid,visible);
   };
   const resetAndRender=()=>{state.page=1;void render();};attachSidebar(state,resetAndRender);
   $('#blocked-override')?.addEventListener('click',()=>{

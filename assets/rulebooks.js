@@ -1,3 +1,4 @@
+import {readLanguageFilter,languageParams,mountLanguageFilter,languageMatches,addLanguageLabels} from './language-filter.js';
 import {canonicalRulebookTag, parseRulebookTags, matchesRulebookTags, toggleRulebookTag, groupedRulebookTags, rulebookCoverSeedUrl, hasSavedPublicRuleContent} from './rulebook-filters.js';
 // Public Rulebook metadata only. Private rule bodies and hidden values are
 // intentionally not in the Archive's Rulebook data source.
@@ -150,6 +151,7 @@ function renderBrowse(payload, seeds) {
   let selectedInclude=parseRulebookTags(params.get('include')||params.get('tag')||'');
   let selectedExclude=parseRulebookTags(params.get('exclude')==='none'?'':(params.get('exclude')||''));
   let page=Math.max(1,Number(params.get('p'))||1);
+  const langFilter=readLanguageFilter(params);const languageHost=document.createElement('div');sort.after(languageHost);mountLanguageFilter(languageHost,langFilter,()=>{page=1;render();});
   const layout=document.getElementById('rb-layout');
   const filterToggle=document.getElementById('rb-toggle-filters');
   const filters=document.getElementById('rb-filters');
@@ -193,6 +195,7 @@ function renderBrowse(payload, seeds) {
     const term=q.value.toLowerCase().trim();
     let rows=all.filter(x=>{
       if(status.value!=='all'&&x.status!==status.value)return false;
+      if(!languageMatches(x,langFilter,'rulebook'))return false;
       const rowTags=Array.isArray(x.tags)?x.tags:[];
       if(!matchesRulebookTags(rowTags,selectedInclude,selectedExclude,match.value))return false;
       return !term||[x.id,x.name,x.description,x.creator,...rowTags].join(' ').toLowerCase().includes(term);
@@ -202,14 +205,15 @@ function renderBrowse(payload, seeds) {
       sort.value==='seen'?String(b.lastSeenAt||'').localeCompare(String(a.lastSeenAt||'')):
       String(b.createdAt||b.firstSeenAt||'').localeCompare(String(a.createdAt||a.firstSeenAt||'')));
     const per=48,pages=Math.max(1,Math.ceil(rows.length/per));page=Math.min(page,pages);
-    setParams({q:q.value,tag:null,include:selectedInclude.join(',')||null,
+    setParams({...languageParams(langFilter),q:q.value,tag:null,include:selectedInclude.join(',')||null,
       exclude:selectedExclude.join(',')||null,match:match.value==='all'?'all':null,
       status:status.value===only?'':status.value,sort:sort.value,p:page});
     document.getElementById('rb-count').textContent=fmt(rows.length)+' matches';
     const grid=document.getElementById('rb-grid');
-    grid.innerHTML=rows.slice((page-1)*per,page*per).map(x=>card(x,seeds)).join('')||
+    const visible=rows.slice((page-1)*per,page*per);
+    grid.innerHTML=visible.map(x=>card(x,seeds)).join('')||
       '<div class="empty">'+(removedView?'No Rulebook listings have been confirmed absent after a complete scan yet.':'No Rulebooks match those filters.')+'</div>';
-    bindBrokenCovers(grid);
+    addLanguageLabels(grid,visible,langFilter,'rulebook');bindBrokenCovers(grid);
     const pager=pages<=1?'':'<nav class="pager"><button data-rb-page="'+(page-1)+'" '+(page===1?'disabled':'')+'>Previous</button>'+
       '<span>Page '+page+' of '+pages+'</span><button data-rb-page="'+(page+1)+'" '+(page===pages?'disabled':'')+'>Next</button></nav>';
     for(const id of ['rb-pager-top','rb-pager'])document.getElementById(id).innerHTML=pager;

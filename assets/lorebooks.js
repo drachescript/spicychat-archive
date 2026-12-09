@@ -1,3 +1,4 @@
+import {readLanguageFilter,languageParams,mountLanguageFilter,languageMatches,addLanguageLabels} from './language-filter.js';
 import {decodeLorebookSnapshots} from './lorebook-snapshot-codec.js';
 const app=document.querySelector('#app');
 const TRANSLATION_ENDPOINT='https://spicychat-archive-import.dragongraf.workers.dev/api/translate';
@@ -108,7 +109,7 @@ async function browse(){
   const payload=await fetchJsonRetryStale404(base(rt)+'/indexes/lorebooks.json');
   const all=Array.isArray(payload.lorebooks)?payload.lorebooks:[];
   const deletedView=page==='deleted-lorebooks';
-  const state={q:qs('q'),creator:qs('creator'),tag:qs('tag')||'any',rating:qs('rating')||'any',language:qs('language')||'any',sort:qs('sort')||'updated',translate:translationEnabled(),page:Math.max(1,Number(qs('p'))||1)};
+  const state={q:qs('q'),creator:qs('creator'),tag:qs('tag')||'any',rating:qs('rating')||'any',language:qs('language')||'any',langFilter:readLanguageFilter(),sort:qs('sort')||'updated',translate:translationEnabled(),page:Math.max(1,Number(qs('p'))||1)};
   const tags=[...new Set(all.flatMap(x=>normalizeTags(x.tags)))].sort((a,b)=>a.localeCompare(b));
   const unavailableCount=all.filter(x=>x.status!=='public').length;
   app.innerHTML=deletedView
@@ -117,6 +118,7 @@ async function browse(){
   app.innerHTML+='<div class="lorebook-toolbar"><input id="lb-q" placeholder="Lorebook, description, creator or ID"><input id="lb-creator" placeholder="Creator username"><select id="lb-tag"><option value="any">All tags</option>'+tags.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('')+'</select><select id="lb-rating"><option value="any">SFW + NSFW</option><option value="sfw">SFW only</option><option value="nsfw">NSFW only</option></select><select id="lb-language"><option value="any">Any language</option><option value="en">English</option><option value="non-en">Non-English</option></select><select id="lb-sort"><option value="updated">Recently updated</option><option value="created">Newest created</option><option value="entries">Most entries</option><option value="name">Name</option></select><label class="lorebook-translate-toggle"><input id="lb-translate" type="checkbox" '+(state.translate?'checked':'')+'> Translate to English</label></div>'+
     '<div class="results-head"><h2>'+(deletedView?'Archived unavailable Lorebooks':'Discovered Lorebooks')+'</h2><span id="lb-count"></span></div><div id="lb-pager-top" class="pager-wrap pager-top"></div><section id="lb-grid" class="lorebook-grid"></section><div id="lb-pager-bottom" class="pager-wrap"></div>';
   for(const [id,val] of [['lb-q',state.q],['lb-creator',state.creator],['lb-tag',state.tag],['lb-rating',state.rating],['lb-language',state.language],['lb-sort',state.sort]])document.querySelector('#'+id).value=val;
+  const languageHost=document.createElement('div');document.querySelector('#lb-language').after(languageHost);mountLanguageFilter(languageHost,state.langFilter,()=>{state.page=1;render();});
   function render(next){
     if(next)state.page=next;
     state.q=document.querySelector('#lb-q').value.trim();state.creator=document.querySelector('#lb-creator').value.trim();state.tag=document.querySelector('#lb-tag').value;state.rating=document.querySelector('#lb-rating').value;state.language=document.querySelector('#lb-language').value;state.sort=document.querySelector('#lb-sort').value;state.translate=document.querySelector('#lb-translate').checked;
@@ -124,6 +126,7 @@ async function browse(){
     let rows=all.filter(x=>{
       if(deletedView?x.status==='public':x.status!=='public')return false;
       if(state.rating==='sfw'&&x.isNsfw)return false;if(state.rating==='nsfw'&&!x.isNsfw)return false;
+      if(!languageMatches(x,state.langFilter,'lorebook'))return false;
       const language=lorebookLanguageHint(x);if(state.language==='en'&&language!=='en')return false;if(state.language==='non-en'&&language!=='non-en')return false;
       if(creator&&String(x.creator||'').toLowerCase()!==creator)return false;
       if(state.tag!=='any'&&!normalizeTags(x.tags).some(t=>t.toLowerCase()===state.tag.toLowerCase()))return false;
@@ -133,9 +136,9 @@ async function browse(){
     rows.sort((a,b)=>state.sort==='name'?String(a.name||'').localeCompare(String(b.name||'')):state.sort==='entries'?Number(b.numEntries||0)-Number(a.numEntries||0):state.sort==='created'?new Date(b.createdAt||0)-new Date(a.createdAt||0):new Date(b.updatedAt||b.lastChangeAt||b.lastSeenAt||0)-new Date(a.updatedAt||a.lastChangeAt||a.lastSeenAt||0));
     const per=48,pages=Math.max(1,Math.ceil(rows.length/per));if(state.page>pages)state.page=pages;const start=(state.page-1)*per,visible=rows.slice(start,start+per);
     document.querySelector('#lb-count').textContent=rows.length?(start+1)+'–'+Math.min(rows.length,start+per)+' of '+fmt(rows.length):'0 matches';
-    const grid=document.querySelector('#lb-grid');grid.innerHTML=visible.length?visible.map(card).join(''):'<div class="empty">'+(deletedView?'No deleted/no-longer-public Lorebooks have been archived yet.':'No Lorebooks match these filters.')+'</div>';if(state.translate)void translateLorebookCards(grid,visible);
+    const grid=document.querySelector('#lb-grid');grid.innerHTML=visible.length?visible.map(card).join(''):'<div class="empty">'+(deletedView?'No deleted/no-longer-public Lorebooks have been archived yet.':'No Lorebooks match these filters.')+'</div>';addLanguageLabels(grid,visible,state.langFilter,'lorebook');if(state.translate)void translateLorebookCards(grid,visible);
     const p=pager(state.page,pages);document.querySelector('#lb-pager-top').innerHTML=p;document.querySelector('#lb-pager-bottom').innerHTML=p;
-    setParams({q:state.q,creator:state.creator,tag:state.tag,rating:state.rating,language:state.language,status:null,sort:state.sort,p:state.page});
+    setParams({...languageParams(state.langFilter),q:state.q,creator:state.creator,tag:state.tag,rating:state.rating,language:state.language,status:null,sort:state.sort,p:state.page});
   }
   for(const id of['lb-q','lb-creator'])document.querySelector('#'+id).addEventListener('input',()=>{state.page=1;render();});
   for(const id of['lb-tag','lb-rating','lb-language','lb-sort'])document.querySelector('#'+id).addEventListener('change',()=>{state.page=1;render();});

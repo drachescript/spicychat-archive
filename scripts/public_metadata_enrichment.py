@@ -2,6 +2,7 @@
 import json
 import re
 import unicodedata
+from language_evidence import evidence as detect_language
 from datetime import datetime, timezone
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
@@ -74,7 +75,23 @@ def classify(fields):
         if evidence:results[category]=evidence
     conflicts=[g for g in RULES["exclusiveGroups"] if len(set(g)&results.keys())>1]
     return {"categories":results,"potentialConflicts":conflicts}
+def historical_language_evidence(record):
+    """Source-dated historical inference; never treat as verified current metadata."""
+    rows,_=snapshot_rows(record)
+    for at,source,doc in rows:
+        detected=detect_language(doc)
+        if detected['state']!='unknown':
+            return {**detected,'observedAt':at,'nativeSource':source,'historical':True,'currentVerified':'unknown'}
+    return None
+
 def research(record,stats):
+    lang=historical_language_evidence(record)
+    stats.add('languageEvidence','records')
+    stats.add('languageEvidence',lang['state'] if lang else 'unknown')
+    if lang:
+        for code in lang['codes']:stats.add('languageEvidence/codes',code)
+        for code in lang['ambiguous']:stats.add('languageEvidence/ambiguous',code)
+
     meta=compact_metadata(record)
     if not meta:return
     p="classification"

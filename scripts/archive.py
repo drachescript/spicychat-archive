@@ -28,6 +28,7 @@ from typing import Any, Iterable
 from urllib.parse import urlparse
 
 import requests
+from research_metadata import preserve_disappearing_fields
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config.json"
@@ -271,6 +272,8 @@ def observe_bot(record: dict[str, Any] | None, incoming: dict[str, Any], *, sour
             append_change(record, at=at, source=source, path=path, old=old, new=None, kind="hidden-or-missing")
             changed = True
 
+    if preserve_disappearing_fields(record, incoming, source):
+        changed = True
     record.setdefault("current", {})[source] = incoming
     record["lastKnown"] = merge_last_known(record.get("lastKnown") or {}, incoming)
     ever_tags = ever_observed_tags(record)

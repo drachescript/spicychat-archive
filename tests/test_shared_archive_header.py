@@ -45,7 +45,7 @@ class SharedArchiveHeaderTests(unittest.TestCase):
             ('/deleted-rulebooks/', 'Deleted Rulebooks'),
             ('/recovery/', 'Recovery Lab'), ('/guide/', 'Archive for Dummies'),
             ('/stats/', 'Stats'),
-            ('/faq/', 'FAQ')
+            ('/faq/', 'FAQ'), ('/report/', 'Report a bot')
         ])
         self.assertIn("summary.textContent = 'More'",source)
 

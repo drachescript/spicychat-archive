@@ -1,0 +1,12 @@
+name = "spicychat-archive-reports"
+main = "src/index.js"
+compatibility_date = "2026-09-30"
+workers_dev = true
+preview_urls = false
+[[r2_buckets]]
+binding = "REPORTS"
+bucket_name = "spicychat-archive-private-reports"
+[[ratelimits]]
+name = "REPORT_LIMITER"
+namespace_id = "104217"
+simple = { limit = 10, period = 60 }

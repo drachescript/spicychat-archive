@@ -10,6 +10,7 @@ on:
       - "flagged/**"
       - "inconclusive/**"
       - "worker/**"
+      - "reports-worker/**"
       - ".github/workflows/**"
   push:
     branches: [main]
@@ -42,6 +43,8 @@ jobs:
         run: pip install -r requirements.txt -r requirements-research.txt
       - name: Python unit tests
         run: python -m unittest discover -s tests -v
+      - name: Private report queue tests
+        run: node --test --experimental-default-type=module tests/archive-reports.test.mjs
       - name: Takedown form privacy tests
         run: node --test --experimental-default-type=module tests/takedown-admin.test.mjs
       - name: Reference metadata API tests

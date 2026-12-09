@@ -37,6 +37,7 @@ on:
       - "web-versions/**"
       - "faq/**"
       - "admin/**"
+      - "report/**"
       - "data/**"
       - "tags.json"
       - "blocked-words.json"
@@ -96,7 +97,7 @@ jobs:
           mkdir -p "$OUT"
           # Keep this explicit so workflows, tests and private archive files are
           # not accidentally published. Include *all* public route directories.
-          cp -a index.html favicon.svg assets bot bots deleted deleted-lorebooks deleted-rulebooks lorebook lorebooks rulebook rulebooks recovery guide merge name-trends tag-stats themes presets creator changes activity search explorer restored flagged inconclusive health stats web-versions faq admin data tags.json blocked-words.json rulebook-tags.json CNAME .nojekyll "$OUT/"
+          cp -a index.html favicon.svg assets bot bots deleted deleted-lorebooks deleted-rulebooks lorebook lorebooks rulebook rulebooks recovery guide merge name-trends tag-stats themes presets creator changes activity search explorer restored flagged inconclusive health stats web-versions faq admin report data tags.json blocked-words.json rulebook-tags.json CNAME .nojekyll "$OUT/"
 
           # In R2 mode, bot detail JSON and media live in R2. Old generated Git
           # copies can still exist in checkout until the cleanup commit lands, so
@@ -148,7 +149,7 @@ jobs:
               'data/community-tags/rules.json',
               'assets/themes.js', 'creator/index.html',
               'changes/index.html', 'stats/index.html', 'web-versions/index.html', 'assets/web-versions.js', 'assets/web-api-companions.js', 'faq/index.html',
-              'admin/takedowns/index.html', 'assets/takedown-admin.js', 'flagged/index.html', 'assets/flagged.js', 'assets/flagged-rules.js',
+              'report/index.html', 'admin/reports/index.html', 'assets/report-bot.js', 'assets/report-admin.js', 'admin/takedowns/index.html', 'assets/takedown-admin.js', 'flagged/index.html', 'assets/flagged.js', 'assets/flagged-rules.js',
               'inconclusive/index.html', 'assets/inconclusive.js',
               'assets/inconclusive-records.js',
               'data/inconclusive.json', 'data/inconclusive-corrections.json',

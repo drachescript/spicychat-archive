@@ -1,0 +1,5 @@
+import test from "node:test";import assert from "node:assert/strict";import fs from "node:fs";import {PALETTE,languageEvidence,languageMatches} from "../assets/language-filter.js";
+const read=p=>JSON.parse(fs.readFileSync(new URL(p,import.meta.url),"utf8"));
+test("palette sync",()=>assert.deepEqual(PALETTE,read("../data/language-palette.json")));
+for(const [i,f] of read("../data/language-evidence-fixtures.json").entries())test("shared case "+i,()=>{const d=languageEvidence(f.row);assert.deepEqual(d.codes,f.codes);assert.deepEqual(d.ambiguous,f.ambiguous||[]);assert.equal(d.state,f.state);});
+test("unknown visible, include/exclude and mixed",()=>{const f={codes:["en"],mode:"include",keepUnknown:true};assert.equal(languageMatches({name:"Alex"},f),true);assert.equal(languageMatches({name:"Alex"},{...f,keepUnknown:false}),false);assert.equal(languageMatches({language:"en",title:"[FR] Name"},f),false);assert.equal(languageMatches({language:"en"},{...f,mode:"exclude"}),false);assert.equal(languageMatches({language:"es"},f),false);});

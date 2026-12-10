@@ -37,3 +37,18 @@ test('30,589 synthetic IDs, duplicates, cache completeness and explicit hard cei
  assert.equal(p.queue.length,80);assert.equal(p.diagnostics.duplicates,1);assert.equal(p.diagnostics.invalid,1);assert.equal(p.diagnostics.complete,15294);assert.equal(p.diagnostics.alreadyAttempted,1);assert.equal(p.diagnostics.deferred,15214);
  assert.equal(new Set(p.queue).size,80);
 });
+
+test('all shared Python classification fixtures match the portable consumer',()=>{
+ const fixtures=JSON.parse(fs.readFileSync(new URL('../data/public-classification-fixtures.json',import.meta.url)));
+ for(const c of fixtures.cases){
+  const result=enrich({native:c.fields});
+  assert.deepEqual(Object.keys(result.classification.categories).sort(),c.expected,c.id);
+  assert.equal(Boolean(result.classification.potentialConflicts.length),Boolean(c.conflict),c.id);
+ }
+});
+test('native reported language is labeled locally, cached field evidence counted once per ID',()=>{
+ const a=enrich({native:{language:'German',title:'Quiet forest'},compact:compact({name:obs('Tree')})});
+ assert.equal(a.language.codes[0],'de');assert.equal(a.language.evidence[0].origin,'native-local');
+ const d=planDetailLookups([a,a],{fieldsNeeded:['name']}).diagnostics;
+ assert.equal(d.nativeEvidenceRows,1);assert.equal(d.archiveCacheEvidenceRows,1);assert.equal(d.compactEvidenceRows,1);assert.equal(d.referenceEvidenceRows,0);assert.equal(d.complete,1);
+});

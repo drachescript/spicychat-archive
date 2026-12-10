@@ -58,6 +58,8 @@ jobs:
         run: |
           python scripts/validate_creation_assistant.py
           node --test --experimental-default-type=module tests/archive-coverage.test.mjs
+      - name: Local public metadata enrichment tests
+        run: node --test --experimental-default-type=module tests/local-metadata-enrichment.test.mjs
       - name: QoL integration contract compatibility
         run: node --test --experimental-default-type=module tests/archive-qol-contract.test.mjs
       - name: JavaScript syntax

@@ -63,8 +63,10 @@ export function enrichLocal({id,native={},compact=null,reference=null},compiled)
   // Run detection on the selected fields, then attach provenance per evidence item.
   // Mixed dates and sources are not a coherent historical snapshot.
   const values=Object.fromEntries(Object.entries(observations).map(([k,o])=>[k,o.value]));
+  const reported=native?.language||native?.languageCode;
+  if(typeof reported==='string'&&reported.length<=120)values.language=reported;
   const language=languageEvidence(values);
-  language.evidence=language.evidence.map(e=>({...e,origin:observations[e.field]?.origin,historical:observations[e.field]?.historical,observedAt:observations[e.field]?.observedAt,nativeSource:observations[e.field]?.nativeSource}));
+  language.evidence=language.evidence.map(e=>({...e,origin:e.field==='language'?'native-local':observations[e.field]?.origin,historical:e.field==='language'?false:observations[e.field]?.historical,observedAt:observations[e.field]?.observedAt??null,nativeSource:observations[e.field]?.nativeSource??null}));
   const availability=refOk&&timestamp(reference.availability.lastObservedAt)&&['public','deleted'].includes(reference.availability.lastObservedStatus)?{lastObservedStatus:reference.availability.lastObservedStatus,lastObservedAt:timestamp(reference.availability.lastObservedAt),historical:true,currentVerified:'unknown'}:{lastObservedStatus:'unknown',lastObservedAt:null,currentVerified:'unknown'};
   return {contract:CONTRACT,id,observations,conflicts,missing:fields.filter(k=>!observations[k]&&!conflicts.includes(k)),language,classification:classification(observations,compiled),availability};
 }
@@ -91,10 +93,15 @@ export function planDetailLookups(rows,{explicit=false,budget=LIMITS.defaultDeta
   const limit=explicit&&Number.isSafeInteger(budget)?Math.max(0,Math.min(budget,LIMITS.detailRequests)):0;
   const requested=new Set(fieldsNeeded.filter(k=>fields.includes(k)));
   const attempted=new Set(alreadyAttempted.map(uuid).filter(Boolean)),seen=new Set(),queue=[];
-  const diagnostics={input:0,invalid:0,duplicates:0,complete:0,alreadyAttempted:0,unresolved:0,planned:0,deferred:0};
+  const diagnostics={input:0,invalid:0,duplicates:0,complete:0,alreadyAttempted:0,unresolved:0,planned:0,deferred:0,nativeEvidenceRows:0,archiveCacheEvidenceRows:0,compactEvidenceRows:0,referenceEvidenceRows:0};
   for(const r of rows){
     diagnostics.input++;const id=uuid(r?.id);
     if(!id){diagnostics.invalid++;continue;}if(seen.has(id)){diagnostics.duplicates++;continue;}seen.add(id);
+    const origins=new Set(Object.values(r.observations||{}).map(o=>o?.origin));
+    if(origins.has('native-local'))diagnostics.nativeEvidenceRows++;
+    if(origins.has('compact')||origins.has('compact-history'))diagnostics.compactEvidenceRows++;
+    if(origins.has('reference'))diagnostics.referenceEvidenceRows++;
+    if(origins.has('compact')||origins.has('compact-history')||origins.has('reference'))diagnostics.archiveCacheEvidenceRows++;
     if(![...requested].some(k=>!r.observations?.[k]||r.conflicts?.includes(k))){diagnostics.complete++;continue;}
     diagnostics.unresolved++;
     if(attempted.has(id)){diagnostics.alreadyAttempted++;continue;}

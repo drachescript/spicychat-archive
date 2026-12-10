@@ -42,6 +42,10 @@ jobs:
         run: pip install -r requirements.txt -r requirements-research.txt
       - name: Python unit tests
         run: python -m unittest discover -s tests -v
+      - name: Shared language evidence tests
+        run: node --test --experimental-default-type=module tests/language-filter.test.mjs
+      - name: Takedown form privacy tests
+        run: node --test --experimental-default-type=module tests/takedown-admin.test.mjs
       - name: Reference metadata API tests
         run: node --test tests/archive-reference-metadata.test.mjs
       - name: Community-theme API tests
@@ -54,6 +58,8 @@ jobs:
         run: |
           python scripts/validate_creation_assistant.py
           node --test --experimental-default-type=module tests/archive-coverage.test.mjs
+      - name: Local public metadata enrichment tests
+        run: node --test --experimental-default-type=module tests/local-metadata-enrichment.test.mjs
       - name: QoL integration contract compatibility
         run: node --test --experimental-default-type=module tests/archive-qol-contract.test.mjs
       - name: JavaScript syntax

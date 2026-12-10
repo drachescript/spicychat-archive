@@ -8,6 +8,8 @@ snapshots live in R2 instead of Git.
 """
 from __future__ import annotations
 
+from archive_takedowns import suppressed, redact
+
 import json
 import os
 import shutil
@@ -215,6 +217,7 @@ def configure_cloud(config: dict[str, Any], store: R2ArchiveStore):
         return _collapse_current_sources(record) if record else None
 
     def save_bot(record: dict[str, Any]) -> bool:
+        if suppressed(record.get('id')): return False
         record = _collapse_current_sources(record)
         result = store.save_bot(record)
         note_rich_field_record(store, record)

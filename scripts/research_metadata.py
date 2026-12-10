@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import time
 from urllib import request, error
+from archive_takedowns import suppressed
 
 DATA = "https://data.spicychatarchive.drache.uk/"
 SITE = "https://spicychatarchive.drache.uk/"
@@ -80,7 +81,7 @@ def preserve_disappearing_fields(record,incoming,source):
     id=record.get("id")
     old=obj(obj(record.get("current")).get(source))
     at=obj(obj(record.get("sources")).get(source)).get("lastSeenAt")
-    if not valid_id(id) or not trusted_snapshot(id,source,old,at): return False
+    if not valid_id(id) or suppressed(id) or not trusted_snapshot(id,source,old,at): return False
     if obj(record.get("status")).get("current") not in ("public","deleted"): return False
     if not any(obj(e).get("status")=="public" and obj(e).get("source") in SOURCES and stamp(obj(e).get("from")) for e in rows(record.get("availabilityHistory"))): return False
     # Only retain from a real previous public snapshot. New failed/native-empty
@@ -97,7 +98,7 @@ def preserve_disappearing_fields(record,incoming,source):
 
 def project_record(id,record,origin="standalone"):
     """Project a public record, or refuse it. Values never claim live verification."""
-    if not isinstance(record,dict) or record.get("id")!=id: return None
+    if suppressed(id) or not isinstance(record,dict) or record.get("id")!=id: return None
     if obj(record.get("status")).get("current") not in ("public","deleted"): return None
     events=[]
     for e in rows(record.get("availabilityHistory")):
@@ -148,6 +149,7 @@ def empty_result(id,state):
         "associations":{"currentVerified":"unknown","historicalObservations":[],"coverage":"not-collected"}}
 
 def attach_relationships(result,payload):
+    if suppressed(result["id"]): return
     if not isinstance(payload,dict) or payload.get("schemaVersion")!=1 or not isinstance(payload.get("observations"),list): return
     found=[]
     for r in payload["observations"]:
@@ -197,6 +199,9 @@ def recover(ids,reader,*,locator_budget=64,shard_budget=64,relationships=True):
         raise ValueError("Archive runtime read guard unavailable or paused")
     results={}; missing=[]
     for id in ids:
+        if suppressed(id):
+            results[id]=empty_result(id,"suppressed")
+            continue
         status,doc=reader.get(DATA+"bots/"+id[:2]+"/"+id+".json")
         if status=="ok":
             results[id]=project_record(id,doc) or empty_result(id,"no-public-evidence")

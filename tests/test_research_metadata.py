@@ -80,3 +80,13 @@ class Tests(unittest.TestCase):
         for d in ({"failedCharacterIds":[ID],"unresolvedNameIds":[],"messages":[]},{"failedCharacterIds":["not-id"],"unresolvedNameIds":[]}):
             with self.assertRaises(ValueError):r.parse_input(d)
         self.assertEqual(r.parse_input({"failedCharacterIds":[ID,ID],"unresolvedNameIds":[ID]})["failedCharacterIds"],[ID])
+
+    def test_suppressed_ids_never_read_or_project(self):
+        from unittest.mock import patch
+        rd=Reader({r.SITE+"data/runtime.json":("ok",{"storageMode":"r2","r2ReadAllowed":True,"publicDataBaseUrl":r.DATA.rstrip("/")})})
+        with patch.object(r,"suppressed",side_effect=lambda v:v==ID):
+            self.assertIsNone(r.project_record(ID,fixture()))
+            self.assertFalse(r.preserve_disappearing_fields(fixture(),{},"character-api"))
+            x=r.recover([ID],rd,relationships=False)[ID]
+            self.assertEqual(x["result"],"suppressed")
+            self.assertEqual(len(rd.calls),1)

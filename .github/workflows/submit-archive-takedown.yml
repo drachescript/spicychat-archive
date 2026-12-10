@@ -1,0 +1,77 @@
+name: Submit permanent Archive takedown
+on:
+  workflow_dispatch:
+    inputs:
+      digest:
+        description: "SHA-256 digest (use the private browser helper, NOT the original ID)"
+        required: true
+        type: string
+      prefix:
+        description: "Two-character storage prefix from the helper"
+        required: true
+        type: string
+      reason:
+        description: "Optional generic category (public workflow metadata)"
+        required: false
+        default: "safety takedown"
+        type: choice
+        options:
+          - safety takedown
+          - privacy request
+          - rights request
+          - other removal
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: archive-takedown-registry
+  cancel-in-progress: false
+  queue: max
+jobs:
+  register:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Permanently register digest and dispatch cleanup
+        env:
+          DIGEST: ${{ inputs.digest }}
+          PREFIX: ${{ inputs.prefix }}
+          REASON: ${{ inputs.reason }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          saved=false
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main --depth=1
+            git reset --hard origin/main
+            python scripts/register_takedown_digest.py
+            if git diff --quiet -- .github/archive-takedowns.json; then
+              saved=true
+              break
+            fi
+            git add .github/archive-takedowns.json
+            git commit -m "Register permanent Archive safety removal"
+            if git push origin HEAD:main; then saved=true; break; fi
+            sleep 2
+          done
+          if [ "$saved" != true ]; then
+            echo "::error::Registry could not be updated; no completion claimed."
+            exit 1
+          fi
+          # GITHUB_TOKEN pushes do not normally trigger other push workflows.
+          # Explicitly dispatch all three; retry the form if any dispatch fails.
+          gh workflow run archive-takedown.yml --ref main
+          gh workflow run pages.yml --ref main
+          gh workflow run deploy-import-worker.yml --ref main
+          echo "Permanent suppression registered and cleanup/deployments requested. Check the separate safety takedown workflow for physical deletion." >> "$GITHUB_STEP_SUMMARY"

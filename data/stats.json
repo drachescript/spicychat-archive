@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-09T00:28:30Z",
+  "generatedAt": "2026-12-09T12:32:40Z",
   "startedAt": "2026-09-28T00:00:00Z",
-  "totalBots": 1506218,
-  "publicIndexBots": 1470088,
-  "deletedBots": 31423,
-  "latestAdded": 0,
+  "totalBots": 1507331,
+  "publicIndexBots": 1471058,
+  "deletedBots": 31448,
+  "latestAdded": 1113,
   "growth": {
-    "added24h": 2757,
-    "added7d": 12686,
-    "added30d": 49722,
-    "averagePerDay": 1310.2,
-    "observedHours": 1716.0,
-    "observedGrowth": 1494949
+    "added24h": 2186,
+    "added7d": 9888,
+    "added30d": 50368,
+    "averagePerDay": 1419.7,
+    "observedHours": 1728.1,
+    "observedGrowth": 1496062
   },
   "adaptiveDiscovery": {
     "basePages": 500,
@@ -17666,39 +17666,90 @@
       },
       "publicIndexCountSource": "carried-forward",
       "addedSincePrevious": 0
+    },
+    {
+      "at": "2026-12-09T12:32:40Z",
+      "kind": "archive-run",
+      "workflowRunUrl": "https://github.com/drachescript/spicychat-archive/actions/runs/48296240573",
+      "totalBots": 1507331,
+      "publicIndexBots": 1471058,
+      "deletedBots": 31448,
+      "missingBots": 29,
+      "reconciliationGap": 4825,
+      "unreconciledBots": 4825,
+      "runDurationSeconds": 2065,
+      "listings": {
+        "latest": {
+          "found": 1471058,
+          "count": 5000,
+          "new": 1114,
+          "changed": 1203
+        }
+      },
+      "exploration": {
+        "hits": 0,
+        "new": 0,
+        "changed": 0,
+        "pageBudget": 0,
+        "pagesCompleted": 0,
+        "nextPageBudget": 0,
+        "timeLimited": false,
+        "durationSeconds": 0,
+        "errors": [],
+        "partial": false,
+        "naturalEnd": false,
+        "resultCapReached": false,
+        "switchedToCursor": false
+      },
+      "enrichment": {
+        "attempted": 5523,
+        "enriched": 5445
+      },
+      "images": {
+        "attempted": 0,
+        "saved": 0
+      },
+      "deletedConfirmed": 26,
+      "storage": {
+        "usedBytes": 5290727242,
+        "mediaBytes": 0,
+        "objects": 1520103,
+        "writesThisMonth": 291788
+      },
+      "addedSincePrevious": 1113
     }
   ],
   "publicGrowth": {
     "schemaVersion": 1,
-    "generatedAt": "2026-12-09T00:28:30Z",
-    "sampleCount": 256,
-    "latestPublicIndexBots": 1470088,
+    "generatedAt": "2026-12-09T12:32:40Z",
+    "sampleCount": 257,
+    "latestPublicIndexBots": 1471058,
     "firstSampleAt": "2026-09-28T17:36:57Z",
-    "lastSampleAt": "2026-12-08T19:50:25Z",
-    "observedHours": 1706.22,
-    "observedNet": 80049,
-    "averagePerDay": 1734.6,
+    "lastSampleAt": "2026-12-09T12:32:40Z",
+    "observedHours": 1722.93,
+    "observedNet": 81019,
+    "averagePerDay": 1342.8,
     "periods": {
       "24h": {
         "hours": 24,
-        "net": 2487,
+        "net": 1867,
         "complete": true,
-        "spanHours": 34.41,
-        "baselineAt": "2026-12-07T09:25:42Z"
+        "spanHours": 33.37,
+        "baselineAt": "2026-12-08T03:10:21Z"
       },
       "7d": {
         "hours": 168,
-        "net": 9763,
+        "net": 7441,
         "complete": true,
-        "spanHours": 202.11,
-        "baselineAt": "2026-11-30T09:44:06Z"
+        "spanHours": 173.18,
+        "baselineAt": "2026-12-02T07:21:51Z"
       },
       "30d": {
         "hours": 720,
-        "net": 35404,
+        "net": 36666,
         "complete": true,
-        "spanHours": 721.19,
-        "baselineAt": "2026-11-08T18:38:57Z"
+        "spanHours": 726.89,
+        "baselineAt": "2026-11-09T05:39:28Z"
       }
     }
   }

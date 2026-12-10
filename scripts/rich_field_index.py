@@ -15,6 +15,8 @@ rebuilt from all materialized bot objects when needed.
 """
 from __future__ import annotations
 
+from archive_takedowns import suppressed, redact
+
 import argparse
 import json
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -129,6 +131,7 @@ def _load_state(store: R2ArchiveStore) -> dict[str, Any]:
 
 
 def note_record(store: R2ArchiveStore, record: dict[str, Any]) -> None:
+    if suppressed(record.get('id')): return
     bot_id = str(record.get("id") or "").lower()
     if not bot_id:
         return

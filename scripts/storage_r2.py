@@ -7,6 +7,8 @@ contains the website, code and tiny generated runtime manifests.
 """
 from __future__ import annotations
 
+from archive_takedowns import suppressed, redact
+
 import gzip
 import hashlib
 import json
@@ -429,6 +431,12 @@ class R2ArchiveStore:
     def put_json(
         self, key: str, data: Any, *, public: bool = False, category: str = "data", known_new: bool = False
     ) -> None:
+        # Avoid reintroducing removed rows via rankings, indexes or imports.
+        if not key.startswith('bots/'):
+            data, _ = redact(data)
+        elif suppressed(data.get('id') if isinstance(data, dict) else None):
+            return
+        if data is None: return
         raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         self.put_bytes(
             key,
@@ -541,6 +549,7 @@ class R2ArchiveStore:
                     self.discovery_dirty = True
 
     def register_id(self, bot_id: str) -> bool:
+        if suppressed(bot_id): return False
         bot_id = str(bot_id).lower()
         if bot_id in self.known_ids:
             return False
@@ -634,6 +643,7 @@ class R2ArchiveStore:
         return f"{self.public_base_url}/{key.lstrip('/')}"
 
     def load_bot(self, bot_id: str) -> dict[str, Any] | None:
+        if suppressed(bot_id): return None
         bot_id = str(bot_id).lower()
         if self.known_ids and bot_id not in self.known_ids:
             return None
@@ -650,6 +660,7 @@ class R2ArchiveStore:
         return deepcopy(data)
 
     def save_bot(self, record: dict[str, Any]) -> bool:
+        if suppressed(record.get('id')): return False
         bot_id = str(record["id"]).lower()
         is_new = bot_id not in self.known_ids
         self.put_json(self.bot_key(bot_id), record, public=True, category="bot", known_new=is_new)

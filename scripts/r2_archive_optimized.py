@@ -14,6 +14,8 @@ It also adds:
 """
 from __future__ import annotations
 
+from archive_takedowns import suppressed, redact
+
 import hashlib
 import json
 import os

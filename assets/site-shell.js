@@ -10,6 +10,7 @@
     ['/guide/', 'Archive for Dummies'],
     ['/stats/', 'Stats'],
     ['/faq/', 'FAQ'],
+    ['/report/', 'Report a bot'],
   ];
   const secondary = [
     ['/bots/', 'Public bots'],

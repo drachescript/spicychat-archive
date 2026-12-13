@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "contract": "archive-statistics-directory-v1",
+  "description": "Static directory of existing published JSON datasets. No combined observation time; no new collection or network requests on page load.",
+  "datasets": [
+    {
+      "id": "catalog",
+      "label": "Catalog totals and reconciliation",
+      "url": "https://spicychatarchive.drache.uk/data/manifest.json",
+      "timestampField": "generatedAt",
+      "limitations": "Counts are arithmetic; not complete per-ID live reconciliation."
+    },
+    {
+      "id": "statistics",
+      "label": "Archive growth and run history",
+      "url": "https://spicychatarchive.drache.uk/data/stats.json",
+      "timestampField": "generatedAt",
+      "limitations": "Historical published snapshots, not live counters."
+    },
+    {
+      "id": "public-growth",
+      "label": "Public catalog growth",
+      "url": "https://spicychatarchive.drache.uk/data/public-growth.json",
+      "timestampField": "generatedAt",
+      "limitations": "Use actual observation timestamps and period spans."
+    },
+    {
+      "id": "r2-usage",
+      "label": "R2 quota and storage",
+      "url": "https://spicychatarchive.drache.uk/data/r2-usage.json",
+      "timestampField": "checkedAt",
+      "limitations": "Provider measurement; may predate latest crawler run."
+    },
+    {
+      "id": "coverage",
+      "label": "Full storage coverage audit",
+      "url": "https://spicychatarchive.drache.uk/data/archive-coverage.json",
+      "timestampField": "generatedAt",
+      "limitations": "Independent audit; may be older than catalog statistics."
+    },
+    {
+      "id": "name-trends",
+      "label": "Name, title and situation statistics",
+      "url": "https://data.spicychatarchive.drache.uk/indexes/name-trends.json",
+      "timestampField": "generatedAt",
+      "limitations": "Ranked summary; name and creator-index coverage differ."
+    },
+    {
+      "id": "tag-stats",
+      "label": "Tag statistics",
+      "url": "https://data.spicychatarchive.drache.uk/indexes/tag-stats.json",
+      "timestampField": "generatedAt",
+      "limitations": "Use the dataset's own coverage and timestamps."
+    },
+    {
+      "id": "tag-history",
+      "label": "Historical tag counts",
+      "url": "https://data.spicychatarchive.drache.uk/indexes/tag-stats-history.json",
+      "timestampField": null,
+      "limitations": "Daily snapshots; retain individual snapshot dates."
+    },
+    {
+      "id": "character-research",
+      "label": "Character optimization research",
+      "url": "https://spicychatarchive.drache.uk/data/character-optimization-research.json",
+      "timestampField": "generatedAt",
+      "limitations": "Sample-specific research, not a complete catalog census."
+    }
+  ],
+  "nameLookup": {
+    "urlTemplate": "https://data.spicychatarchive.drache.uk/indexes/name-trends/{bucket}.json",
+    "bucketCount": 64,
+    "buckets": [
+      "00",
+      "01",
+      "02",
+      "03",
+      "04",
+      "05",
+      "06",
+      "07",
+      "08",
+      "09",
+      "0a",
+      "0b",
+      "0c",
+      "0d",
+      "0e",
+      "0f",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "1a",
+      "1b",
+      "1c",
+      "1d",
+      "1e",
+      "1f",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "26",
+      "27",
+      "28",
+      "29",
+      "2a",
+      "2b",
+      "2c",
+      "2d",
+      "2e",
+      "2f",
+      "30",
+      "31",
+      "32",
+      "33",
+      "34",
+      "35",
+      "36",
+      "37",
+      "38",
+      "39",
+      "3a",
+      "3b",
+      "3c",
+      "3d",
+      "3e",
+      "3f"
+    ],
+    "keyNormalization": "NFKC, collapse whitespace, trim, lowercase; exclude unknown and unknown bot",
+    "bucketAlgorithm": "UTF-8 FNV-1a 32-bit, bitwise AND 63, two lowercase hexadecimal digits",
+    "rowShape": [
+      "displayName",
+      "count"
+    ],
+    "limitations": "Complete exact-name lookup across all existing shards, not one atomic snapshot. The overview and shards are published sequentially. No automatic all-shard download; fetch only the required bucket."
+  }
+}

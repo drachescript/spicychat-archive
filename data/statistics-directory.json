@@ -114,6 +114,62 @@
       "url": "https://spicychatarchive.drache.uk/data/public-classification-rules.json",
       "timestampField": null,
       "limitations": "Versioned rules, not frequency measurements; inferred labels are provisional."
+    },
+    {
+      "id": "historical-tags",
+      "label": "Former-tag statistics",
+      "url": "https://data.spicychatarchive.drache.uk/indexes/historical-tags.json",
+      "timestampField": "generatedAt",
+      "limitations": "Observed historical tag changes, not current official tags."
+    },
+    {
+      "id": "bot-status-audit",
+      "label": "Last-observed status audit",
+      "url": "https://data.spicychatarchive.drache.uk/indexes/bot-status-audit.json",
+      "timestampField": "generatedAt",
+      "limitations": "Historical indexed observations, not live membership."
+    },
+    {
+      "id": "discovery-id-audit",
+      "label": "Discovery and materialization audit",
+      "url": "https://data.spicychatarchive.drache.uk/indexes/discovery-id-audit.json",
+      "timestampField": "generatedAt",
+      "limitations": "Independent inventory audit; may have a different timestamp from catalog statistics."
+    },
+    {
+      "id": "lorebook-coverage",
+      "label": "Public Lorebook catalog and coverage",
+      "url": "https://data.spicychatarchive.drache.uk/indexes/lorebooks.json",
+      "timestampField": "generatedAt",
+      "limitations": "Existing public catalog, not purely aggregate; use totals and coverage for Guides."
+    },
+    {
+      "id": "rulebook-coverage",
+      "label": "Public Rulebook catalog and coverage",
+      "url": "https://data.spicychatarchive.drache.uk/indexes/rulebooks.json",
+      "timestampField": "generatedAt",
+      "limitations": "Existing public catalog, not purely aggregate; listing absence does not prove deletion."
+    },
+    {
+      "id": "tag-palette",
+      "label": "Native and historical tag catalog",
+      "url": "https://spicychatarchive.drache.uk/data/tags.json",
+      "timestampField": null,
+      "limitations": "Tag names and picker counts, not usage frequencies."
+    },
+    {
+      "id": "archive-history",
+      "label": "Archive milestones",
+      "url": "https://spicychatarchive.drache.uk/data/archive-history.json",
+      "timestampField": null,
+      "limitations": "Curated historical milestones, not a continuous time series."
+    },
+    {
+      "id": "web-release-evidence",
+      "label": "Web release evidence",
+      "url": "https://spicychatarchive.drache.uk/data/web-release-evidence.json",
+      "timestampField": null,
+      "limitations": "Source-dated release evidence, not a complete changelog."
     }
   ],
   "nameLookup": {

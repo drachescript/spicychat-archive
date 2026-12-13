@@ -39,6 +39,10 @@ def purge(store, *, extended=False):
                 else:store.put_json(key,clean,public=not key.startswith("_"))
                 counts["redacted"]+=1;touched.append(key)
         counts["scanned"]+=1
+    # Aggregate names have no bot IDs to redact; invalidate the full catalog
+    # on an authorized takedown, then let the normal guarded publisher rebuild.
+    if HASHES and store.exists('indexes/name-catalog.json'):
+        remove('indexes/name-catalog.json')
     # Highest priority: delete canonical objects without reading their bodies.
     for prefix in sorted(set(HASHES.values())):
         for key in store._list_keys("bots/"+prefix+"/"):

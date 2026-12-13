@@ -77,5 +77,43 @@ class NameTrendsTests(unittest.TestCase):
         store.flush_usage.assert_called_once_with(force=True)
 
 
+    def test_full_catalog_matches_all_counts_and_excludes_ids(self):
+        stats, lookup = trends.aggregate(
+            [{"a": ["Luna", "creator"], "b": ["Ｌｕｎａ", "other"], "c": ["Dragon"], "d": ["Unknown"]}],
+            [], "2026-12-13T00:00:00Z")
+        full = trends.full_catalog(stats, lookup)
+        self.assertEqual(full["names"], [["dragon", "Dragon", 1], ["luna", "Luna", 2]])
+        self.assertEqual(full["distinctNames"], 2)
+        self.assertEqual(full["oneUseNames"], 1)
+        self.assertEqual(full["generatedAt"], stats["generatedAt"])
+        store = MagicMock()
+        store.key.side_effect = lambda *parts: "/".join(parts)
+        trends.publish(store, stats, lookup, include_full=True)
+        self.assertEqual(store.put_json.call_count, 66)
+        self.assertEqual(store.put_json.call_args.args[0], trends.FULL_CATALOG_KEY)
+        store.get_json.assert_not_called()
+        with self.assertRaises(ValueError):
+            trends.full_catalog(stats, {})
+        stats["distinctNames"] = 3
+        with self.assertRaises(ValueError):
+            trends.full_catalog(stats, lookup)
+
+    def test_full_catalog_guard_and_suppression(self):
+        from datetime import datetime, timezone
+        from unittest.mock import patch
+        now = datetime(2026, 12, 13, tzinfo=timezone.utc)
+        status = {"checkedAt": "2026-12-13T00:00:00Z", "selectedMode": "r2",
+                  "r2ReadAllowed": True, "usage": {"classA": 743959, "classB": 2497955,
+                  "storageBytes": 5464287812}, "limits": {"classAPause": 950000,
+                  "classBPause": 6000000, "storagePauseBytes": 9400000000}}
+        self.assertTrue(trends.full_catalog_allowed(status, now))
+        self.assertFalse(trends.full_catalog_allowed({}, now))
+        self.assertFalse(trends.full_catalog_allowed({**status, "checkedAt": "2026-12-12T00:00:00Z"}, now))
+        self.assertFalse(trends.full_catalog_allowed({**status, "usage": {**status["usage"], "classA": 890000}}, now))
+        with patch.object(trends, "suppressed", side_effect=lambda v: v == "hidden"):
+            stats, lookup = trends.aggregate([{"hidden": ["Hidden"], "ok": ["Visible"]}], [], "now")
+            self.assertEqual(trends.full_catalog(stats, lookup)["names"], [["visible", "Visible", 1]])
+
+
 if __name__ == "__main__":
     unittest.main()

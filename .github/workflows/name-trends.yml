@@ -46,7 +46,7 @@ jobs:
         run: python scripts/r2_guard_adaptive.py --github-output "$GITHUB_OUTPUT" --status-file "$RUNNER_TEMP/name-trends-usage.json"
       - name: Publish updated name statistics
         if: steps.guard.outputs.mode == 'r2'
-        run: python scripts/publish_name_trends.py
+        run: python scripts/publish_name_trends.py --full-catalog-status "$RUNNER_TEMP/name-trends-usage.json"
       - name: Publish updated tag statistics and daily trend snapshot
         if: steps.guard.outputs.mode == 'r2'
         run: python scripts/publish_tag_stats.py

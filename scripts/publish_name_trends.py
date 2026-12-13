@@ -9,6 +9,8 @@ are NOT interpretations of private/exact scenario text.
 from __future__ import annotations
 
 import argparse
+import json
+from pathlib import Path
 import re
 import unicodedata
 from collections import Counter
@@ -19,6 +21,7 @@ from typing import Any, Iterable, Iterator
 import archive as legacy
 from site_indexes import SCHEMA_VERSION as SOURCE_SCHEMA, _fnv1a32
 from storage_r2 import R2ArchiveStore
+from archive_takedowns import suppressed, contains_id
 
 NAME_SHARDS = 64
 CREATOR_SHARDS = 256
@@ -84,12 +87,14 @@ def aggregate(
     name_display: dict[str, str] = {}
     indexed = 0
     for shard in text_shards:
-        for meta in shard.values():
+        for bot_id, meta in shard.items():
+            if suppressed(bot_id):
+                continue
             indexed += 1
             if not isinstance(meta, list) or not meta:
                 continue
             key = normal_name(meta[0])
-            if not key:
+            if not key or contains_id(key):
                 continue
             names[key] += 1
             if key not in name_display:
@@ -107,7 +112,7 @@ def aggregate(
             if not isinstance(creator_row, dict):
                 continue
             for bot_id, meta in (creator_row.get("bots") or {}).items():
-                if not isinstance(meta, dict) or bot_id in seen_title_ids:
+                if not isinstance(meta, dict) or bot_id in seen_title_ids or suppressed(bot_id):
                     continue
                 seen_title_ids.add(bot_id)
                 title_bots += 1
@@ -182,7 +187,55 @@ def _read_shards(store: R2ArchiveStore, category: str, count: int) -> Iterator[d
             yield data
 
 
-def publish(store: R2ArchiveStore, overview: dict[str, Any], lookup: dict[str, dict[str, Any]]) -> None:
+FULL_CATALOG_KEY = "indexes/name-catalog.json"
+FULL_CATALOG_MAX_BYTES = 128 * 1024 * 1024
+
+
+def full_catalog(overview, lookup):
+    """All normalized names, no bot IDs or account-specific fields."""
+    if set(lookup) != {f"{i:02x}" for i in range(NAME_SHARDS)}:
+        raise ValueError("Incomplete name lookup")
+    names = {}
+    for bucket, rows in lookup.items():
+        for key, row in rows.items():
+            if (key in names or name_bucket(key) != bucket or not isinstance(row, list)
+                    or len(row) != 2 or not isinstance(row[0], str)
+                    or normal_name(row[0]) != key or type(row[1]) is not int or row[1] < 1
+                    or contains_id(key) or contains_id(row[0])):
+                raise ValueError("Invalid name lookup row")
+            names[key] = row
+    if (len(names) != overview["distinctNames"]
+            or sum(row[1] for row in names.values()) != overview["coverage"]["namedBots"]
+            or sum(row[1] == 1 for row in names.values()) != overview["oneUseNames"]):
+        raise ValueError("Name catalog totals disagree with overview")
+    return {
+        "schemaVersion": 1, "contract": "archive-full-name-catalog-v1",
+        "generatedAt": overview["generatedAt"], "coverage": overview["coverage"],
+        "distinctNames": overview["distinctNames"], "oneUseNames": overview["oneUseNames"],
+        "rowShape": ["normalizedName", "displayName", "count"],
+        "names": [[key, *names[key]] for key in sorted(names)],
+        "limitations": ["Last-known indexed bot names, including unavailable bots.",
+                        "Not live availability or evidence of AI generation."],
+    }
+
+
+def full_catalog_allowed(status, now=None):
+    """Extra optional publication uses a fresh successful existing guard."""
+    try:
+        now = now or datetime.now(timezone.utc)
+        at = datetime.fromisoformat(status["checkedAt"].replace("Z", "+00:00"))
+        age = (now - at).total_seconds()
+        usage, limits = status["usage"], status["limits"]
+        return (status["selectedMode"] == "r2" and status["r2ReadAllowed"] is True
+                and 0 <= age <= 7200
+                and 0 <= int(usage["classA"]) < min(890000, int(limits["classAPause"]) - 10000)
+                and 0 <= int(usage["classB"]) < int(limits["classBPause"]) - 10000
+                and 0 <= int(usage["storageBytes"]) < int(limits["storagePauseBytes"]) - FULL_CATALOG_MAX_BYTES)
+    except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
+        return False
+
+
+def publish(store: R2ArchiveStore, overview: dict[str, Any], lookup: dict[str, dict[str, Any]], *, include_full=False) -> None:
     # Publish shards before the manifest so clients never see an overview for
     # which a newly created lookup shard is missing.
     for bucket, names in sorted(lookup.items()):
@@ -192,12 +245,21 @@ def publish(store: R2ArchiveStore, overview: dict[str, Any], lookup: dict[str, d
             public=True,
         )
     store.put_json(store.key("indexes", "name-trends.json"), overview, public=True)
+    if include_full:
+        catalog = full_catalog(overview, lookup)
+        raw = json.dumps(catalog, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        if len(raw) <= FULL_CATALOG_MAX_BYTES:
+            store.put_json(store.key(FULL_CATALOG_KEY), catalog, public=True)
+            print(f"Full name catalog: {catalog['distinctNames']:,} names, {len(raw):,} decoded bytes.", flush=True)
+        else:
+            print("Full name catalog skipped: size ceiling exceeded; existing snapshot retained.", flush=True)
     store.flush_usage(force=True)
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true", help="Compute but do not write R2 statistics")
+    ap.add_argument("--full-catalog-status", type=Path, help="Fresh existing R2 guard status for optional full name publication")
     args = ap.parse_args()
     config = legacy.load_config()
     if not R2ArchiveStore.credentials_present():
@@ -218,7 +280,16 @@ def main() -> int:
         flush=True,
     )
     if not args.dry_run:
-        publish(store, overview, names)
+        status = {}
+        if args.full_catalog_status:
+            try:
+                status = json.loads(args.full_catalog_status.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                pass
+        include_full = full_catalog_allowed(status)
+        if not include_full:
+            print("Full name catalog skipped: optional quota guard not satisfied.", flush=True)
+        publish(store, overview, names, include_full=include_full)
         print("Name and title-pattern stats published to public R2 indexes.", flush=True)
     return 0
 

@@ -65,6 +65,55 @@
       "url": "https://spicychatarchive.drache.uk/data/character-optimization-research.json",
       "timestampField": "generatedAt",
       "limitations": "Sample-specific research, not a complete catalog census."
+    },
+    {
+      "id": "full-name-catalog",
+      "label": "Full exact-name frequency catalog",
+      "url": "https://data.spicychatarchive.drache.uk/indexes/name-catalog.json",
+      "timestampField": "generatedAt",
+      "limitations": "All indexed normalized names and counts in one JSON; optional quota-guarded publication, may be absent or older than overview. No bot IDs."
+    },
+    {
+      "id": "character-optimization-guide",
+      "label": "Character optimization guidance",
+      "url": "https://spicychatarchive.drache.uk/data/character-optimization-guide.json",
+      "timestampField": "generatedAt",
+      "limitations": "Research-based field statistics and recommendations; respect coverage and limitations."
+    },
+    {
+      "id": "creation-assistant-research",
+      "label": "Creation Assistant aggregate research",
+      "url": "https://spicychatarchive.drache.uk/data/creation-assistant/research-summary.json",
+      "timestampField": "generatedAt",
+      "limitations": "Sample cohorts, group chat and language benchmarks."
+    },
+    {
+      "id": "archive-feed",
+      "label": "Archive run and growth feed",
+      "url": "https://spicychatarchive.drache.uk/data/archive-feed.json",
+      "timestampField": "generatedAt",
+      "limitations": "Latest published run status; not a live counter."
+    },
+    {
+      "id": "exploration-status",
+      "label": "Latest exploration status",
+      "url": "https://spicychatarchive.drache.uk/data/last-exploration-status.json",
+      "timestampField": "at",
+      "limitations": "Last run discovery status, not total historical coverage."
+    },
+    {
+      "id": "language-palette",
+      "label": "Language evidence palette",
+      "url": "https://spicychatarchive.drache.uk/data/language-palette.json",
+      "timestampField": null,
+      "limitations": "Versioned detector resources, not language distribution counts."
+    },
+    {
+      "id": "classification-rules",
+      "label": "Public classification rules",
+      "url": "https://spicychatarchive.drache.uk/data/public-classification-rules.json",
+      "timestampField": null,
+      "limitations": "Versioned rules, not frequency measurements; inferred labels are provisional."
     }
   ],
   "nameLookup": {
@@ -142,6 +191,16 @@
       "displayName",
       "count"
     ],
-    "limitations": "Complete exact-name lookup across all existing shards, not one atomic snapshot. The overview and shards are published sequentially. No automatic all-shard download; fetch only the required bucket."
+    "limitations": "Complete exact-name lookup across all existing shards, not one atomic snapshot. The overview and shards are published sequentially. No automatic all-shard download; fetch only the required bucket.",
+    "fullCatalog": {
+      "url": "https://data.spicychatarchive.drache.uk/indexes/name-catalog.json",
+      "contract": "archive-full-name-catalog-v1",
+      "rowShape": [
+        "normalizedName",
+        "displayName",
+        "count"
+      ],
+      "publication": "Optional output of the existing guarded name-trends workflow; check its own generatedAt. No extra source scans."
+    }
   }
 }

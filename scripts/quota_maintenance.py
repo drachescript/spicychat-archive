@@ -79,6 +79,7 @@ def inventory_due(config,status,audit,now):
 
 def research_caps(config,status,now,records,seconds):
     """Temporary larger stored-record batches, never higher native API concurrency."""
+    records,seconds=min(30000,records),min(1800,seconds)
     if not active(config,now) or paced_room(config,status,now)<10000:
         return records,seconds
     p=config['storage']['maintenance_window']['class_a_pacing']

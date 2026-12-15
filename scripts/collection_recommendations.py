@@ -70,22 +70,28 @@ class Discovery:
     """Deterministic UUID sample; candidate selection only, not published counts."""
     def __init__(self, divisor=SAMPLE_DIVISOR, min_title=MIN_SAMPLE_TITLE):
         self.divisor=divisor; self.min_title=min_title
-        self.title=Counter(); self.sampled=0; self.pruned=0
+        self.title=Counter(); self.name=Counter(); self.sampled=0; self.pruned=0
     def add(self,id,meta):
         if not eligible(id,meta) or zlib.crc32(id.lower().encode()) % self.divisor: return
         self.sampled+=1
         self.title.update(terms(meta.get("title")))
-        if len(self.title)>MAX_VOCAB:
-            self.title=Counter(dict(sorted(self.title.items(),key=lambda x:(-x[1],x[0]))[:MAX_VOCAB//2]))
-            self.pruned+=1
+        self.name.update(terms(meta.get("name")))
+        for field in ("title","name"):
+            counter=getattr(self,field)
+            if len(counter)>MAX_VOCAB:
+                setattr(self,field,Counter(dict(sorted(counter.items(),key=lambda x:(-x[1],x[0]))[:MAX_VOCAB//2])))
+                self.pruned+=1
     def result(self,at):
-        rows=[(k,n) for k,n in self.title.items() if n>=self.min_title]
-        # Reserve capacity for both single words and recurring phrases.
-        single=sorted((x for x in rows if " " not in x[0]),key=lambda x:(-x[1],x[0]))[:400]
-        phrases=sorted((x for x in rows if " " in x[0]),key=lambda x:(-x[1],x[0]))[:400]
+        # Reserve some capacity for name-heavy candidates as well as titles.
+        chosen=set()
+        for counter,cap in ((self.title,300),(self.name,100)):
+            rows=[(k,n) for k,n in counter.items() if n>=self.min_title]
+            for phrase in (False,True):
+                ranked=sorted((x for x in rows if (" " in x[0])==phrase),key=lambda x:(-x[1],x[0]))
+                chosen.update(k for k,n in ranked[:cap])
         return {"schemaVersion":1,"generatedAt":at,"sampledBots":self.sampled,"sampleDivisor":self.divisor,
                 "vocabularyPrunes":self.pruned,"minSampleTitle":self.min_title,
-                "terms":sorted(k for k,n in single+phrases)}
+                "terms":sorted(chosen)}
 
 @lru_cache(maxsize=256)
 def lang(v): return code_of(v)
@@ -119,7 +125,7 @@ class Verification:
         self.tags=Counter(); self.pairs=Counter(); self.baseline=Counter()
         self.name=Counter(); self.title=Counter(); self.union=Counter(); self.exact_name=Counter()
         self.term_tagged=Counter(); self.joints=defaultdict(Counter); self.languages=defaultdict(Counter)
-        self.creators=defaultdict(set); self.lang_coverage=Counter()
+        self.creators=defaultdict(set); self.lang_coverage=Counter(); self.term_pairs=Counter()
     def add(self,id,creator,meta,raw_tags):
         if not eligible(id,meta): return
         self.indexed+=1
@@ -137,7 +143,9 @@ class Verification:
         n=nt&self.candidates; t=tt&self.candidates
         self.name.update(n); self.title.update(t); self.union.update(n|t)
         self.exact_name.update([norm(meta.get("name"))] if norm(meta.get("name")) in self.candidates else [])
-        for term in n|t:
+        matched=n|t
+        self.term_pairs.update(combinations(sorted(matched),2))
+        for term in matched:
             if len(self.creators[term])<self.min_creators and creator: self.creators[term].add(creator)
             self.languages[term][language_code]+=1
             if tags:
@@ -145,8 +153,9 @@ class Verification:
     def result(self,at):
         rows=[]
         for k,count in self.union.items():
-            if (count<self.min_support or self.title[k]<self.min_support//2 or len(self.creators[k])<self.min_creators
-                or (" " not in k and self.exact_name[k]>self.title[k]*2)): continue
+            if (count<self.min_support or max(self.title[k],self.name[k])<self.min_support//2
+                or len(self.creators[k])<self.min_creators
+                or (" " not in k and self.exact_name[k]>max(self.title[k]*2,count*.6))): continue
             related=[]
             for tag,joint in self.joints[k].items():
                 stats=association(joint,self.term_tagged[k],self.baseline[tag],self.tagged_text)
@@ -154,7 +163,7 @@ class Verification:
                     related.append({"tag":OFFICIAL[tag],**stats})
             related.sort(key=lambda r:(-r["jointCount"],-r["lift"],r["tag"]))
             # Unigrams need some positive tag evidence; phrases may stand alone.
-            if " " not in k and not related: continue
+            if (" " not in k or self.title[k]<self.min_support//2) and not related: continue
             rows.append({"id":"text:"+k,"label":k.title(),"kind":"text","term":k,
                 "globalCount":count,"nameCount":self.name[k],"titleCount":self.title[k],
                 "exactNameCount":self.exact_name[k],"taggedCount":self.term_tagged[k],
@@ -190,8 +199,21 @@ class Verification:
         for cat in RULES["categories"]:
             values=sorted({norm(x) for x in cat["labels"]}&observed)
             for term in values: relations.setdefault(term,set()).update(v for v in values if v!=term)
+        # Data-driven overlap and lift are advisory, never synonyms.
+        related_words=defaultdict(list)
+        kept_terms={r["term"] for r in kept}
+        for (a,b),joint in self.term_pairs.items():
+            if a not in kept_terms or b not in kept_terms or joint<max(10,self.min_support//5): continue
+            if a in b.split() or b in a.split() or a in b or b in a: continue
+            lift=joint*self.text_bots/(self.union[a]*self.union[b])
+            jaccard=joint/(self.union[a]+self.union[b]-joint)
+            if lift<2 or jaccard<.08: continue
+            for source,target in ((a,b),(b,a)):
+                related_words[source].append({"term":target,"jointCount":joint,
+                    "lift":round(lift,3),"jaccard":round(jaccard,4)})
         for r in kept:
             r["relatedTerms"]=sorted(relations.get(r["term"],set()))[:6]
+            r["relatedKeywords"]=sorted(related_words[r["term"]],key=lambda x:(-x["jaccard"],-x["jointCount"],x["term"]))[:4]
         native=[{"id":"tag:"+k,"label":label,"kind":"official-tag","officialTags":[label],
                  "globalCount":self.tags[k],"historicalOnly":k in RETIRED}
                 for k,label in OFFICIAL.items()]
@@ -208,10 +230,10 @@ class Verification:
                 "discovery":self.discovery,"thresholds":{"minSupport":self.min_support,"minCreators":self.min_creators,"minAssociationLift":1.5},
                 "officialTags":native,"tagPairs":pairs[:60],"recommendations":kept[:MAX_TEXT_ROWS],
                 "matching":{"normalization":"NFKC lowercase; Unicode letter tokens; hyphen/space joins; no punctuation bridging; 1–3 token exact sequences",
-                 "officialTags":"exact normalized tag equality","relatedTags":"association only; not automatic OR match",
+                 "officialTags":"exact normalized tag equality","relatedTags":"association only; not automatic OR match","relatedKeywords":"exact term co-occurrence; not synonyms or automatic OR matches",
                  "aliases":"observed diacritic variants; primary and alias counts overlap and are not additive",
                  "language":"reported language, explicit language tag or bracket prefix; unknown/conflicts retained; not translation"},
-                "limitations":["Candidate discovery is a bounded deterministic sample, verified counts are exact for retained terms on eligible indexed rows.",
+                "limitations":["Candidate discovery is a bounded deterministic name/title sample, verified counts are exact for retained terms on eligible indexed rows.",
                 "Not live SpicyChat totals or semantic labels; names may fall back to titles in the source index.",
                 "Language evidence is sparse and not language identification of the keyword itself; unsegmented East Asian/Thai text excluded.",
                 "Generic names, negation and polysemy are imperfectly filtered. Local preview and user confirmation required."]}

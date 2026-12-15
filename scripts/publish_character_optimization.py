@@ -20,12 +20,12 @@ def now():return datetime.now(timezone.utc).isoformat().replace("+00:00","Z")
 def load(p):return json.loads(p.read_text(encoding="utf-8"))
 def atomic(p,x):
     tmp=p.with_suffix(".tmp");tmp.write_text(json.dumps(x,indent=2,ensure_ascii=False,allow_nan=False)+"\n",encoding="utf-8");tmp.replace(p)
-def quota_budget(status,config,requested):
+def quota_budget(status,config,requested,*,ceiling=30000):
     u=status.get("usage") or {};g=(config.get("storage") or {}).get("quota_guard") or {}
     if status.get("selectedMode")!="r2" or status.get("r2ReadAllowed") is not True:return 0
     if not all(type(u.get(k)) is int and u[k]>=0 for k in ("classA","classB","storageBytes")):return 0
     if u["classA"]+50000>=int(g.get("class_a_pause") or 950000) or u["storageBytes"]+100000000>=int(g.get("storage_pause_bytes") or 9400000000):return 0
-    return max(0,min(30000,requested,(int(g.get("class_b_pause") or 6000000)-u["classB"]-500000)//4))
+    return max(0,min(ceiling,requested,(int(g.get("class_b_pause") or 6000000)-u["classB"]-500000)//4))
 def inventory(store,kind,shard):
     prefix=store.key(PREFIX[kind],shard)+"/";token=None;out=[]
     for _ in range(100):
@@ -250,7 +250,10 @@ def validate(g,r):
     publishable_counts(r["counts"])
 def main():
     parser=argparse.ArgumentParser();parser.add_argument("--quota",type=Path,required=True);parser.add_argument("--max-records",type=int,default=20000);parser.add_argument("--seconds",type=int,default=1500);args=parser.parse_args()
-    config=load(ROOT/"config.json");budget=quota_budget(load(args.quota),config,args.max_records)
+    config=load(ROOT/"config.json");status=load(args.quota)
+    from quota_maintenance import research_caps
+    requested,seconds=research_caps(config,status,datetime.now(timezone.utc),args.max_records,args.seconds)
+    budget=quota_budget(status,config,requested,ceiling=45000 if requested>30000 else 30000)
     if budget<1000:print("Research skipped: insufficient safe allowance");return
     from storage_r2 import R2ArchiveStore
     import tiktoken
@@ -262,7 +265,7 @@ def main():
     totals=Counter(state["counts"])
     # Keep the existing corpus checkpoint intact. Reserve time and reads for
     # the independent bounded Lorebook sample and existing catalog aggregates.
-    deadline=time.monotonic()+min(1800,max(60,args.seconds));changed=False;used=0;visited=0
+    deadline=time.monotonic()+min(2400 if seconds>args.seconds else 1800,max(60,seconds));changed=False;used=0;visited=0
     saved_cursor=state["cursor"]
     while visited<64 and time.monotonic()<deadline:
         pos=int(state["cursor"])%len(SHARDS);kind,shard=SHARDS[pos];key=kind+"/"+shard

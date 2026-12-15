@@ -7,6 +7,8 @@ Not an official taxonomy, sitewide live totals or past tag assignments.
 from __future__ import annotations
 
 import argparse
+import json
+from pathlib import Path
 import unicodedata
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -14,7 +16,8 @@ from itertools import combinations
 from typing import Any, Iterable
 
 import archive as legacy
-from publish_name_trends import _read_shards
+from publish_name_trends import _read_shards, full_catalog_allowed
+from archive_takedowns import suppressed
 from site_indexes import _fnv1a32
 from storage_r2 import R2ArchiveStore
 from public_performance import PortfolioResearch, ranking_samples
@@ -40,7 +43,7 @@ def count_rows(counts: Counter[str], labels: dict[str, str], limit: int, *, leas
     return [{"tag": labels.get(tag, tag), "key": tag, "count": count} for tag, count in order[:limit]]
 
 
-def aggregate(shards: Iterable[dict[str, Any]], generated_at: str, rankings=()) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+def aggregate(shards: Iterable[dict[str, Any]], generated_at: str, rankings=(), *, recommendations=None) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
     performance = PortfolioResearch(generated_at,rankings)
     counts: Counter[str] = Counter()
     labels: dict[str, str] = {}
@@ -66,13 +69,15 @@ def aggregate(shards: Iterable[dict[str, Any]], generated_at: str, rankings=()) 
             for bot_id, meta in bots.items():
                 # A bot moving creators may briefly appear twice; count ID once.
                 bot_key = str(bot_id or "").strip().lower()
-                if not bot_key or bot_key in counted_ids or not isinstance(meta, dict):
+                if not bot_key or bot_key in counted_ids or not isinstance(meta, dict) or suppressed(bot_key):
                     continue
                 counted_ids.add(bot_key)
                 indexed += 1
                 raw_tags = meta.get("tags")
                 if not isinstance(raw_tags, list):
                     performance.add(bot_key, meta, [])
+                    if recommendations is not None:
+                        recommendations.add(bot_key, username, meta, set())
                     continue
                 tags: set[str] = set()
                 for value in raw_tags:
@@ -81,6 +86,8 @@ def aggregate(shards: Iterable[dict[str, Any]], generated_at: str, rankings=()) 
                         tags.add(key)
                         labels.setdefault(key, " ".join(unicodedata.normalize("NFKC", value).split()).strip())
                 performance.add(bot_key, meta, tags)
+                if recommendations is not None:
+                    recommendations.add(bot_key, username, meta, tags)
                 if not tags:
                     continue
                 tagged += 1
@@ -185,6 +192,8 @@ def publish(store: R2ArchiveStore, overview: dict[str, Any], lookup: dict[str, d
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument('--collection-candidates', type=Path)
+    ap.add_argument('--collection-status', type=Path)
     args = ap.parse_args()
     config = legacy.load_config()
     if not R2ArchiveStore.credentials_present():
@@ -201,7 +210,19 @@ def main() -> int:
         print("Ranking sample unavailable:", type(exc).__name__, flush=True)
         rankings = []
         ranking_status = "temporarily-unavailable"
-    overview, lookup = aggregate(_read_shards(store, "creators", CREATOR_SHARDS), timestamp, rankings)
+    recommendations = None
+    if not args.dry_run and args.collection_candidates and args.collection_status:
+        from collection_recommendations import Verification
+        try:
+            status = json.loads(args.collection_status.read_text(encoding="utf-8"))
+            candidates = json.loads(args.collection_candidates.read_text(encoding="utf-8"))
+            age = (datetime.fromisoformat(timestamp.replace("Z","+00:00")) -
+                   datetime.fromisoformat(candidates["generatedAt"].replace("Z","+00:00"))).total_seconds()
+            if full_catalog_allowed(status) and 0 <= age <= 7200:
+                recommendations = Verification(candidates)
+        except (OSError, ValueError, KeyError, TypeError):
+            print("Collection recommendations skipped: missing or invalid candidates/guard.", flush=True)
+    overview, lookup = aggregate(_read_shards(store, "creators", CREATOR_SHARDS), timestamp, rankings, recommendations=recommendations)
     overview["performance"]["rankingSampleStatus"] = ranking_status
     print(
         f"Tag stats: {overview['coverage']['indexedBots']:,} bots indexed, "
@@ -212,6 +233,17 @@ def main() -> int:
     if not args.dry_run:
         publish(store, overview, lookup)
         print("Published tag statistics and updated daily snapshot history.", flush=True)
+        if recommendations is not None and full_catalog_allowed(status):
+            from collection_recommendations import KEY
+            if recommendations.indexed and recommendations.discovery["sampledBots"] and recommendations.candidates:
+                catalog = recommendations.result(timestamp)
+                store.put_json(store.key(KEY), catalog, public=True)
+                store.flush_usage(force=True)
+                print("Collection recommendations:", len(catalog["recommendations"]), "text themes;",
+                      len(catalog["officialTags"]), "official tags;", len(catalog["tagPairs"]), "tag pairs;",
+                      catalog["coverage"]["indexedBots"], "verified indexed rows.", flush=True)
+            else:
+                print("Collection recommendations skipped: empty source evidence.", flush=True)
     return 0
 
 

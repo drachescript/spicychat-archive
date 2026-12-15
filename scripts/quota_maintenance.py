@@ -58,7 +58,35 @@ def paced_caps(config,status,now):
     extra=max(0,(room-p['base_reserve_ops'])//p['estimated_ops_per_extra_verification'])
     verification=min(p['max_verification_per_run'],100+extra)
     pages=min(p['max_latest_pages'],4+extra//300)
-    return max(4,pages),max(100,verification),min(1000,max(50,verification//4))
+    return max(4,pages),max(100,verification),min(p.get('max_priority_per_run',1000),max(50,verification//4))
+
+def inventory_due(config,status,audit,now):
+    """During the window, refresh stale complete inventories only with paced room."""
+    if not active(config,now):
+        return True
+    if paced_room(config,status,now)<5500:
+        return False
+    try:
+        if audit.get("complete") is True and audit.get("readOnly") is True:
+            checked=stamp(audit["generatedAt"])
+            if checked>now:
+                return False
+            return now-checked>=timedelta(hours=48)
+    except (KeyError,TypeError,ValueError,AttributeError):
+        pass
+    # No trusted previous report: a bounded read-only inventory is useful.
+    return True
+
+def research_caps(config,status,now,records,seconds):
+    """Temporary larger stored-record batches, never higher native API concurrency."""
+    records,seconds=min(30000,records),min(1800,seconds)
+    if not active(config,now) or paced_room(config,status,now)<10000:
+        return records,seconds
+    p=config['storage']['maintenance_window']['class_a_pacing']
+    guard=config['storage']['quota_guard']
+    if status['usage']['classB']>=guard['class_b_pause']-1000000:
+        return records,seconds
+    return max(records,min(45000,int(p.get('research_max_records',records)))),max(seconds,min(2400,int(p.get('research_max_seconds',seconds))))
 
 def recovery_budget(config,status,now):
     room=paced_room(config,status,now)
@@ -89,6 +117,12 @@ def apply(config, now=None, status=None):
             pages,verification,priority=paced_caps(config,status,now)
             # Temporary raised ceiling; ordinary post-window default is unchanged.
             crawler["maintenance_verification_budget"]=max(int(crawler.get("maintenance_verification_budget") or 0),verification)
+            crawler["maintenance_priority_budget"]=max(int(crawler.get("maintenance_priority_budget") or 0),priority)
+            if verification>7500:
+                p=config["storage"]["maintenance_window"]["class_a_pacing"]
+                crawler["maintenance_verification_time_limit_seconds"]=min(3600,max(
+                    int(crawler.get("maintenance_verification_time_limit_seconds") or 1800),
+                    int(p.get("max_verification_seconds",1800))))
         for key,cap in {"latest_max_pages":pages,"maintenance_verification_budget":verification,"maintenance_priority_budget":priority,
                         "missing_verification_budget":50,"enrichment_budget":min(200,verification),"explore_pages_per_run":50,"explore_pages_max":50}.items():
             crawler[key]=min(int(crawler.get(key) or cap),cap)

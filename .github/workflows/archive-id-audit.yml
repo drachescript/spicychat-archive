@@ -46,11 +46,27 @@ jobs:
       - name: Select inventory cadence
         id: cadence
         run: |
-          if [[ "$(python scripts/quota_maintenance.py)" == true && "${{ github.event_name }}" != workflow_dispatch && "$(date -u +%u)" != 1 ]]; then
-            echo "allowed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "allowed=true" >> "$GITHUB_OUTPUT"
-          fi
+          python - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          from datetime import datetime, timezone
+          sys.path.insert(0,"scripts")
+          from quota_maintenance import inventory_due, active
+          def read(path):
+              try: return json.loads(Path(path).read_text())
+              except (OSError, ValueError): return {}
+          config=read("config.json")
+          status=read(Path(os.environ["RUNNER_TEMP"])/"archive-id-audit-usage.json")
+          now=datetime.now(timezone.utc)
+          # Explicit requests still use the provider guard, scheduled maintenance
+          # uses the same paced quota envelope as the crawler and recovery.
+          allowed=(status.get("selectedMode")=="r2" and status.get("r2ReadAllowed") is True and
+                   (os.environ.get("GITHUB_EVENT_NAME")=="workflow_dispatch" or
+                    inventory_due(config,status,read("data/archive-coverage.json"),now)))
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              f.write("allowed="+str(allowed).lower()+"\n")
+          print("Inventory cadence: "+("eligible" if allowed else "deferred: fresh audit or insufficient paced room"))
+          PY
       - name: Compare every discovered ID with search indexes and actual R2 bot JSON keys
         if: steps.guard.outputs.mode == 'r2' && steps.cadence.outputs.allowed == 'true'
         run: |

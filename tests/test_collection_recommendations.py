@@ -69,3 +69,26 @@ class Tests(unittest.TestCase):
         self.assertEqual(len(rows),1)
         self.assertEqual(rows[0]["globalCount"],20)
         self.assertEqual(rows[0]["aliases"][0]["globalCount"],10)
+
+    def test_name_discovery_and_measured_related_keywords(self):
+        discovery=c.Discovery(divisor=1,min_title=1)
+        rows=[]
+        for i in range(100):
+            name="Dragon knight" if i<30 else "Luna"
+            title="Vampire" if i<20 or 30<=i<35 else "Quiet night"
+            row={"status":"public","name":name,"title":title}
+            rows.append((str(i),row,{"fantasy"} if i<35 else {"drama"}))
+            discovery.add(str(i),row)
+        candidates=discovery.result("now")
+        self.assertIn("dragon knight",candidates["terms"])
+        v=c.Verification(candidates,min_support=10,min_creators=1)
+        for id,row,tags in rows:
+            v.add(id,"creator",row,tags)
+        result={x["term"]:x for x in v.result("now")["recommendations"]}
+        self.assertEqual(result["dragon knight"]["globalCount"],30)
+        self.assertEqual(result["dragon knight"]["titleCount"],0)
+        self.assertEqual(result["dragon knight"]["nameCount"],30)
+        related=next(x for x in result["dragon knight"]["relatedKeywords"] if x["term"]=="vampire")
+        self.assertEqual(related["jointCount"],20)
+        self.assertAlmostEqual(related["jaccard"],20/35,4)
+        self.assertEqual(result["dragon knight"]["aliases"],[])

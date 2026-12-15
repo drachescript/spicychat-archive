@@ -265,7 +265,7 @@ def main():
     totals=Counter(state["counts"])
     # Keep the existing corpus checkpoint intact. Reserve time and reads for
     # the independent bounded Lorebook sample and existing catalog aggregates.
-    deadline=time.monotonic()+min(2400 if seconds>args.seconds else 1800,max(60,seconds));changed=False;used=0;visited=0
+    deadline=time.monotonic()+max(60,seconds);changed=False;used=0;visited=0
     saved_cursor=state["cursor"]
     while visited<64 and time.monotonic()<deadline:
         pos=int(state["cursor"])%len(SHARDS);kind,shard=SHARDS[pos];key=kind+"/"+shard

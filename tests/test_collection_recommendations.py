@@ -33,7 +33,7 @@ class Tests(unittest.TestCase):
         candidates=discovery.result("now")
         self.assertEqual(candidates["sampledBots"],100)
         v=c.Verification(candidates,min_support=10,min_creators=1)
-        overview,_=tags.aggregate(source,"now",recommendations=v)
+        overview,_=tags.aggregate(source,"2026-12-14T00:00:00Z",recommendations=v)
         r=v.result("now")
         self.assertEqual(r["coverage"]["indexedBots"],100)
         self.assertEqual(r["coverage"]["taggedTextBots"],100)

@@ -68,6 +68,7 @@ class QuotaMaintenanceTests(unittest.TestCase):
         stale=status|{"checkedAt":"2026-12-13T15:55:00Z"}
         self.assertFalse(inventory_due(c,stale,{},now))
         self.assertEqual(research_caps(c,stale,now,30000,1800),(30000,1800))
+        self.assertEqual(research_caps(c,stale,now,45000,2400),(30000,1800))
         high=status|{"usage":status["usage"]|{"classA":899000}}
         self.assertFalse(inventory_due(c,high,{},now))
         self.assertEqual(research_caps(c,high,now,30000,1800),(30000,1800))

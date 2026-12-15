@@ -1,0 +1,25 @@
+name: SC Creators public Typesense comparison
+on:
+  push:
+    branches: [main]
+    paths: ["scripts/sc_collaboration_probe.py"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Bounded aggregate-only comparison
+        run: python scripts/sc_collaboration_probe.py --output "$RUNNER_TEMP/sc-typesense-comparison.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sc-typesense-comparison
+          path: ${{ runner.temp }}/sc-typesense-comparison.json
+          retention-days: 7

@@ -7,6 +7,7 @@ on:
     paths:
       - "scripts/publish_name_trends.py"
       - "scripts/publish_tag_stats.py"
+      - "scripts/collection_recommendations.py"
       - "scripts/public_performance.py"
       - "scripts/publish_historical_tags.py"
       - "scripts/publish_bot_status_audit.py"
@@ -46,10 +47,10 @@ jobs:
         run: python scripts/r2_guard_adaptive.py --github-output "$GITHUB_OUTPUT" --status-file "$RUNNER_TEMP/name-trends-usage.json"
       - name: Publish updated name statistics
         if: steps.guard.outputs.mode == 'r2'
-        run: python scripts/publish_name_trends.py --full-catalog-status "$RUNNER_TEMP/name-trends-usage.json"
+        run: python scripts/publish_name_trends.py --full-catalog-status "$RUNNER_TEMP/name-trends-usage.json" --collection-candidates "$RUNNER_TEMP/collection-candidates.json"
       - name: Publish updated tag statistics and daily trend snapshot
         if: steps.guard.outputs.mode == 'r2'
-        run: python scripts/publish_tag_stats.py
+        run: python scripts/publish_tag_stats.py --collection-candidates "$RUNNER_TEMP/collection-candidates.json" --collection-status "$RUNNER_TEMP/name-trends-usage.json"
       - name: Publish archived former-tag lookup
         if: steps.guard.outputs.mode == 'r2'
         run: python scripts/publish_historical_tags.py

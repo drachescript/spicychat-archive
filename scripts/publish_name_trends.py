@@ -82,6 +82,7 @@ def aggregate(
     text_shards: Iterable[dict[str, Any]],
     creator_shards: Iterable[dict[str, Any]],
     generated_at: str,
+    *, discovery=None,
 ) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
     names: Counter[str] = Counter()
     name_display: dict[str, str] = {}
@@ -116,6 +117,8 @@ def aggregate(
                     continue
                 seen_title_ids.add(bot_id)
                 title_bots += 1
+                if discovery is not None:
+                    discovery.add(bot_id, meta)
                 title = normalized_title(meta.get("title"))
                 if title:
                     with_titles += 1
@@ -260,6 +263,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true", help="Compute but do not write R2 statistics")
     ap.add_argument("--full-catalog-status", type=Path, help="Fresh existing R2 guard status for optional full name publication")
+    ap.add_argument('--collection-candidates', type=Path)
     args = ap.parse_args()
     config = legacy.load_config()
     if not R2ArchiveStore.credentials_present():
@@ -268,11 +272,25 @@ def main() -> int:
     if not store.is_migrated():
         raise RuntimeError("R2 migration incomplete")
     now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    status = {}
+    if args.full_catalog_status:
+        try:
+            status = json.loads(args.full_catalog_status.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            pass
+    discovery = None
+    if args.collection_candidates:
+        args.collection_candidates.unlink(missing_ok=True)
+        if not args.dry_run and full_catalog_allowed(status):
+            from collection_recommendations import Discovery
+            discovery = Discovery()
     overview, names = aggregate(
         _read_shards(store, "text-search", NAME_SHARDS),
         _read_shards(store, "creators", CREATOR_SHARDS),
-        now,
+        now, discovery=discovery,
     )
+    if discovery is not None:
+        args.collection_candidates.write_text(json.dumps(discovery.result(now)), encoding='utf-8')
     print(
         f"Name stats: {overview['coverage']['nameIndexedBots']:,} bots indexed, "
         f"{overview['distinctNames']:,} distinct names, "
@@ -280,12 +298,6 @@ def main() -> int:
         flush=True,
     )
     if not args.dry_run:
-        status = {}
-        if args.full_catalog_status:
-            try:
-                status = json.loads(args.full_catalog_status.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                pass
         include_full = full_catalog_allowed(status)
         if not include_full:
             print("Full name catalog skipped: optional quota guard not satisfied.", flush=True)

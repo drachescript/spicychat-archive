@@ -32,3 +32,5 @@ Public blog link discovery is bounded to one attempt per seven days, fixed offic
 ## API-reported versions — separate evidence contract
 
 See [API version observation contract](web-api-version-observations.md). Existing spicychat-web-capture-v1 is unchanged. The public history catalog has an independent apiVersionObservations array; no API report creates a frontend version or advances HTTP observation dates. Additional frontend meta references may be attached separately with provenance.
+
+An existing Archive completion event can recover a stale watcher check (at least three hours since last attempt). The same workflow concurrency and capture safeguards apply; fresh, future or invalid timestamps do not trigger recovery. No additional cron or R2 usage. API observations still require explicitly reviewed Inspector aggregate evidence.

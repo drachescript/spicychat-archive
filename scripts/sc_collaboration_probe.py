@@ -7,6 +7,8 @@ import math
 from pathlib import Path
 import re
 import time
+import uuid
+from typesense_bulk import request as bulk_request, verify as bulk_verify
 from urllib.parse import urlsplit
 
 import requests
@@ -18,7 +20,7 @@ SAFE_USERNAME = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
 FIELDS = "character_id,name,title,creator_username,creator_user_id,creator_id,creatorId,user_id,avatar_url,num_messages,num_messages_24h,rating_score,rating_count,createdAt,greeting,type,visibility,application_ids,tags"
 SMALL = "character_id,createdAt,type,visibility"
 MAX_POSTS = 14
-MAX_SEARCHES = 32
+MAX_SEARCHES = 40
 MAX_RESPONSE = 8 * 1024 * 1024
 
 def eligible(doc):
@@ -123,11 +125,18 @@ def run(config,probe):
     for n in (10,25,50,100,250):
         if len(pool)<n:
             report["bulk"].append({"requested":n,"status":"insufficient-sample"});continue
-        wanted=set(pool[:n])
-        f=standard+" && character_id:["+",".join(sorted(wanted))+"]"
-        (s,rows),=collect(primary,[query(f,n=n,fields="character_id,num_messages,num_messages_24h,rating_score")])
+        wanted=pool[:n]
+        (s,rows),=collect(primary,[bulk_request(config,wanted)])
         actual=ids(rows)
-        report["bulk"].append({"requested":n,**s,"matched":len(actual&wanted),"unexpected":len(actual-wanted),"missing":len(wanted-actual)})
+        checked=bulk_verify(wanted,{"found":s.get("found"),"hits":[{"document":r} for r in rows]}) if s.get("status")=="ok" and s.get("returned")==len(rows) else {"status":"invalid-response","matched":{}}
+        report["bulk"].append({"requested":n,**s,"matched":len(actual&set(wanted)),"unexpected":len(actual-set(wanted)),"missing":len(set(wanted)-actual),"consumerValidation":checked["status"]})
+    # Synthetic random UUIDs are not claims of real deletion. Never retain them.
+    if len(pool)>=248:
+        wanted=pool[:248]+[str(uuid.uuid4()),str(uuid.uuid4())]
+        (s,rows),=collect(primary,[bulk_request(config,wanted)])
+        actual=ids(rows)
+        checked=bulk_verify(wanted,{"found":s.get("found"),"hits":[{"document":r} for r in rows]}) if s.get("status")=="ok" and s.get("returned")==len(rows) else {"status":"invalid-response","matched":{}}
+        report["mixedBulk"]={**s,"requested":250,"knownSampleMatched":len(actual&set(pool[:248])),"syntheticMatched":len(actual&set(wanted[248:])),"consumerValidation":checked["status"],"unresolved":250-len(checked["matched"])}
     username=next((d["creator_username"] for d in first if isinstance(d.get("creator_username"),str) and SAFE_USERNAME.fullmatch(d["creator_username"])),None)
     if username:
         f=combined+" && creator_username:="+username
@@ -144,6 +153,17 @@ def run(config,probe):
     if boundary is not None:
         (s,rows),=collect(primary,[query(standard+" && createdAt:="+str(boundary),n=250,fields=SMALL)])
         report["timestampBoundary"]={**s,"sampleAtBoundary":sum(d.get("createdAt")==boundary for d in sample),"outsideSample":len(ids(rows)-ids(sample))}
+    # Read-only aggregate research; do not expand the Archive crawler's scope.
+    rating_fields="character_id,type,visibility,rating_score,rating_count"
+    cohorts=collect(primary,[
+        query(standard+" && rating_score:>0",n=100,fields=rating_fields,sort="num_messages:desc"),
+        query(standard+" && rating_score:>1",n=100,fields=rating_fields,sort="rating_score:desc"),
+        query(meta+" && rating_score:>0",n=100,fields=rating_fields,sort="num_messages:desc"),
+        query(meta+" && rating_score:>1",n=100,fields=rating_fields,sort="rating_score:desc"),
+        query(meta,n=100,fields="character_id,type,visibility,greeting,creator_user_id,tags",sort="num_messages:desc"),
+        query(meta,n=100,fields="character_id,type,visibility,greeting,creator_user_id,tags",sort="createdAt:desc")])
+    report["ratingResearch"]={label:{**s,"rating":describe(rows)["rating"]} for label,(s,rows) in zip(("standardPositive","standardAboveOne","metaPositive","metaAboveOne"),cohorts[:4])}
+    report["metaResearch"]={label:{**s,"greeting":describe(rows)["greeting"],"creatorIdPresent":sum(bool(r.get("creator_user_id")) for r in rows)} for label,(s,rows) in zip(("popular","latest"),cohorts[4:])}
     report["budget"]={"posts":probe.posts,"searches":probe.searches,"stopped":probe.stopped,"r2Operations":0}
     report["limitations"]=["Only bounded public-index samples; missing is not deletion.","No raw names, IDs, creator identities, greeting text or credentials retained.","Rating scale cannot be confirmed without native UI evidence.","Official account identity/exclusions require independent native capture."]
     return report

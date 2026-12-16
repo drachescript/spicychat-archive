@@ -3,6 +3,10 @@ on:
   schedule:
     - cron: '47 * * * *'
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Update SpicyChat archive"]
+    types: [completed]
+    branches: [main]
   push:
     branches: [main]
     paths:
@@ -29,7 +33,14 @@ jobs:
         with:
           ref: web-version-history
           path: version-data
+      - name: Check freshness for archive-completion recovery
+        id: freshness
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          python source/scripts/web_version_freshness.py --catalog version-data/catalog.json --event "$EVENT_NAME" --github-output "$GITHUB_OUTPUT"
       - name: Detect and capture public web version
+        if: steps.freshness.outputs.needed == 'true'
         id: capture
         shell: bash
         run: |
@@ -57,6 +68,7 @@ jobs:
         if: steps.capture.outputs.result == '0'
         run: python source/scripts/web_release_discovery.py --state-dir version-data
       - name: Publish evidence to dedicated history branch
+        if: steps.freshness.outputs.needed == 'true'
         working-directory: version-data
         shell: bash
         run: |

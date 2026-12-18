@@ -24,13 +24,13 @@ class QuotaMaintenanceTests(unittest.TestCase):
                 "usage":{"classA":708000,"classB":2200000,"storageBytes":5400000000}}
         pages,verification,priority=paced_caps(c,status,now)
         self.assertTrue(4<pages<=20)
-        self.assertTrue(100<verification<=12000)
+        self.assertTrue(100<verification<=16000)
         self.assertTrue(50<priority<=2000)
         c["crawler"]["scheduled_latest_only"]=True
         self.assertEqual(apply(deepcopy(c),now,status)["crawler"]["maintenance_verification_budget"],verification)
         for changes in ({"checkedAt":"2026-12-06T21:00:00Z"},{"monthStart":"2026-10-28T00:00:00Z"},{"selectedMode":"github"},{"r2ReadAllowed":False},{"reasonCodes":["blocked"]}):
             self.assertEqual(paced_caps(c,status|changes,now),(4,100,50))
-        self.assertEqual(paced_caps(c,status|{"usage":status["usage"]|{"classA":899000}},now),(4,100,50))
+        self.assertEqual(paced_caps(c,status|{"usage":status["usage"]|{"classA":985000}},now),(4,100,50))
         self.assertEqual(paced_caps(c,status|{"usage":status["usage"]|{"classB":5990000}},now),(4,100,50))
         self.assertEqual(paced_caps(c,None,now),(4,100,50))
         c["crawler"]["verify_missing_only"]=True
@@ -45,7 +45,7 @@ class QuotaMaintenanceTests(unittest.TestCase):
         self.assertEqual(safe_budget(status,c,now=now),0)
         self.assertEqual(safe_budget(status,c,automatic=True,now=now),1200)
         self.assertEqual(recovery_budget(c,status|{'checkedAt':'2026-12-07T12:00:00Z'},now),0)
-        self.assertEqual(recovery_budget(c,status|{'usage':status['usage']|{'classA':900000}},now),0)
+        self.assertEqual(recovery_budget(c,status|{'usage':status['usage']|{'classA':985000}},now),0)
         c['crawler'].update(coverage_sweep_only=True,scheduled_latest_only=True,maintenance_verification_enabled=True,maintenance_verification_budget=1200,maintenance_priority_budget=1200)
         self.assertEqual(apply(deepcopy(c),now,status)['crawler']['maintenance_verification_budget'],1200)
         self.assertFalse(apply(deepcopy(c),now,None)['crawler']['maintenance_verification_enabled'])
@@ -57,7 +57,7 @@ class QuotaMaintenanceTests(unittest.TestCase):
                 "usage":{"classA":750951,"classB":2645613,"storageBytes":5502196559}}
         c["crawler"]["scheduled_latest_only"]=True
         result=apply(deepcopy(c),now,status)["crawler"]
-        self.assertEqual(result["maintenance_verification_budget"],12000)
+        self.assertEqual(result["maintenance_verification_budget"],16000)
         self.assertEqual(result["maintenance_priority_budget"],2000)
         self.assertEqual(result["maintenance_verification_time_limit_seconds"],3600)
         self.assertEqual(result["maintenance_verification_workers"],16)
@@ -69,7 +69,7 @@ class QuotaMaintenanceTests(unittest.TestCase):
         self.assertFalse(inventory_due(c,stale,{},now))
         self.assertEqual(research_caps(c,stale,now,30000,1800),(30000,1800))
         self.assertEqual(research_caps(c,stale,now,45000,2400),(30000,1800))
-        high=status|{"usage":status["usage"]|{"classA":899000}}
+        high=status|{"usage":status["usage"]|{"classA":985000}}
         self.assertFalse(inventory_due(c,high,{},now))
         self.assertEqual(research_caps(c,high,now,30000,1800),(30000,1800))
         end=datetime(2026,12,28,tzinfo=timezone.utc)

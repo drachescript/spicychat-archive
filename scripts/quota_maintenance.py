@@ -31,23 +31,18 @@ def paced_room(config,status,now):
     """Shared planning envelope; require a fresh matching provider report."""
     try:
         storage=config["storage"]; policy=storage["maintenance_window"]; p=policy["class_a_pacing"]
-        end=stamp(policy["until"]); anchor=stamp(p["anchor_at"])
+        end=stamp(policy["until"])
         checked=stamp(status["checkedAt"])
-        if not anchor<=now<end or not timedelta(0)<=now-checked<=timedelta(hours=2):return 0
+        if not now<end or not timedelta(0)<=now-checked<=timedelta(hours=2):return 0
         if status["monthStart"]!=p["month_start"] or status["selectedMode"]!="r2" or status["r2ReadAllowed"] is not True or status.get("reasonCodes"):return 0
         usage=status["usage"]
         a,b,stored=(usage[k] for k in ("classA","classB","storageBytes"))
         if any(type(x) is not int or x<0 for x in (a,b,stored)):return 0
         guard=storage["quota_guard"]
-        start=p["anchor_class_a"];target=p["target_class_a"];pause=guard["class_a_pause"]
-        if not 0<=start<=a or not start<target<=pause-50000:return 0
+        pause=guard["class_a_pause"]
         if b>=guard["class_b_pause"]-50000 or stored>=guard["storage_pause_bytes"]-100000000:return 0
-        # Allow a bounded lead so sparse/delayed scheduled runs can catch up.
-        # If actual spending is above the trajectory, revert to basic upkeep.
-        fraction=min(1,(now+timedelta(hours=p["lead_hours"])-anchor).total_seconds()/(end-anchor).total_seconds())
-        ceiling=int(start+(target-start)*fraction)
-        room=max(0,min(p["max_planned_ops_per_run"],ceiling-a,pause-a-guard["class_a_reserve_per_run"]))
-        return room
+        # Plan against remaining hard-limit headroom, not a calendar trajectory.
+        return max(0,min(p["max_planned_ops_per_run"],pause-a-guard["class_a_reserve_per_run"]))
     except (KeyError,TypeError,ValueError,AttributeError,OverflowError,ZeroDivisionError):
         return 0
 

@@ -1,0 +1,36 @@
+import json
+import sys
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from copy import deepcopy
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'scripts'))
+from quota_maintenance import maxout_window,maxout_extra,active,paced_room,apply
+
+class MonthlyMaxoutTests(unittest.TestCase):
+    def setUp(self):
+        self.c=json.loads((ROOT/'config.json').read_text())
+    def time(self,day,hour=0,month=1):
+        return datetime(2027,month,day,hour,tzinfo=timezone.utc)
+    def test_recurring_across_month_and_year(self):
+        for month in (1,2,12):
+            self.assertFalse(active(self.c,self.time(24,23,month)))
+            self.assertTrue(maxout_extra(self.c,self.time(25,0,month)))
+            self.assertTrue(maxout_extra(self.c,self.time(27,18,month)))
+            self.assertFalse(maxout_extra(self.c,self.time(27,19,month)))
+            self.assertTrue(active(self.c,self.time(27,23,month)))
+            self.assertFalse(active(self.c,self.time(28,0,month)))
+        self.assertEqual(maxout_window(self.c,self.time(25))['class_a_pacing']['month_start'],'2026-12-28T00:00:00Z')
+    def test_guard_and_write_envelope(self):
+        now=self.time(26)
+        status={'checkedAt':'2027-01-25T23:59:00Z','monthStart':'2026-12-28T00:00:00Z','selectedMode':'r2','r2ReadAllowed':True,'reasonCodes':[], 'usage':{'classA':950000,'classB':2000000,'storageBytes':5500000000}}
+        self.assertEqual(paced_room(self.c,status,now),34000)
+        c=deepcopy(self.c);c['crawler']['scheduled_latest_only']=True
+        self.assertEqual(apply(c,now,status)['crawler']['maintenance_verification_budget'],16000)
+        self.assertEqual(paced_room(self.c,status|{'usage':status['usage']|{'classA':984000}},now),1000)
+        self.assertEqual(paced_room(self.c,status|{'usage':status['usage']|{'classA':985000}},now),0)
+        self.assertEqual(paced_room(self.c,status|{'monthStart':'2027-01-28T00:00:00Z'},now),0)
+        self.assertEqual(paced_room(self.c,status|{'checkedAt':'2027-01-25T20:00:00Z'},now),0)
+        self.assertEqual(paced_room(self.c,status|{'usage':status['usage']|{'classB':5990000}},now),0)
+        self.assertEqual(paced_room(self.c,status|{'usage':status['usage']|{'storageBytes':9350000000}},now),0)

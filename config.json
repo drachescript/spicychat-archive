@@ -108,6 +108,24 @@
         "recovery_max_checks": 1200,
         "recovery_inventory_reserve_ops": 4000
       }
+    },
+    "monthly_maxout": {
+      "enabled": true,
+      "lead_hours": 72,
+      "extra_stop_hours": 5,
+      "class_a_pacing": {
+        "max_verification_per_run": 16000,
+        "max_latest_pages": 20,
+        "max_planned_ops_per_run": 34000,
+        "base_reserve_ops": 1500,
+        "estimated_ops_per_extra_verification": 2,
+        "max_priority_per_run": 2000,
+        "max_verification_seconds": 3600,
+        "research_max_records": 45000,
+        "research_max_seconds": 2400,
+        "recovery_max_checks": 1200,
+        "recovery_inventory_reserve_ops": 4000
+      }
     }
   },
   "listings": {

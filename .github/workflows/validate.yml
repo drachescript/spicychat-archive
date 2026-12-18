@@ -51,6 +51,8 @@ jobs:
         run: node --test --experimental-default-type=module tests/takedown-admin.test.mjs
       - name: Reference metadata API tests
         run: node --test tests/archive-reference-metadata.test.mjs
+      - name: QoL For You public candidate and bulk metadata tests
+        run: node --test tests/recommendations-worker.test.mjs
       - name: Community-theme API tests
         run: node --test --experimental-default-type=module tests/community-tags-worker.test.mjs
       - name: Blocking preset regression checks

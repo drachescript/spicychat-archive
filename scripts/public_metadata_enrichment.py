@@ -59,14 +59,14 @@ def compact_metadata(record):
 def normalize(v):
     return " ".join(unicodedata.normalize("NFKC",v).lower().replace("’","'").split())
 COMPILED=[(c["id"],{normalize(a) for a in c["labels"]},[(normalize(a),re.compile(r"(?<!\w)"+re.escape(normalize(a))+r"(?!\w)")) for a in c["labels"]]) for c in RULES["categories"]]
-def classify(fields):
+def classify(fields, *, text_fields=("name","title")):
     results={}
     for category,aliases,patterns in COMPILED:
         evidence=[]
         tags=fields.get("tags") or []
         for tag in tags if isinstance(tags,list) else []:
             if isinstance(tag,str) and normalize(tag) in aliases:evidence.append({"field":"tags","label":tag,"kind":"native-tag"})
-        for field in ("name","title"):
+        for field in text_fields:
             v=fields.get(field)
             if not isinstance(v,str):continue
             normalized=normalize(v)

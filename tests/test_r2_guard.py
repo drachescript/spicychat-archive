@@ -63,19 +63,19 @@ class R2GuardTests(unittest.TestCase):
     def test_class_a_guard_allows_usage_above_old_700k_cap(self):
         status = self._guard_status_at(800_000)
         self.assertEqual(status['selectedMode'], 'r2')
-        self.assertEqual(status['limits']['classAPause'], 950_000)
-        self.assertEqual(status['limits']['classAResume'], 900_000)
+        self.assertEqual(status['limits']['classAPause'], 995_000)
+        self.assertEqual(status['limits']['classAResume'], 995_000)
 
-    def test_class_a_guard_pauses_at_950k(self):
-        self.assertEqual(self._guard_status_at(949_999)['selectedMode'], 'r2')
-        status = self._guard_status_at(950_000)
+    def test_class_a_guard_pauses_at_995k(self):
+        self.assertEqual(self._guard_status_at(994_999)['selectedMode'], 'r2')
+        status = self._guard_status_at(995_000)
         self.assertEqual(status['selectedMode'], 'github')
         self.assertIn('class-a', status['reasonCodes'])
 
-    def test_class_a_guard_resumes_below_900k_after_previous_pause(self):
+    def test_class_a_guard_resumes_below_995k_after_previous_pause(self):
         previous = {'selectedMode': 'github', 'reasonCodes': ['class-a']}
-        self.assertEqual(self._guard_status_at(900_000, previous)['selectedMode'], 'github')
-        self.assertEqual(self._guard_status_at(899_999, previous)['selectedMode'], 'r2')
+        self.assertEqual(self._guard_status_at(995_000, previous)['selectedMode'], 'github')
+        self.assertEqual(self._guard_status_at(994_999, previous)['selectedMode'], 'r2')
 
     def test_storage_pauses_at_9_4gb_and_resumes_below_9_2gb(self):
         self.assertEqual(self._guard_status_at(300_000, storage_bytes=9_399_999_999)['selectedMode'], 'r2')
@@ -98,13 +98,13 @@ class R2GuardTests(unittest.TestCase):
         self.assertLess(store['warning_bytes'], guard['storage_pause_bytes'])
         self.assertLess(guard['storage_pause_bytes'], store['hard_limit_bytes'])
         self.assertLess(store['hard_limit_bytes'], 10_000_000_000)
-        self.assertEqual(guard['class_a_pause'], 950_000)
+        self.assertEqual(guard['class_a_pause'], 995_000)
         self.assertEqual(guard['image_pause_storage_bytes'], 5_000_000_000)
 
     def test_discovery_write_limit_matches_class_a_pause(self):
         config = json.loads((ROOT / 'config.json').read_text(encoding='utf-8'))
-        self.assertEqual(config['storage']['r2']['discovery_write_soft_limit'], 950_000)
-        self.assertEqual(config['storage']['quota_guard']['class_a_pause'], 950_000)
+        self.assertEqual(config['storage']['r2']['discovery_write_soft_limit'], 995_000)
+        self.assertEqual(config['storage']['quota_guard']['class_a_pause'], 995_000)
         self.assertEqual(config['storage']['quota_guard']['class_a_reserve_per_run'], 10_000)
 
 

@@ -231,7 +231,7 @@ def full_catalog_allowed(status, now=None):
         usage, limits = status["usage"], status["limits"]
         return (status["selectedMode"] == "r2" and status["r2ReadAllowed"] is True
                 and 0 <= age <= 7200
-                and 0 <= int(usage["classA"]) < int(limits["classAPause"] - 10000)
+                and 0 <= int(usage["classA"]) < int(limits["classAPause"]) - 10000
                 and 0 <= int(usage["classB"]) < int(limits["classBPause"]) - 10000
                 and 0 <= int(usage["storageBytes"]) < int(limits["storagePauseBytes"]) - FULL_CATALOG_MAX_BYTES)
     except (KeyError, TypeError, ValueError, AttributeError, OverflowError):

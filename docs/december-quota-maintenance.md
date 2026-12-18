@@ -9,3 +9,6 @@ The existing read-only file audit can refresh a stale (48h) inventory when at le
 Character optimization research may read up to 45,000 stored records and use a 40-minute corpus window only with fresh paced room and Class B headroom. Existing shard checkpoints, concurrency, aggregate-only publication and Class B budget calculation remain. Ordinary defaults return after the window. A planned check/read is not a recovered record or a Class A operation.
 
 Collection recommendation catalogue first publication already confirmed by run 49429031811: 240 text themes, 91 official palette tags, 60 pairs, 1,510,713 eligible indexed rows. Quality validation remains separate from successful publication. Historical metadata preservation runs through existing public observation logic, not a new private or hidden-data retrieval campaign.
+
+## December 18 policy update
+The calendar target and green slowdown threshold are superseded by a single configured Class A cutoff of 995,000. Temporary expanded maintenance uses remaining headroom minus the existing per-run reserve, not a time-based trajectory. Expansion expires December 28; the cutoff remains. Reporting lag means this is not a guaranteed billing cap.

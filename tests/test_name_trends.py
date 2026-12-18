@@ -109,7 +109,7 @@ class NameTrendsTests(unittest.TestCase):
         self.assertTrue(trends.full_catalog_allowed(status, now))
         self.assertFalse(trends.full_catalog_allowed({}, now))
         self.assertFalse(trends.full_catalog_allowed({**status, "checkedAt": "2026-12-12T00:00:00Z"}, now))
-        self.assertFalse(trends.full_catalog_allowed({**status, "usage": {**status["usage"], "classA": 890000}}, now))
+        self.assertFalse(trends.full_catalog_allowed({**status, "usage": {**status["usage"], "classA": 940000}}, now))
         with patch.object(trends, "suppressed", side_effect=lambda v: v == "hidden"):
             stats, lookup = trends.aggregate([{"hidden": ["Hidden"], "ok": ["Visible"]}], [], "now")
             self.assertEqual(trends.full_catalog(stats, lookup)["names"], [["visible", "Visible", 1]])

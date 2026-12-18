@@ -68,6 +68,7 @@ jobs:
     timeout-minutes: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, 'Run sequential public archive sweep')) && 95 || 10 }}
     outputs:
       allowed: ${{ steps.cooldown.outputs.allowed }}
+      maxout_extra: ${{ steps.cooldown.outputs.maxout_extra }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,6 +77,11 @@ jobs:
         id: cooldown
         shell: bash
         run: |
+          if [[ "${{ github.event_name }}:${{ github.event.schedule }}" == "schedule:17 */4 * * *" && "$(python scripts/quota_maintenance.py --maxout-extra)" == true ]]; then
+            echo "maxout_extra=true" >> "$GITHUB_OUTPUT"
+            echo "allowed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [[ "$(python scripts/quota_maintenance.py)" == true ]]; then
             case "${{ github.event_name }}:${{ github.event.schedule }}:${{ inputs.run_mode }}" in
               schedule:37\ */6\ \*\ \*\ \*:|workflow_run::*|workflow_dispatch::import-only) ;;
@@ -167,11 +173,11 @@ jobs:
       SPICYCHAT_ARCHIVE_CATALOG_AUDIT: ${{ ((github.event_name == 'push' && !contains(github.event.head_commit.message, 'Start bounded missing-ID verification')) || inputs.run_mode == 'full-catalog' || (github.event_name == 'schedule' && github.event.schedule == '17 2 * * 1,3,5')) && 'true' || 'false' }}
       # A separate verification-only run does not search Typesense, fetch images,
       # or perform the normal 5,000-bot rolling enrichment pass.
-      SPICYCHAT_ARCHIVE_VERIFY_MISSING: ${{ ((github.event_name == 'push' && contains(github.event.head_commit.message, 'Start bounded missing-ID verification')) || inputs.run_mode == 'verify-missing' || (github.event_name == 'schedule' && github.event.schedule == '17 */4 * * *')) && 'true' || 'false' }}
+      SPICYCHAT_ARCHIVE_VERIFY_MISSING: ${{ ((github.event_name == 'push' && contains(github.event.head_commit.message, 'Start bounded missing-ID verification')) || inputs.run_mode == 'verify-missing' || (github.event_name == 'schedule' && github.event.schedule == '17 */4 * * *' && needs.preflight.outputs.maxout_extra != 'true')) && 'true' || 'false' }}
       # Standard automatic maintenance avoids a deep Typesense scan, while
       # the three weekly audit schedules explicitly resume the full index cursor.
       # Dedicated daily missing-only checks never scan the public index.
-      SPICYCHAT_ARCHIVE_SCHEDULED_LATEST_ONLY: ${{ ((github.event_name == 'schedule' && github.event.schedule == '37 */6 * * *') || github.event_name == 'workflow_run') && 'true' || 'false' }}
+      SPICYCHAT_ARCHIVE_SCHEDULED_LATEST_ONLY: ${{ ((github.event_name == 'schedule' && github.event.schedule == '37 */6 * * *') || github.event_name == 'workflow_run' || needs.preflight.outputs.maxout_extra == 'true') && 'true' || 'false' }}
       # Materialized bot writes remain parallel. Typesense discovery starts
       # with smaller four-page requests and automatically shrinks further on
       # transient errors (4 -> 2 -> 1); never skip the requested page.
@@ -214,7 +220,7 @@ jobs:
 
       - name: Replay pending Git fallback into R2
         if: >-
-          ${{ env.SPICYCHAT_ARCHIVE_VERIFY_MISSING != 'true' &&
+          ${{ needs.preflight.outputs.maxout_extra != 'true' && env.SPICYCHAT_ARCHIVE_VERIFY_MISSING != 'true' &&
               steps.r2guard.outputs.mode == 'r2' &&
               steps.r2guard.outputs.replay_write_budget != '0' &&
               (inputs.run_mode != 'import-only' || steps.importcheck.outputs.has_work == 'true') }}
@@ -222,7 +228,7 @@ jobs:
 
       - name: Analyze pending public Bot Status submissions
         if: >-
-          ${{ env.SPICYCHAT_ARCHIVE_VERIFY_MISSING != 'true' &&
+          ${{ needs.preflight.outputs.maxout_extra != 'true' && env.SPICYCHAT_ARCHIVE_VERIFY_MISSING != 'true' &&
               steps.r2guard.outputs.mode == 'r2' &&
               steps.r2guard.outputs.maintenance_active != 'true' &&
               (inputs.run_mode != 'import-only' || steps.importcheck.outputs.public_pending == 'true') }}
@@ -230,7 +236,7 @@ jobs:
 
       - name: Import queued Bot Status Center exports
         if: >-
-          ${{ env.SPICYCHAT_ARCHIVE_VERIFY_MISSING != 'true' &&
+          ${{ needs.preflight.outputs.maxout_extra != 'true' && env.SPICYCHAT_ARCHIVE_VERIFY_MISSING != 'true' &&
               steps.r2guard.outputs.mode == 'r2' &&
               steps.r2guard.outputs.maintenance_active != 'true' &&
               (inputs.run_mode != 'import-only' || steps.importcheck.outputs.private_pending == 'true') }}
@@ -238,7 +244,7 @@ jobs:
 
       - name: Update archive in R2
         id: archive
-        if: steps.r2guard.outputs.mode == 'r2' && (github.event_name != 'workflow_dispatch' || inputs.run_mode != 'import-only')
+        if: steps.r2guard.outputs.mode == 'r2' && (needs.preflight.outputs.maxout_extra != 'true' || steps.r2guard.outputs.maxout_extra_allowed == 'true') && (github.event_name != 'workflow_dispatch' || inputs.run_mode != 'import-only')
         continue-on-error: true
         env:
           # Manual deep sweeps obey the quota guard. Automatic runs skip deep
@@ -260,15 +266,15 @@ jobs:
         run: python scripts/public_growth.py
 
       - name: Sync verified Archive file count
-        if: always() && steps.r2guard.outputs.mode == 'r2'
+        if: always() && steps.r2guard.outputs.mode == 'r2' && (needs.preflight.outputs.maxout_extra != 'true' || steps.archive.outcome != 'skipped')
         run: python scripts/sync_archive_coverage.py
 
       - name: Update pre-migration local archive
-        if: env.SPICYCHAT_ARCHIVE_VERIFY_MISSING != 'true' && steps.r2guard.outputs.mode == 'legacy' && (github.event_name != 'workflow_dispatch' || inputs.run_mode != 'import-only')
+        if: needs.preflight.outputs.maxout_extra != 'true' && env.SPICYCHAT_ARCHIVE_VERIFY_MISSING != 'true' && steps.r2guard.outputs.mode == 'legacy' && (github.event_name != 'workflow_dispatch' || inputs.run_mode != 'import-only')
         run: python scripts/r2_safe_runner.py archive_cloud.py --summary-file "$RUNNER_TEMP/archive-summary.md"
 
       - name: Update compact Git fallback journal
-        if: env.SPICYCHAT_ARCHIVE_VERIFY_MISSING != 'true' && steps.r2guard.outputs.mode == 'github' && (github.event_name != 'workflow_dispatch' || inputs.run_mode != 'import-only')
+        if: needs.preflight.outputs.maxout_extra != 'true' && env.SPICYCHAT_ARCHIVE_VERIFY_MISSING != 'true' && steps.r2guard.outputs.mode == 'github' && (github.event_name != 'workflow_dispatch' || inputs.run_mode != 'import-only')
         run: python scripts/archive_fallback.py --summary-file "$RUNNER_TEMP/archive-summary.md"
 
       - name: Refuse unsafe verification fallback

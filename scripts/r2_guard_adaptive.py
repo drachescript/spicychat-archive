@@ -117,12 +117,17 @@ def main() -> int:
     else:
         values["explore_pages"] = "0"
 
-    from quota_maintenance import active
+    from quota_maintenance import active, maxout_extra, paced_room
+    from datetime import datetime, timezone
     maintenance = active(config)
     if maintenance:
         values["explore_pages"] = str(min(50, int(values.get("explore_pages") or 0)))
         values["replay_write_budget"] = "0"
     values["maintenance_active"] = str(maintenance).lower()
+    now = datetime.now(timezone.utc)
+    values["maxout_extra_allowed"] = str(
+        maxout_extra(config, now) and paced_room(config, status, now) >= 5500
+    ).lower()
     values["requested_explore_pages"] = str(requested_pages)
     values["manual_explore_pages"] = str(manual_pages or 0)
 

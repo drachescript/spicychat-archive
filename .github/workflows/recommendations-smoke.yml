@@ -1,0 +1,64 @@
+name: Verify live Archive recommendations API
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Deploy Bot Status import endpoint"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: archive-recommendations-smoke
+  cancel-in-progress: false
+jobs:
+  smoke:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify public routes after bounded deployment propagation
+        run: |
+          python - <<'PY'
+          import json, os, time, urllib.request, urllib.error
+          BASE = "https://spicychat-archive-import.dragongraf.workers.dev"
+          PREFIX = "/api/archive/recommendations/v1"
+          def get(path):
+              req = urllib.request.Request(BASE+path, headers={"Accept":"application/json","User-Agent":"SpicyChat-Archive-Recommendations-Smoke/1.0"})
+              try:
+                  response = urllib.request.urlopen(req,timeout=15)
+              except urllib.error.HTTPError as exc:
+                  response = exc
+              with response:
+                  raw = response.read(1048577)
+                  assert len(raw) <= 1048576, "response too large"
+                  try: data = json.loads(raw)
+                  except (ValueError,UnicodeError): data = {}
+                  print(path, "HTTP", response.code, "JSON keys", sorted(data) if isinstance(data,dict) else [],flush=True)
+                  return response.code,data
+          for attempt in range(6):
+              try:
+                  health, h = get("/health")
+                  status, d = get(PREFIX+"/manifest")
+                  if health == 200 and h.get("recommendationsManifestEndpoint") == PREFIX+"/manifest" and status == 200 and d.get("contract") == "archive-recommendations-v1" and d.get("schemaVersion") == 1:
+                      break
+              except (urllib.error.URLError,TimeoutError):
+                  print("Worker not reachable yet",flush=True)
+              if attempt == 5: raise RuntimeError("New recommendation route not verified after bounded retry")
+              time.sleep(10)
+          assert d["limits"]["metadataIds"] == 20 and d["limits"]["pageSize"] == 50
+          # Known public bot control from existing Archive reference smoke.
+          status, bulk = get(PREFIX+"/metadata?ids=75b9dbc8-ab04-422e-9943-e4d2339d102a")
+          assert status == 200 and bulk["contract"] == "archive-recommendations-v1"
+          assert bulk["results"][0]["result"] in ("found","no-public-evidence","rate-limited","temporarily-unavailable")
+          status, invalid = get(PREFIX+"/metadata?ids=not-a-uuid")
+          assert status == 400 and invalid["error"] == "invalid_ids"
+          availability = d["candidateIndex"]["status"]
+          if availability == "available":
+              status, page = get(PREFIX+"/candidates?kind=all&key=all&limit=1")
+              assert status == 200 and len(page["ids"]) <= 1
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
+              f.write("## Live recommendations contract\n\n")
+              f.write(f"- Public manifest and version verified. Candidate index: {availability}.\n")
+              f.write(f"- Public bulk lookup result: {bulk['results'][0]['result']}.\n")
+              f.write("- Invalid input rejected. No private or authenticated data used.\n")
+          PY

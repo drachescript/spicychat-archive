@@ -15,7 +15,7 @@ async function harness(data){
   const reads=[],cache=new Map();
   globalThis.caches={default:{async match(r){return cache.get(r.url)?.clone()||null;},async put(r,v){cache.set(r.url,v.clone());}}};
   const env={ARCHIVE_BUCKET:{async get(k){reads.push(k);if(!Object.hasOwn(data,k))return null;const raw=Buffer.from(JSON.stringify(data[k]));return {size:raw.length,body:new Response(raw).body};}}};
-  return {reads,get:(path,opts)=>worker.fetch(new Request(base+path,opts),env)};
+  return {reads,get:(path,opts)=>worker.fetch(new Request(base+path,opts),env),reference:(id)=>worker.fetch(new Request("https://test.invalid/api/archive/reference/chatbot/"+id),env)};
 }
 test('static public API descriptor matches live limits and routes',async()=>{
   const d=JSON.parse(readFileSync(new URL('../data/qol-for-you-contract.json',import.meta.url),'utf8'));
@@ -46,6 +46,14 @@ test('bulk metadata is bounded, source dated and excludes hidden/unverified defi
   assert.equal(j.results[1].metadata?.name.value??null,null);
   const readCount=h.reads.length;await h.get('/metadata?ids='+ID);assert.equal(h.reads.length,readCount);
   assert.equal((await h.get('/metadata?ids='+Array.from({length:21},(_,i)=>i.toString(16).padStart(8,'0')+'-aaaa-4aaa-8aaa-aaaaaaaaaaaa').join(','))).status,400);
+});
+test('existing reference v1 retains exact response fields in both cache orders',async()=>{
+  const h=await harness({[key(ID)]:records({name:'Dragon',visibility:'public'})});
+  const expected=['schemaVersion','contract','resource','result','servedAt','metadata','metrics','availability','archive','associations','history','coverage'].sort();
+  const ref1=await (await h.reference(ID)).json();assert.deepEqual(Object.keys(ref1).sort(),expected);
+  const bulk=(await (await h.get('/metadata?ids='+ID)).json()).results[0];assert.ok(bulk.classification);
+  const ref2=await (await h.reference(ID)).json();assert.deepEqual(Object.keys(ref2).sort(),expected);
+  assert.equal(h.reads.length,2);
 });
 test('definition visible content is classified, never returned verbatim',async()=>{
   const h=await harness({[key(ID)]:records({name:'Name',visibility:'public',definition_visible:true,personality:'SECRET werewolf',scenario:'SECRET demon'},'character-api')});

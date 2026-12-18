@@ -1278,7 +1278,7 @@ function refFinalize(out) {
   if(out.availability.source && !out.coverage.sources.includes(out.availability.source))out.coverage.sources.push(out.availability.source);
   return out;
 }
-function refBot(record,id) {
+function refBot(record,id,recommendations=false) {
   const out=refBase("chatbot",id,"no-public-evidence");
   if(!record || record.id!==id || !verifiedArchivedPublic(record)) return out;
   // Only crawler snapshots that were public by source or explicit visibility.
@@ -1294,7 +1294,7 @@ function refBot(record,id) {
     .filter(x=>x?.status==="public" && REF_SOURCES.has(x.source) && refIso(x.from));
   if(!publicEvents.length) return out;
   out.result="found";
-  if(record.status?.current==="public")out.recommendationClassification=recClassification(snapshots);
+  if(recommendations && record.status?.current==="public")out.recommendationClassification=recClassification(snapshots);
   const mapping={name:["name"],title:["title"],description:["description"],creatorUsername:["creator_username"],
     creatorId:["creator_id","creator_user_id"],tags:["tags"],createdAt:["createdAt","created_at"],
     publishedAt:["publishedAt","published_at"],updatedAt:["updatedAt","updated_at"]};
@@ -1427,7 +1427,7 @@ function refResponse(out,status,cacheSeconds=0){
     "Cache-Control":cacheSeconds?"public, max-age="+cacheSeconds:"no-store",
     "X-Robots-Tag":"noindex, nofollow",...corsHeaders()}});
 }
-async function handleArchiveReference(request,env,type,rawId){
+async function handleArchiveReference(request,env,type,rawId,{recommendations=false}={}){
   const id=validArchiveBotId(rawId);
   if(await isTakenDown(id)) return new Response(null,{status:410,headers:{'Cache-Control':'no-store'}});
   const url=new URL(request.url);
@@ -1435,9 +1435,10 @@ async function handleArchiveReference(request,env,type,rawId){
     return json({ok:false,error:"invalid_reference"},400);
   if(type==="groupChat"||type==="persona")return refResponse(refBase(type,id,"unsupported-type"),200);
   const cache=globalThis.caches?.default;
-  const key=new Request(new URL("/api/archive/reference/"+type+"/"+id,request.url).href);
+  // Separate projection cache key preserves the original reference-v1 exact shape.
+  const key=new Request(new URL(recommendations?"/api/archive/recommendations/v1/internal-metadata/"+id:"/api/archive/reference-cache/v1/"+type+"/"+id,request.url).href);
   if(cache){try{const hit=await cache.match(key);if(hit)return hit;}catch{}}
-  const pendingKey=type+":"+id;
+  const pendingKey=(recommendations?"recommendation:":"reference:")+type+":"+id;
   if(REF_PENDING.has(pendingKey))return (await REF_PENDING.get(pendingKey)).clone();
   const now=Date.now();
   if(now-refWindow>=60000){refWindow=now;refReads=0;}
@@ -1449,7 +1450,7 @@ async function handleArchiveReference(request,env,type,rawId){
   const job=(async()=>{
     try{
       let out;
-      if(type==="chatbot")out=refBot(await refReadJson(env.ARCHIVE_BUCKET,"bots/"+id.slice(0,2)+"/"+id+".json",REF_RECORD_LIMIT),id);
+      if(type==="chatbot")out=refBot(await refReadJson(env.ARCHIVE_BUCKET,"bots/"+id.slice(0,2)+"/"+id+".json",REF_RECORD_LIMIT),id,recommendations);
       else{const cat=await refCatalog(env,type);out=refBook(cat.rows.get(id),type,id,cat.generatedAt);}
       const response=refResponse(out,out.result==="found"?200:404,out.result==="found"?21600:300);
       if(cache && response.status!==503){try{await cache.put(key,response.clone());}catch{}}
@@ -1541,10 +1542,11 @@ async function recBulk(request,env,url){
   if(!ids.length||ids.length>REC_BATCH_LIMIT||new Set(ids).size!==ids.length||ids.some(id=>!id||validArchiveBotId(id)!==id))
     return recBody({ok:false,error:"invalid_ids",maxIds:REC_BATCH_LIMIT},400);
   const results=[];
-  // Reuse reference API's per-ID cache, shared two-flight and 30/minute uncached quota.
+  // Reuse reference cache infrastructure and shared two-flight/30-per-minute budget.
+  // Bulk projection cache entries are separate from the exact v1 response.
   for(let i=0;i<ids.length;i+=2){
     const batch=await Promise.all(ids.slice(i,i+2).map(async id=>{
-      const response=await handleArchiveReference(new Request(new URL("/api/archive/reference/chatbot/"+id,url)),env,"chatbot",id);
+      const response=await handleArchiveReference(new Request(new URL("/api/archive/reference/chatbot/"+id,url)),env,"chatbot",id,{recommendations:true});
       if(response.status===410)return {id,result:"suppressed"};
       if(response.status===429)return {id,result:"rate-limited",retryAfter:60};
       if(response.status===503)return {id,result:"temporarily-unavailable"};

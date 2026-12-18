@@ -64,12 +64,6 @@ jobs:
         shell: bash
         run: printf '%s' "$IMPORT_TOKEN" | npx --yes wrangler@4 secret put IMPORT_TOKEN --config worker/wrangler.toml
 
-      - name: Smoke-test public recommendation manifest
-        run: |
-          curl --fail --silent --show-error --retry 3 --retry-all-errors --max-time 20 \
-            https://spicychat-archive-import.dragongraf.workers.dev/api/archive/recommendations/v1/manifest \
-            | python -c 'import json,sys; d=json.load(sys.stdin); assert d["schemaVersion"] == 1 and d["contract"] == "archive-recommendations-v1"; print("Candidate index:", d["candidateIndex"]["status"])'
-
   # Deploy the Worker immediately; queue only the optional R2 index writes.
   rebuild-if-needed:
     needs: deploy

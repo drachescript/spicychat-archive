@@ -1217,7 +1217,7 @@ async function handleCommunityTagLookup(request, env) {
 // lastKnown fallbacks, definition text, or unverified import snapshots.
 const REF_CONTRACT = "archive-reference-metadata-v1";
 const REF_TYPES = new Set(["chatbot", "lorebook", "rulebook", "groupChat", "persona"]);
-const REF_SOURCES = new Set(PUBLIC_ARCHIVE_SOURCES);
+const REF_SOURCES = new Set([...PUBLIC_ARCHIVE_SOURCES,"typesense:latest"]);
 const REF_HISTORY_LIMIT = 100;
 const REF_RECORD_LIMIT = 8 * 1024 * 1024;
 const REF_CATALOG_LIMIT = 32 * 1024 * 1024;
@@ -1294,6 +1294,7 @@ function refBot(record,id) {
     .filter(x=>x?.status==="public" && REF_SOURCES.has(x.source) && refIso(x.from));
   if(!publicEvents.length) return out;
   out.result="found";
+  if(record.status?.current==="public")out.recommendationClassification=recClassification(snapshots);
   const mapping={name:["name"],title:["title"],description:["description"],creatorUsername:["creator_username"],
     creatorId:["creator_id","creator_user_id"],tags:["tags"],createdAt:["createdAt","created_at"],
     publishedAt:["publishedAt","published_at"],updatedAt:["updatedAt","updated_at"]};
@@ -1461,6 +1462,179 @@ async function handleArchiveReference(request,env,type,rawId){
   try{return (await job).clone();}finally{REF_PENDING.delete(pendingKey);refActive--;}
 }
 
+// QoL For You: public, generic candidate lookups; never send personal context.
+const REC_CONTRACT = "archive-recommendations-v1";
+const REC_PREFIX = "/api/archive/recommendations/v1";
+const REC_STORAGE = "indexes/recommendations/v1/";
+const REC_POOL_LIMIT = 150, REC_PAGE_LIMIT = 50, REC_BATCH_LIMIT = 20;
+const REC_POOLS = new Set(["relevant","recent","lesser-known"]);
+const REC_KINDS = new Set(["all","tag","keyword","theme","creator"]);
+const REC_VOCAB = "https://data.spicychatarchive.drache.uk/indexes/collection-recommendations.json";
+// Derived from data/public-classification-rules.json; tested for exact parity.
+const REC_RULES = {"rulesVersion":1,"categories":[{"id":"wlw","labels":["WLW","GL","Lesbian","Yuri","Girls Love","Girls' Love","Girl's Love","Girl Love","Women Loving Women"]},{"id":"mlm","labels":["MLM","BL","Gay","Yaoi","Boys Love","Boys' Love","Boy's Love","Boy Love","Men Loving Men"]},{"id":"female-pov","labels":["FemalePOV","Female POV","Female-POV","FemPOV","Fem POV"]},{"id":"male-pov","labels":["MalePOV","Male POV","Male-POV"]},{"id":"any-pov","labels":["AnyPOV","Any POV","Any-POV"]},{"id":"fantasy","labels":["Fantasy"]},{"id":"supernatural","labels":["Supernatural"]},{"id":"mythical","labels":["Mythical","Mythological","Mythic"]},{"id":"vampire","labels":["Vampire","Vampires"]},{"id":"werewolf","labels":["Werewolf","Werewolves"]},{"id":"dragon","labels":["Dragon","Dragons"]},{"id":"demon","labels":["Demon","Demons"]},{"id":"elf","labels":["Elf","Elves"]},{"id":"fairy","labels":["Fairy","Fairies","Fae"]},{"id":"romantic","labels":["Romantic","Romance"]},{"id":"friend","labels":["Friend","Friends"]},{"id":"roommate","labels":["Roommate","Roommates"]},{"id":"partner","labels":["Partner","Married Partner"]},{"id":"rpg","labels":["RPG","Roleplay","Role Play"]},{"id":"multi-character","labels":["Multiple Characters","Multi Character","Multi-Character","MultiCharacter","Group Chat"]},{"id":"single-character","labels":["Single Character","Single-Character","SingleCharacter"]}],"exclusiveGroups":[["female-pov","male-pov","any-pov"],["single-character","multi-character"]]};
+const recNorm = v => typeof v==="string" ? v.normalize("NFKC").toLowerCase().replace(/’/g,"'").trim().replace(/\s+/g," ") : "";
+const recCreatorNorm = v => typeof v==="string" ? v.trim().toLowerCase() : "";
+const recFacetNorm = v => typeof v==="string" ? v.normalize("NFKC").toLowerCase().trim().replace(/\s+/g," ") : "";
+const recCompiled = REC_RULES.categories.map(c=>({id:c.id, labels:c.labels.map(recNorm),
+  patterns:c.labels.map(label=>new RegExp("(?<![\\p{L}\\p{N}_])"+recNorm(label).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(?![\\p{L}\\p{N}_])","u"))}));
+function recClassification(snapshots) {
+  const snap=snapshots.find(s=>s.at);
+  if(!snap)return null;
+  const row=snap.row, fields=["name","title","description","greeting"];
+  if(row.definition_visible===true)fields.push("personality","persona","scenario");
+  const texts=Object.fromEntries(fields.filter(k=>typeof row[k]==="string"&&row[k].length<=16000).map(k=>[k,recNorm(row[k])]));
+  const tags=(refTags(row.tags)||[]).map(recNorm);
+  const categories=[];
+  for(const c of recCompiled){
+    const explicit=tags.some(t=>c.labels.includes(t));
+    const matches=Object.entries(texts).filter(([,v])=>c.patterns.some(p=>p.test(v))).map(([k])=>k);
+    if(explicit||matches.length)categories.push({id:c.id,confidence:explicit?"explicit-tag":"text-candidate",
+      evidenceFields:[...(explicit?["tags"]:[]),...matches]});
+  }
+  const ids=new Set(categories.map(c=>c.id));
+  return {rulesVersion:REC_RULES.rulesVersion,source:snap.source,observedAt:snap.at,
+    inspectedFields:[...(refTags(row.tags)!==null?["tags"]:[]),...Object.keys(texts)],categories,
+    potentialConflicts:REC_RULES.exclusiveGroups.filter(g=>g.filter(k=>ids.has(k)).length>1),
+    metrics:{messageCount:refObservation(refCount(row.num_messages),"archive-public-crawler",snap.at,"num_messages"),
+      ratingScoreRaw:refObservation(refNumber(row.rating_score),"archive-public-crawler",snap.at,"rating_score"),
+      ratingCount:refObservation(refCount(row.rating_count),"archive-public-crawler",snap.at,"rating_count")}};
+}
+function recBucket(key,mask=63){
+  let h=2166136261;
+  for(const b of new TextEncoder().encode(key))h=Math.imul(h^b,16777619)>>>0;
+  return (h&mask).toString(16).padStart(2,"0");
+}
+function recBody(data,status=200,age=0){
+  return new Response(JSON.stringify({schemaVersion:1,contract:REC_CONTRACT,...data}),{
+    status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":age?"public, max-age="+age:"no-store",
+      ...(status===429?{"Retry-After":"60"}:{}),...corsHeaders(),"X-Robots-Tag":"noindex, nofollow"}});
+}
+function recParams(url,allowed){
+  return [...url.searchParams.keys()].every(k=>allowed.includes(k)&&url.searchParams.getAll(k).length===1);
+}
+let recActive=0,recWindow=0,recReads=0;
+async function recRead(env,key,limit){
+  // Cache only the bounded immutable-per-snapshot candidate index objects,
+  // not large creator shards or personalized request URLs.
+  const cache=key.startsWith(REC_STORAGE)?globalThis.caches?.default:null;
+  const cacheKey=new Request("https://archive-recommendation-cache.spicychatarchive.invalid/"+key);
+  if(cache){try{const hit=await cache.match(cacheKey);if(hit)return await hit.json();}catch{}}
+  const now=Date.now();
+  if(now-recWindow>=60000){recWindow=now;recReads=0;}
+  if(recActive>=2||recReads>=24)throw Error("busy");
+  recReads++;recActive++;
+  try{
+    const result=await refReadJson(env.ARCHIVE_BUCKET,key,limit);
+    if(cache&&result){try{await cache.put(cacheKey,new Response(JSON.stringify(result),{
+      headers:{"Content-Type":"application/json","Cache-Control":"public, max-age=300"}}));}catch{}}
+    return result;
+  }finally{recActive--;}
+}
+async function recManifest(env){
+  const m=await recRead(env,REC_STORAGE+"manifest.json",64*1024);
+  if(m?.schemaVersion!==1||m.contract!==REC_CONTRACT||m.shards!==64||m.poolLimit!==REC_POOL_LIMIT||!refIso(m.snapshot))throw Error("unavailable");
+  return m;
+}
+async function recBulk(request,env,url){
+  if(!recParams(url,["ids"])||!url.searchParams.has("ids"))return recBody({ok:false,error:"invalid_ids"},400);
+  const ids=url.searchParams.get("ids").split(",");
+  if(!ids.length||ids.length>REC_BATCH_LIMIT||new Set(ids).size!==ids.length||ids.some(id=>!id||validArchiveBotId(id)!==id))
+    return recBody({ok:false,error:"invalid_ids",maxIds:REC_BATCH_LIMIT},400);
+  const results=[];
+  // Reuse reference API's per-ID cache, shared two-flight and 30/minute uncached quota.
+  for(let i=0;i<ids.length;i+=2){
+    const batch=await Promise.all(ids.slice(i,i+2).map(async id=>{
+      const response=await handleArchiveReference(new Request(new URL("/api/archive/reference/chatbot/"+id,url)),env,"chatbot",id);
+      if(response.status===410)return {id,result:"suppressed"};
+      if(response.status===429)return {id,result:"rate-limited",retryAfter:60};
+      if(response.status===503)return {id,result:"temporarily-unavailable"};
+      if(response.status===404)return {id,result:"no-public-evidence"};
+      if(response.status!==200)return {id,result:"temporarily-unavailable"};
+      const data=await response.json();
+      if(data.resource?.id!==id||data.result!=="found")return {id,result:"temporarily-unavailable"};
+      return {id,result:"found",metadata:data.metadata,metrics:data.metrics,availability:data.availability,
+        archive:data.archive,coverage:data.coverage,classification:data.recommendationClassification||null};
+    }));
+    results.push(...batch);
+  }
+  return recBody({ok:true,servedAt:new Date().toISOString(),results,complete:results.every(r=>!["rate-limited","temporarily-unavailable"].includes(r.result))});
+}
+async function recCreator(env,key,pool){
+  // Use the existing creator shard, never return or download the complete shard to QoL.
+  const payload=await recRead(env,"indexes/creators/"+recBucket(key,255)+".json",32*1024*1024);
+  if(payload?.schemaVersion!==3||!refIso(payload.generatedAt)||!payload.creators)throw Error("unavailable");
+  const creator=Object.hasOwn(payload.creators,key)?payload.creators[key]:null;
+  const bots=creator?.bots||{};
+  if(Object.keys(bots).length>50000)throw Error("unavailable");
+  const rows=[];let eligible=0,metricCount=0,messageSum=0;
+  for(const [id,row] of Object.entries(bots)){
+    const p=row?.recommendationPublic;
+    if(validArchiveBotId(id)!==id||row.status!=="public"||p?.schemaVersion!==1||
+       recCreatorNorm(p.creator)!==key||!refIso(p.observedAt))continue;
+    eligible++;
+    const messages=refCount(p.messages);
+    if(messages!==null){metricCount++;messageSum+=messages;}
+    const recent=refIso(p.publishedAt)||refIso(p.createdAt);
+    if(pool==="recent"&&!recent||pool==="lesser-known"&&messages===null)continue;
+    rows.push({id,recent,messages});
+  }
+  rows.sort(pool==="recent"?(a,b)=>b.recent.localeCompare(a.recent)||a.id.localeCompare(b.id):
+    pool==="lesser-known"?(a,b)=>a.messages-b.messages||a.id.localeCompare(b.id):
+    (a,b)=>recBucket(b.id,0xffffffff).localeCompare(recBucket(a.id,0xffffffff))||a.id.localeCompare(b.id));
+  return {snapshot:payload.generatedAt,matchedIndexed:eligible,ids:rows.slice(0,REC_POOL_LIMIT).map(r=>r.id),
+    creatorStats:{eligiblePublicRows:eligible,portfolioRows:Object.keys(bots).length,messageCountObservedRows:metricCount,
+      sumObservedMessages:Number.isSafeInteger(messageSum)?messageSum:null,scope:"partial-source-dated-public-archive"}};
+}
+async function recCandidates(env,url){
+  if(!recParams(url,["kind","key","pool","limit","offset","snapshot"]))return recBody({ok:false,error:"invalid_query"},400);
+  const kind=url.searchParams.get("kind"),key=(kind==="creator"?recCreatorNorm:recFacetNorm)(url.searchParams.get("key")),pool=url.searchParams.get("pool")||"relevant";
+  const rawLimit=url.searchParams.get("limit")??"50",rawOffset=url.searchParams.get("offset")??"0";
+  const limit=Number(rawLimit),offset=Number(rawOffset),snapshot=url.searchParams.get("snapshot");
+  if(!REC_KINDS.has(kind)||!REC_POOLS.has(pool)||!key||key.length>120||/[\u0000-\u001f]/.test(key)||
+    (kind==="all"&&key!=="all")||!/^\d{1,3}$/.test(rawLimit)||!/^\d{1,3}$/.test(rawOffset)||
+    limit<1||limit>REC_PAGE_LIMIT||offset>=REC_POOL_LIMIT||(offset>0&&!refIso(snapshot))||
+    (snapshot&&!refIso(snapshot)))return recBody({ok:false,error:"invalid_query"},400);
+  let data,coverage;
+  if(kind==="creator"){data=await recCreator(env,key,pool);coverage={incremental:true};}
+  else{
+    const m=await recManifest(env),facet=kind+":"+key;
+    if(snapshot&&snapshot!==m.snapshot)return recBody({ok:false,error:"snapshot_changed",snapshot:m.snapshot},409);
+    const shard=await recRead(env,REC_STORAGE+recBucket(facet)+".json",2*1024*1024);
+    if(shard?.schemaVersion!==1||shard.contract!==REC_CONTRACT||shard.snapshot!==m.snapshot||!shard.facets)throw Error("unavailable");
+    const entry=Object.hasOwn(shard.facets,facet)?shard.facets[facet]:null;
+    data={snapshot:m.snapshot,matchedIndexed:entry?.matchedIndexed||0,ids:entry?.pools?.[pool]||[]};
+    coverage={...m.coverage,facetAvailable:!!entry};
+  }
+  if(snapshot&&snapshot!==data.snapshot)return recBody({ok:false,error:"snapshot_changed",snapshot:data.snapshot},409);
+  if(!Array.isArray(data.ids)||data.ids.length>REC_POOL_LIMIT||data.ids.some(id=>validArchiveBotId(id)!==id))throw Error("unavailable");
+  const ids=[];
+  for(const id of data.ids.slice(offset,offset+limit))if(!(await isTakenDown(id)))ids.push(id);
+  return recBody({ok:true,kind,key,pool,snapshot:data.snapshot,coverage,matchedIndexed:data.matchedIndexed,
+    poolSize:data.ids.length,ids,nextOffset:offset+limit<data.ids.length?offset+limit:null,
+    currentVerified:"unknown",...(data.creatorStats?{creatorStats:data.creatorStats}:{})},200,3600);
+}
+async function handleRecommendations(request,env,url){
+  if(request.method!=="GET")return recBody({ok:false,error:"method_not_allowed"},405);
+  try{
+    if(url.pathname===REC_PREFIX+"/metadata")return await recBulk(request,env,url);
+    if(url.pathname===REC_PREFIX+"/candidates")return await recCandidates(env,url);
+    if(url.pathname===REC_PREFIX+"/manifest"&&!url.search){
+      let candidateIndex;
+      try{candidateIndex={status:"available",...await recManifest(env)};}
+      catch(e){candidateIndex={status:e.message==="busy"?"rate-limited":"temporarily-unavailable"};}
+      return recBody({ok:true,candidateIndex,limits:{metadataIds:REC_BATCH_LIMIT,pageSize:REC_PAGE_LIMIT,poolSize:REC_POOL_LIMIT},
+        endpoints:{metadata:REC_PREFIX+"/metadata",candidates:REC_PREFIX+"/candidates",vocabulary:REC_VOCAB},
+        resources:{classificationRules:"https://spicychatarchive.drache.uk/data/public-classification-rules.json",
+          languagePalette:"https://spicychatarchive.drache.uk/data/language-palette.json",
+          statisticsDirectory:"https://spicychatarchive.drache.uk/data/statistics-directory.json"},
+        privacy:"generic public queries only; personal preferences stay local",ratingScale:"unverified"},200,300);
+    }
+    if(url.pathname===REC_PREFIX+"/vocabulary"&&!url.search)
+      return new Response(null,{status:302,headers:{Location:REC_VOCAB,"Cache-Control":"public, max-age=3600",...corsHeaders()}});
+    return recBody({ok:false,error:"invalid_endpoint"},400);
+  }catch(e){return recBody({ok:false,error:e.message==="busy"?"recommendations_busy":"temporarily_unavailable"},e.message==="busy"?429:503);}
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1492,6 +1666,7 @@ export default {
         communityTagManifestEndpoint: "/api/community-tags/manifest",
         publicBotTextEndpoint: "/api/archive/bot/{uuid}.txt",
         referenceMetadataEndpoint: "/api/archive/reference/{creationType}/{uuid}",
+        recommendationsManifestEndpoint: REC_PREFIX+"/manifest",
         botViewEndpoint: "/api/analytics/bot-view",
       });
     }
@@ -1505,6 +1680,8 @@ export default {
     if (request.method === "POST" && url.pathname === "/api/community-tags/lookup") {
       return handleCommunityTagLookup(request, env);
     }
+
+    if(url.pathname.startsWith(REC_PREFIX+"/"))return handleRecommendations(request,env,url);
 
     const reference = url.pathname.match(/^\/api\/archive\/reference\/([^/]+)\/([^/]+)$/);
     if (reference && request.method === "GET") return handleArchiveReference(request, env, reference[1], reference[2]);

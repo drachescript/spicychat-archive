@@ -24,6 +24,7 @@ from rich_field_index import field_flags, field_mask
 from public_performance import performance_meta
 from creator_identity_evidence import creator_evidence
 from public_metadata_enrichment import compact_metadata
+from recommendation_candidates import candidate_public
 from compact_metadata_coverage import measure_for_publish, manifest_coverage
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -286,6 +287,7 @@ def creator_bot_meta(record: dict[str, Any]) -> dict[str, Any]:
         "definitionSize": str(lk.get("definition_size_category") or "").lower(),
         "hasLorebooks": has_lorebooks,
         "language": str(lk.get("language") or "").lower(),
+        **({"recommendationPublic": candidate} if (candidate := candidate_public(record)) is not None else {}),
         **({"performance": performance} if (performance := performance_meta(record)) is not None else {}),
         **({"creatorIdentityEvidence": evidence} if (evidence := creator_evidence(record)) is not None else {}),
     }

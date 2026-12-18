@@ -43,7 +43,7 @@ def count_rows(counts: Counter[str], labels: dict[str, str], limit: int, *, leas
     return [{"tag": labels.get(tag, tag), "key": tag, "count": count} for tag, count in order[:limit]]
 
 
-def aggregate(shards: Iterable[dict[str, Any]], generated_at: str, rankings=(), *, recommendations=None) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+def aggregate(shards: Iterable[dict[str, Any]], generated_at: str, rankings=(), *, recommendations=None, candidate_catalog=None) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
     performance = PortfolioResearch(generated_at,rankings)
     counts: Counter[str] = Counter()
     labels: dict[str, str] = {}
@@ -73,6 +73,8 @@ def aggregate(shards: Iterable[dict[str, Any]], generated_at: str, rankings=(), 
                     continue
                 counted_ids.add(bot_key)
                 indexed += 1
+                if candidate_catalog is not None:
+                    candidate_catalog.add(bot_key, meta)
                 raw_tags = meta.get("tags")
                 if not isinstance(raw_tags, list):
                     performance.add(bot_key, meta, [])
@@ -211,6 +213,7 @@ def main() -> int:
         rankings = []
         ranking_status = "temporarily-unavailable"
     recommendations = None
+    candidate_catalog = None
     if not args.dry_run and args.collection_candidates and args.collection_status:
         from collection_recommendations import Verification
         try:
@@ -220,9 +223,11 @@ def main() -> int:
                    datetime.fromisoformat(candidates["generatedAt"].replace("Z","+00:00"))).total_seconds()
             if full_catalog_allowed(status) and 0 <= age <= 7200:
                 recommendations = Verification(candidates)
+                from recommendation_candidates import CandidateCatalog
+                candidate_catalog = CandidateCatalog(recommendations.candidates)
         except (OSError, ValueError, KeyError, TypeError):
             print("Collection recommendations skipped: missing or invalid candidates/guard.", flush=True)
-    overview, lookup = aggregate(_read_shards(store, "creators", CREATOR_SHARDS), timestamp, rankings, recommendations=recommendations)
+    overview, lookup = aggregate(_read_shards(store, "creators", CREATOR_SHARDS), timestamp, rankings, recommendations=recommendations, candidate_catalog=candidate_catalog)
     overview["performance"]["rankingSampleStatus"] = ranking_status
     print(
         f"Tag stats: {overview['coverage']['indexedBots']:,} bots indexed, "
@@ -239,6 +244,13 @@ def main() -> int:
                 catalog = recommendations.result(timestamp)
                 store.put_json(store.key(KEY), catalog, public=True)
                 store.flush_usage(force=True)
+                if candidate_catalog is not None and full_catalog_allowed(status):
+                    from recommendation_candidates import publish as publish_candidates
+                    try:
+                        if publish_candidates(store, candidate_catalog, timestamp):
+                            print("QoL public candidates:", candidate_catalog.eligible, "eligible rows.", flush=True)
+                    except ValueError as exc:
+                        print("QoL candidate publication skipped:", str(exc), flush=True)
                 print("Collection recommendations:", len(catalog["recommendations"]), "text themes;",
                       len(catalog["officialTags"]), "official tags;", len(catalog["tagPairs"]), "tag pairs;",
                       catalog["coverage"]["indexedBots"], "verified indexed rows.", flush=True)

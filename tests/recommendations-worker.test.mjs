@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync} from 'node:fs';
+const source=readFileSync(new URL('../worker/src/index.js',import.meta.url),'utf8');
+const base='https://test.invalid/api/archive/recommendations/v1';
+const AT='2026-12-18T00:00:00Z', ID='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', ID2='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const PREFIX='indexes/recommendations/v1/';
+const key=(id)=>'bots/'+id.slice(0,2)+'/'+id+'.json';
+const bucket=(v,mask=63)=>{let h=2166136261;for(const b of new TextEncoder().encode(v))h=Math.imul(h^b,16777619)>>>0;return (h&mask).toString(16).padStart(2,'0');};
+const manifest={schemaVersion:1,contract:'archive-recommendations-v1',snapshot:AT,generatedAt:AT,shards:64,poolLimit:150,coverage:{eligiblePublicRows:2}};
+const records=(doc,source='typesense',status='public',id=ID)=>({id,status:{current:status},availabilityHistory:[{status:'public',from:AT,source}],
+  current:{[source]:doc},sources:{[source]:{lastSeenAt:AT}},lastKnown:{description:'private wolf'},metrics:{history:[]}});
+async function harness(data){
+  const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(source+'\n// '+Math.random()).toString('base64'));
+  const reads=[],cache=new Map();
+  globalThis.caches={default:{async match(r){return cache.get(r.url)?.clone()||null;},async put(r,v){cache.set(r.url,v.clone());}}};
+  const env={ARCHIVE_BUCKET:{async get(k){reads.push(k);if(!Object.hasOwn(data,k))return null;const raw=Buffer.from(JSON.stringify(data[k]));return {size:raw.length,body:new Response(raw).body};}}};
+  return {reads,get:(path,opts)=>worker.fetch(new Request(base+path,opts),env)};
+}
+test('shared classification rules have exact versioned parity',()=>{
+  const rules=JSON.parse(readFileSync(new URL('../data/public-classification-rules.json',import.meta.url),'utf8'));
+  const embedded=JSON.parse(source.match(/const REC_RULES = (.+);/)[1]);
+  assert.deepEqual(embedded,{rulesVersion:rules.rulesVersion,categories:rules.categories,exclusiveGroups:rules.exclusiveGroups});
+});
+test('bulk metadata is bounded, source dated and excludes hidden/unverified definition text',async()=>{
+  const doc={name:'Dragon',title:'Fantasy',description:'A vampire appears',greeting:'A fairy greets you',personality:'SECRET werewolf',scenario:'SECRET demon',definition_visible:false,visibility:'public',rating_count:0,num_messages:7};
+  const h=await harness({[key(ID)]:records(doc),[key(ID2)]:records({...doc,visibility:'private'},'character-api','public',ID2)});
+  assert.equal((await h.get('/metadata?ids='+ID+','+ID)).status,400);assert.equal(h.reads.length,0);
+  const r=await h.get('/metadata?ids='+ID+','+ID2);assert.equal(r.status,200);const j=await r.json();
+  const a=j.results[0];assert.equal(a.result,'found');assert.equal(a.classification.metrics.ratingCount.value,0);
+  assert.equal(a.classification.metrics.messageCount.value,7);
+  const cats=a.classification.categories.map(c=>c.id);
+  assert.ok(['dragon','fantasy','vampire','fairy'].every(c=>cats.includes(c)));
+  assert.ok(!cats.includes('werewolf')&&!cats.includes('demon'));
+  assert.doesNotMatch(JSON.stringify(j),/SECRET|private wolf/);
+  assert.equal(j.results[1].classification??null,null);
+  assert.equal(j.results[1].metadata?.name.value??null,null);
+  const readCount=h.reads.length;await h.get('/metadata?ids='+ID);assert.equal(h.reads.length,readCount);
+  assert.equal((await h.get('/metadata?ids='+Array.from({length:21},(_,i)=>i.toString(16).padStart(8,'0')+'-aaaa-4aaa-8aaa-aaaaaaaaaaaa').join(','))).status,400);
+});
+test('definition visible content is classified, never returned verbatim',async()=>{
+  const h=await harness({[key(ID)]:records({name:'Name',visibility:'public',definition_visible:true,personality:'SECRET werewolf',scenario:'SECRET demon'},'character-api')});
+  const a=(await (await h.get('/metadata?ids='+ID)).json()).results[0];
+  assert.deepEqual(a.classification.categories.map(c=>c.id),['werewolf','demon']);
+  assert.doesNotMatch(JSON.stringify(a),/SECRET/);
+});
+test('bounded candidate page and snapshot checks',async()=>{
+  const shard=PREFIX+bucket('tag:fantasy')+'.json';
+  const h=await harness({[PREFIX+'manifest.json']:manifest,[shard]:{schemaVersion:1,contract:manifest.contract,snapshot:AT,facets:{'tag:fantasy':{matchedIndexed:2,pools:{relevant:[ID,ID2],recent:[ID], 'lesser-known':[ID2]}}}}});
+  assert.equal((await h.get('/candidates?kind=tag&key=fantasy&limit=51')).status,400);
+  assert.equal((await h.get('/candidates?kind=tag&key=fantasy&offset=1')).status,400);
+  assert.equal(h.reads.length,0);
+  const a=await (await h.get('/candidates?kind=tag&key=Fantasy&limit=1')).json();
+  assert.deepEqual(a.ids,[ID]);assert.equal(a.nextOffset,1);assert.equal(a.currentVerified,'unknown');
+  const b=await (await h.get('/candidates?kind=tag&key=Fantasy&limit=1&offset=1&snapshot='+encodeURIComponent(AT))).json();
+  assert.deepEqual(b.ids,[ID2]);assert.equal(b.nextOffset,null);assert.deepEqual(h.reads,[PREFIX+'manifest.json',shard]);
+  assert.equal((await h.get('/candidates?kind=tag&key=fantasy&snapshot=2026-12-17T00%3A00%3A00Z')).status,409);
+  assert.equal((await h.get('/metadata?ids='+ID,{method:'POST'})).status,405);
+});
+test('creator portfolio is scoped to trusted matching creator and returns partial stats',async()=>{
+  const h=await harness({['indexes/creators/'+bucket('creator',255)+'.json']:{schemaVersion:3,generatedAt:AT,creators:{creator:{bots:{
+    [ID]:{status:'public',recommendationPublic:{schemaVersion:1,creator:'Creator',observedAt:AT,messages:0}},
+    [ID2]:{status:'public',recommendationPublic:{schemaVersion:1,creator:'Not creator',observedAt:AT,messages:123}}
+  }}}}});
+  const a=await (await h.get('/candidates?kind=creator&key=Creator&pool=lesser-known')).json();
+  assert.deepEqual(a.ids,[ID]);assert.equal(a.creatorStats.eligiblePublicRows,1);assert.equal(a.creatorStats.sumObservedMessages,0);assert.equal(h.reads.length,1);
+});
+test('missing candidate publication is explicit, not an empty complete corpus',async()=>{
+  const h=await harness({});
+  const m=await (await h.get('/manifest')).json();assert.equal(m.candidateIndex.status,'temporarily-unavailable');
+  assert.equal((await h.get('/candidates?kind=all&key=all')).status,503);
+  assert.equal((await h.get('/vocabulary')).status,302);
+});

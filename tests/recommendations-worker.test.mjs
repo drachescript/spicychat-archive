@@ -17,6 +17,15 @@ async function harness(data){
   const env={ARCHIVE_BUCKET:{async get(k){reads.push(k);if(!Object.hasOwn(data,k))return null;const raw=Buffer.from(JSON.stringify(data[k]));return {size:raw.length,body:new Response(raw).body};}}};
   return {reads,get:(path,opts)=>worker.fetch(new Request(base+path,opts),env)};
 }
+test('static public API descriptor matches live limits and routes',async()=>{
+  const d=JSON.parse(readFileSync(new URL('../data/qol-for-you-contract.json',import.meta.url),'utf8'));
+  const h=await harness({});
+  const m=await (await h.get('/manifest')).json();
+  assert.equal(d.contract,m.contract);
+  for(const [k,v] of Object.entries(m.limits))assert.equal(d.limits[k],v);
+  assert.equal(d.endpoints.metadata,d.baseUrl+m.endpoints.metadata.replace('/api/archive/recommendations/v1',''));
+  assert.equal(d.endpoints.candidates,d.baseUrl+m.endpoints.candidates.replace('/api/archive/recommendations/v1',''));
+});
 test('shared classification rules have exact versioned parity',()=>{
   const rules=JSON.parse(readFileSync(new URL('../data/public-classification-rules.json',import.meta.url),'utf8'));
   const embedded=JSON.parse(source.match(/const REC_RULES = (.+);/)[1]);

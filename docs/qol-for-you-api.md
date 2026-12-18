@@ -1,6 +1,8 @@
 # Archive → QoL For You, version 1
 
 Base: `https://spicychat-archive-import.dragongraf.workers.dev/api/archive/recommendations/v1`.
+Static machine-readable descriptor: [qol-for-you-contract.json](https://spicychatarchive.drache.uk/data/qol-for-you-contract.json).
+
 This is public knowledge, not a recommendation engine for individual people. QoL owns ratings/reviews, Favorites/Later and exclusions, profiles, interaction statistics, learning, ranking and storage. Never send conversations, favorites/collections, reviews, an account/installation ID, private/hidden bot IDs or an identifiable preference profile. Request public topic batches independently of personal data; fetching a generic topic still reveals that topic to the service/network. Offer an Archive-off/native-only option and do not generate queries from sensitive personal profiles. No new telemetry, identity, native API request, writes or list operations on the request path.
 
 ## Existing infrastructure reused

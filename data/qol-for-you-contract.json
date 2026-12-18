@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "contract": "archive-recommendations-v1",
+  "baseUrl": "https://spicychat-archive-import.dragongraf.workers.dev/api/archive/recommendations/v1",
+  "documentation": "https://github.com/drachescript/spicychat-archive/blob/main/docs/qol-for-you-api.md",
+  "endpoints": {
+    "manifest": "https://spicychat-archive-import.dragongraf.workers.dev/api/archive/recommendations/v1/manifest",
+    "metadata": "https://spicychat-archive-import.dragongraf.workers.dev/api/archive/recommendations/v1/metadata",
+    "candidates": "https://spicychat-archive-import.dragongraf.workers.dev/api/archive/recommendations/v1/candidates",
+    "vocabulary": "https://spicychat-archive-import.dragongraf.workers.dev/api/archive/recommendations/v1/vocabulary"
+  },
+  "method": "GET",
+  "limits": {
+    "metadataIds": 20,
+    "pageSize": 50,
+    "poolSize": 150,
+    "candidateIndexReadsPerMinutePerIsolate": 24,
+    "referenceReadsPerMinutePerIsolate": 30,
+    "concurrentReadsPerIsolate": 2
+  },
+  "cacheSeconds": {
+    "manifest": 300,
+    "candidates": 3600,
+    "metadataPositive": 21600,
+    "metadataNegative": 300
+  },
+  "candidateKinds": [
+    "all",
+    "tag",
+    "keyword",
+    "theme",
+    "creator"
+  ],
+  "candidatePools": [
+    "relevant",
+    "recent",
+    "lesser-known"
+  ],
+  "nativeAvailabilityVerificationRequired": true,
+  "ratingScale": "unverified",
+  "privacy": "Generic public queries only. No private conversations, reviews, favorites, identifiable preference profiles or private IDs. Personalization stays local.",
+  "availability": "Static description, not a deployment or publication health check. Consult live manifest."
+}

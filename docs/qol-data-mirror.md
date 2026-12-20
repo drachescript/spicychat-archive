@@ -79,9 +79,9 @@ coverage. Real compressed size will be reported by the scheduled run.
 * `drachescript/spicychat-archive-intelligence` — candidate indexes and
   eligible aggregate resources.
 
-These repositories are not created by this workflow. Create them privately
-first, review the audit output and coverage, then configure a narrowly
-scoped cross-repository publisher. Prefer release assets for large snapshots,
+The owner has created these repositories publicly. No data is published
+merely by creating them. Review the audit output and coverage, then configure
+a narrowly scoped cross-repository publisher. Prefer release assets for large snapshots,
 not a perpetual history of compressed binaries. Publish a manifest only
 after all assets pass checksums; retain limited generations, honor takedowns
 and visibility changes, and avoid dual-write data as a permanent extra cost.
@@ -99,3 +99,41 @@ personal ranking local; no telemetry or preference uploads.
 No savings are claimed until traffic shifts from R2 to the reviewed copy.
 The exporter itself has exactly zero additional R2 calls; the existing
 statistics workflow still performs its usual guarded operations.
+
+## Release wiring (December 2026)
+
+The two destination repositories are initialized and public. The additional
+`Validate and publish QoL data mirrors` workflow independently validates a
+successful main-branch name-trends run's existing artifact (maximum 48h old),
+reapplies the current suppression registry, checks exact projection fields,
+checksums, sizes, duplicate IDs and candidate equality, and prepares separate
+release manifests. Validation-only is the default manual action and requires
+no credentials beyond the source repository's restricted GITHUB_TOKEN.
+
+For reviewed publication, configure a **fine-grained PAT** with resource owner
+`drachescript`, selected repositories **only**
+`spicychat-archive-data` and `spicychat-archive-intelligence`, and Contents
+read/write (Metadata read is implicit). Store it in the source Archive repo's
+Actions secret `QOL_MIRROR_PUBLISH_TOKEN`; never send it in chat or embed it in a
+client. Review the actual output and applicable redistribution rights before
+setting Actions variable `QOL_MIRROR_PUBLICATION_ENABLED=true`. Dispatch the
+workflow with the source run ID and publish enabled. For future automatic
+promotion from successful main statistics runs, optionally set
+`QOL_MIRROR_AUTO_PUBLISH=true` only after verifying the first pair.
+
+Both draft releases upload their complete assets before either is made public.
+Release tag is `qol-v1-<source-run-id>`. Each release has its own manifest with
+matching `snapshotId` and `sourceManifestSha256`; combine only matching releases.
+No automatic release deletion or replacement: a failed partial publish must
+be reviewed and retried explicitly. Periodic retirement and takedown handling
+must be established before enabling unattended public publishing; removal from
+a new snapshot cannot retract an already downloaded copy. Existing native
+fallback remains necessary.
+
+Latest manifest paths after actual publication:
+`https://github.com/drachescript/spicychat-archive-data/releases/latest/download/manifest.json`
+and
+`https://github.com/drachescript/spicychat-archive-intelligence/releases/latest/download/manifest.json`.
+Resolve assets against the immutable release tag, not /latest, to avoid
+mixing generations. The source job and the release job use no extra R2 reads or
+writes for exporting/distribution.

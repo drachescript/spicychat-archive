@@ -49,8 +49,19 @@ jobs:
         if: steps.guard.outputs.mode == 'r2'
         run: python scripts/publish_name_trends.py --full-catalog-status "$RUNNER_TEMP/name-trends-usage.json" --collection-candidates "$RUNNER_TEMP/collection-candidates.json"
       - name: Publish updated tag statistics and daily trend snapshot
+        id: tagstats
         if: steps.guard.outputs.mode == 'r2'
-        run: python scripts/publish_tag_stats.py --collection-candidates "$RUNNER_TEMP/collection-candidates.json" --collection-status "$RUNNER_TEMP/name-trends-usage.json"
+        run: python scripts/publish_tag_stats.py --collection-candidates "$RUNNER_TEMP/collection-candidates.json" --collection-status "$RUNNER_TEMP/name-trends-usage.json" --qol-mirror-dir "$RUNNER_TEMP/qol-mirror"
+      - name: Stage copy-only QoL mirror for size and content audit
+        if: steps.tagstats.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: qol-mirror-audit
+          path: ${{ runner.temp }}/qol-mirror/
+          if-no-files-found: warn
+          retention-days: 3
+          compression-level: 0
+        continue-on-error: true
       - name: Publish archived former-tag lookup
         if: steps.guard.outputs.mode == 'r2'
         run: python scripts/publish_historical_tags.py
@@ -60,3 +71,4 @@ jobs:
       - name: Explain quota pause
         if: steps.guard.outputs.mode != 'r2'
         run: echo "Name and tag statistics were left unchanged because the R2 quota guard is paused." >> "$GITHUB_STEP_SUMMARY"
+

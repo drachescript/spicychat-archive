@@ -1,0 +1,114 @@
+name: Validate and publish QoL data mirrors
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: Successful Archive statistics workflow run ID
+        required: true
+        type: string
+      publish:
+        description: Publish public releases after validating (requires enable variable and secret)
+        type: boolean
+        default: false
+  workflow_run:
+    workflows: ["Build Archive name, title and tag stats"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: archive-qol-mirror-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.repository == 'drachescript/spicychat-archive' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (vars.QOL_MIRROR_AUTO_PUBLISH == 'true' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SOURCE_RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.source_run_id }}
+      PUBLISH: ${{ github.event_name == 'workflow_run' || inputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify the trusted successful source run and artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN_ID" =~ ^[1-9][0-9]{0,19}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID" |
+            jq -e --arg repo "$GITHUB_REPOSITORY" '
+              .head_repository.full_name == $repo and
+              .head_branch == "main" and .path == ".github/workflows/name-trends.yml" and
+              .status == "completed" and .conclusion == "success"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/artifacts" |
+            jq -e '[.artifacts[] | select(.name == "qol-mirror-audit" and .expired == false)] | length == 1' >/dev/null
+      - uses: actions/download-artifact@v4
+        with:
+          name: qol-mirror-audit
+          run-id: ${{ env.SOURCE_RUN_ID }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/qol-audit
+      - name: Revalidate exact public metadata and candidate shards; split assets
+        run: |
+          python scripts/prepare_qol_release.py "$RUNNER_TEMP/qol-audit" "$RUNNER_TEMP/qol-release" "$SOURCE_RUN_ID"
+          for type in data intelligence; do
+            jq '{dataset, snapshotId, coverage, compressedBytes}' "$RUNNER_TEMP/qol-release/$type/manifest.json" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Publish matching releases to both dedicated repositories
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.QOL_MIRROR_PUBLISH_TOKEN }}
+          ENABLED: ${{ vars.QOL_MIRROR_PUBLICATION_ENABLED }}
+        run: |
+          set -euo pipefail
+          if [[ "$ENABLED" != true || -z "$GH_TOKEN" ]]; then
+            echo "Publishing not enabled: configure reviewed publication variable and scoped secret." >&2
+            exit 1
+          fi
+          tag="qol-v1-$SOURCE_RUN_ID"
+          # Preflight both targets. Never replace an existing release or asset.
+          for type in data intelligence; do
+            repo="drachescript/spicychat-archive-$type"
+            gh api "repos/$repo" | jq -e '.default_branch == "main" and .permissions.push == true' >/dev/null
+            if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
+              echo "Release already exists; inspect both targets before retrying." >&2
+              exit 1
+            fi
+          done
+          # Create both drafts with all assets before exposing either release.
+          for type in data intelligence; do
+            repo="drachescript/spicychat-archive-$type"
+            dir="$RUNNER_TEMP/qol-release/$type"
+            gh release create "$tag" "$dir"/*.gz "$dir"/manifest.json \
+              --repo "$repo" --draft --target main --title "QoL mirror $tag" \
+              --notes "Copy-only, partial public metadata observation; verify native visibility. Source run: $SOURCE_RUN_ID."
+            # Check remote inventory incl. compressed asset sizes before publication.
+            gh release view "$tag" --repo "$repo" --json assets,isDraft > "$RUNNER_TEMP/$type-release.json"
+            python - "$dir" "$RUNNER_TEMP/$type-release.json" <<'PY'
+          import json, pathlib, sys
+          directory, report = pathlib.Path(sys.argv[1]), json.loads(pathlib.Path(sys.argv[2]).read_text())
+          expected = {p.name:p.stat().st_size for p in directory.iterdir()}
+          actual = {a["name"]:a["size"] for a in report["assets"]}
+          assert report["isDraft"] and expected == actual, "Remote release inventory mismatch"
+          PY
+          done
+          # Two repositories cannot publish atomically. Clients must match manifest IDs/digests.
+          for type in data intelligence; do
+            gh release edit "$tag" --repo "drachescript/spicychat-archive-$type" --draft=false --latest
+          done

@@ -43,7 +43,7 @@ def count_rows(counts: Counter[str], labels: dict[str, str], limit: int, *, leas
     return [{"tag": labels.get(tag, tag), "key": tag, "count": count} for tag, count in order[:limit]]
 
 
-def aggregate(shards: Iterable[dict[str, Any]], generated_at: str, rankings=(), *, recommendations=None, candidate_catalog=None) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+def aggregate(shards: Iterable[dict[str, Any]], generated_at: str, rankings=(), *, recommendations=None, candidate_catalog=None, mirror=None) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
     performance = PortfolioResearch(generated_at,rankings)
     counts: Counter[str] = Counter()
     labels: dict[str, str] = {}
@@ -73,6 +73,8 @@ def aggregate(shards: Iterable[dict[str, Any]], generated_at: str, rankings=(), 
                     continue
                 counted_ids.add(bot_key)
                 indexed += 1
+                if mirror is not None:
+                    mirror.add(bot_key, meta)
                 if candidate_catalog is not None:
                     candidate_catalog.add(bot_key, meta)
                 raw_tags = meta.get("tags")
@@ -196,6 +198,7 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument('--collection-candidates', type=Path)
     ap.add_argument('--collection-status', type=Path)
+    ap.add_argument('--qol-mirror-dir', type=Path, help='Stage a copy during the existing pass; no additional R2 IO')
     args = ap.parse_args()
     config = legacy.load_config()
     if not R2ArchiveStore.credentials_present():
@@ -227,7 +230,14 @@ def main() -> int:
                 candidate_catalog = CandidateCatalog(recommendations.candidates)
         except (OSError, ValueError, KeyError, TypeError):
             print("Collection recommendations skipped: missing or invalid candidates/guard.", flush=True)
-    overview, lookup = aggregate(_read_shards(store, "creators", CREATOR_SHARDS), timestamp, rankings, recommendations=recommendations, candidate_catalog=candidate_catalog)
+    mirror = None
+    if args.qol_mirror_dir and not args.dry_run:
+        from qol_mirror import MirrorStage
+        try:
+            mirror = MirrorStage(args.qol_mirror_dir, timestamp)
+        except (OSError, ValueError):
+            print("QoL mirror staging unavailable; continuing existing publication.", flush=True)
+    overview, lookup = aggregate(_read_shards(store, "creators", CREATOR_SHARDS), timestamp, rankings, recommendations=recommendations, candidate_catalog=candidate_catalog, mirror=mirror)
     overview["performance"]["rankingSampleStatus"] = ranking_status
     print(
         f"Tag stats: {overview['coverage']['indexedBots']:,} bots indexed, "
@@ -256,6 +266,8 @@ def main() -> int:
                       catalog["coverage"]["indexedBots"], "verified indexed rows.", flush=True)
             else:
                 print("Collection recommendations skipped: empty source evidence.", flush=True)
+    if mirror is not None:
+        mirror.finish()
     return 0
 
 

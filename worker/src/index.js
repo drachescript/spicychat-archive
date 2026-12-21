@@ -1445,7 +1445,7 @@ function tsBase(type,id){
     effectiveContentChangeAtLowerBound:tsMissing(),
     attachments:{coverage:"unknown",complete:false,observedAt:null,source:null,publicResolvedCount:0,unresolvedCount:null},
     semantics:{nativeUpdatedAt:"general-native-update-may-include-message-counter-activity",detectedChange:"archive-detection-not-native-edit-time",
-      effectiveScope:"historical-evidence-only; no live verification",lowerBound:"direct-entity-evidence-only unless attachment completeness established"}};
+      effectiveScope:"historical-evidence-only; no live verification",lowerBound:"historical direct evidence and observed public attachment dates no later than association observation; not a current guarantee"}};
 }
 function tsSnapshots(record,id){
   return Object.entries(record.current||{}).filter(([s,r])=>REF_SOURCES.has(s)&&r&&typeof r==="object"&&!Array.isArray(r)&&
@@ -1476,7 +1476,7 @@ function tsChange(record,snapshots){
     if(!["name","title","description","tags"].includes(e.path)||!REF_SOURCES.has(e.source)||e.kind!=="value"||
       (e.source==="character-api"&&!snapshots.some(s=>s.source===e.source&&s.at===refIso(e.at)))||
       (!Array.isArray(e.to)&&typeof e.to!=="string"))continue;
-    const k=e.source+":"+e.path,v=JSON.stringify(e.to),prev=seen.get(k),at=refIso(e.at);
+    const k=e.source+":"+e.path,v=JSON.stringify(e.path==="tags"&&Array.isArray(e.to)&&e.to.every(x=>typeof x==="string")?[...new Set(e.to)].sort():e.to),prev=seen.get(k),at=refIso(e.at);
     if(prev&&prev.at<at&&prev.v!==v)latest=tsValue(at,e.source,at,"historical-comparison",{previousObservedAt:prev.at,fields:[e.path]});
     seen.set(k,{v,at});
   }
@@ -1540,13 +1540,17 @@ async function tsBot(record,id,env){
       if(row?.status!=="public")continue;
       t.attachments.publicResolvedCount++;t.attachments.unresolvedCount--;
       const dates=tsBook(row,"lorebook",bookId,cat.generatedAt),b=dates.nativeUpdatedAt,c=dates.archiveLastContentChangeAt;
+      for(const [field,date] of [["effectiveUpdatedAtLowerBound",b],["effectiveContentChangeAtLowerBound",c]]){
+        if(date.value&&date.value<=newest.at&&(!t[field].value||date.value>t[field].value))
+          t[field]={...date,confidence:"historical-attachment-lower-bound",associationObservedAt:newest.at};
+      }
       if(c.value&&(!t.latestAttachedLorebookContentChangeAt.value||c.value>t.latestAttachedLorebookContentChangeAt.value))
         t.latestAttachedLorebookContentChangeAt={...c,confidence:"historical-attachment-evidence"};
       if(b.value&&(!t.latestAttachedLorebookUpdateAt.value||b.value>t.latestAttachedLorebookUpdateAt.value))
         t.latestAttachedLorebookUpdateAt={...b,confidence:"historical-attachment-evidence"};
     }
   }catch{}
-  // A past association cannot establish a current effective date or current lower bound.
+  // A past association can establish only a historical bound, never current completeness.
   return t;
 }
 
@@ -1762,13 +1766,15 @@ async function recCandidates(env,url){
     currentVerified:"unknown",...(data.creatorStats?{creatorStats:data.creatorStats}:{})},200,3600);
 }
 const EXP_PREFIX="indexes/recommendations/expanded/v1/",EXP_CONTRACT="archive-expanded-candidates-v1";
-const EXP_KINDS=new Set(["all","tag","tag-pair","keyword","theme","fandom","language"]);
-const EXP_DATES={ "recently-created":"createdAt","recently-published":"publishedAt","recently-updated":"nativeUpdatedAt",
+const EXP_KINDS=new Set(["all","tag","tag-pair","keyword","theme","fandom","language","creator"]);
+const EXP_DATES={ "recent":"recentAt","recently-effective-updated":"effectiveUpdatedAt","recently-effective-changed":"effectiveContentChangeAt","recently-effective-updated-lower-bound":"effectiveUpdatedAtLowerBound","recently-effective-changed-lower-bound":"effectiveContentChangeAtLowerBound","recently-created":"createdAt","recently-published":"publishedAt","recently-updated":"nativeUpdatedAt",
   "recently-changed":"contentChangedAt","older":"createdAt","refreshed":"observedAt" };
 const EXP_POOLS=new Set(["relevant","lesser-known",...Object.keys(EXP_DATES)]);
 async function expManifest(env){
   const m=await recRead(env,EXP_PREFIX+"manifest.json",64*1024);
   if(m?.schemaVersion!==1||m.contract!==EXP_CONTRACT||m.shards!==64||m.poolLimit!==600||!refIso(m.snapshot))throw Error("unavailable");
+  if(!Array.isArray(m.pools)||!m.pools.every(p=>EXP_POOLS.has(p))||!Array.isArray(m.kinds)||!m.kinds.every(k=>EXP_KINDS.has(k)))throw Error("unavailable");
+  if(!m.datePools||m.pools.some(p=>Object.hasOwn(EXP_DATES,p)&&m.datePools[p]!==EXP_DATES[p]))throw Error("unavailable");
   return m;
 }
 function expDate(v){
@@ -1779,10 +1785,45 @@ function expDate(v){
   }
   return refIso(v);
 }
+function expProjectionDate(p,pool){
+  if(pool==="recent")return refIso(p.publishedAt)||refIso(p.createdAt);
+  const effective=pool.startsWith("recently-effective-");
+  if(!effective)return refIso(p[EXP_DATES[pool]]);
+  const change=pool.includes("changed"),direct=refIso(p[change?"contentChangedAt":"nativeUpdatedAt"]);
+  const evidence=p.attachmentEvidence;
+  if(!pool.endsWith("-lower-bound"))return evidence?.coverage==="explicit-none-observed"?direct:null;
+  const bound=evidence?.coverage==="partial-historical"?refIso(evidence[change?"publicChangeBound":"publicUpdateBound"]):null;
+  return refLatest([direct,bound&&bound<=refIso(p.observedAt)?bound:null]);
+}
+async function expCreator(env,key,pool,limit,offset,snapshot,from,to,m){
+  const payload=await recRead(env,"indexes/creators/"+recBucket(key,255)+".json",32*1024*1024);
+  if(payload?.schemaVersion!==3||!refIso(payload.generatedAt)||!payload.creators)throw Error("unavailable");
+  if(snapshot&&snapshot!==payload.generatedAt)return recBody({ok:false,error:"snapshot_changed",snapshot:payload.generatedAt},409);
+  const creator=Object.hasOwn(payload.creators,key)?payload.creators[key]:null,bots=creator?.bots||{};
+  if(Object.keys(bots).length>50000)throw Error("unavailable");
+  const rows=[];let matched=0;
+  for(const [id,row] of Object.entries(bots)){
+    const p=row?.recommendationPublic;
+    if(validArchiveBotId(id)!==id||row.status!=="public"||p?.schemaVersion!==1||!REF_SOURCES.has(p.source)||
+      recCreatorNorm(p.creator)!==key||!refIso(p.observedAt))continue;
+    matched++;
+    const date=expProjectionDate(p,pool),messages=refCount(p.messages);
+    if(Object.hasOwn(EXP_DATES,pool)&&!date||pool==="lesser-known"&&messages===null||from&&date<from||to&&date>=to)continue;
+    rows.push({id,date,messages,rank:recBucket(payload.generatedAt.slice(0,10)+id,0xffffffff)});
+  }
+  rows.sort(pool==="lesser-known"?(a,b)=>a.messages-b.messages||a.id.localeCompare(b.id):
+    Object.hasOwn(EXP_DATES,pool)?(a,b)=>(pool==="older"?a.date.localeCompare(b.date):b.date.localeCompare(a.date))||a.id.localeCompare(b.id):
+    (a,b)=>b.rank.localeCompare(a.rank)||a.id.localeCompare(b.id));
+  const bounded=rows.slice(0,600),ids=[];
+  for(const r of bounded.slice(offset,offset+limit))if(!(await isTakenDown(r.id)))ids.push(r.id);
+  return recBody({ok:true,expandedContract:EXP_CONTRACT,kind:"creator",key,pool,snapshot:payload.generatedAt,
+    coverage:{...m.coverage,facetAvailable:!!creator,boundedSample:true,rangeScope:"creator-index"},matchedIndexed:matched,
+    poolSize:bounded.length,ids,nextOffset:offset+limit<bounded.length?offset+limit:null,dateField:EXP_DATES[pool]||null,from,to,currentVerified:"unknown"},200,3600);
+}
 async function expCandidates(env,url){
   if(!recParams(url,["kind","key","pool","limit","offset","snapshot","from","to"]))return recBody({ok:false,error:"invalid_query"},400);
   const kind=url.searchParams.get("kind"),pool=url.searchParams.get("pool")||"relevant";
-  let key=recFacetNorm(url.searchParams.get("key"));
+  let key=(kind==="creator"?recCreatorNorm:recFacetNorm)(url.searchParams.get("key"));
   const limitRaw=url.searchParams.get("limit")??"50",offsetRaw=url.searchParams.get("offset")??"0";
   const limit=Number(limitRaw),offset=Number(offsetRaw),snapshot=url.searchParams.get("snapshot");
   const fromRaw=url.searchParams.get("from"),toRaw=url.searchParams.get("to"),from=expDate(fromRaw),to=expDate(toRaw);
@@ -1793,6 +1834,8 @@ async function expCandidates(env,url){
     (offset>0&&!snapshot)||(snapshot&&!refIso(snapshot))||((fromRaw!==null||toRaw!==null)&&!Object.hasOwn(EXP_DATES,pool))||
     (fromRaw!==null&&!from)||(toRaw!==null&&!to)||(from&&to&&from>=to))return recBody({ok:false,error:"invalid_query"},400);
   const m=await expManifest(env);
+  if(!m.kinds.includes(kind)||!m.pools.includes(pool))return recBody({ok:false,error:"unsupported_pool_or_kind"},400);
+  if(kind==="creator")return await expCreator(env,key,pool,limit,offset,snapshot,from,to,m);
   if(snapshot&&snapshot!==m.snapshot)return recBody({ok:false,error:"snapshot_changed",snapshot:m.snapshot},409);
   const facet=kind+":"+key;
   const shard=await recRead(env,EXP_PREFIX+recBucket(facet)+".json",4*1024*1024);
@@ -1801,6 +1844,7 @@ async function expCandidates(env,url){
   const rows=entry?.pools?.[pool]||[];
   if(!Array.isArray(rows)||rows.length>600||rows.some(r=>!Array.isArray(r)||r.length!==2||validArchiveBotId(r[0])!==r[0]||(Object.hasOwn(EXP_DATES,pool)&&!refIso(r[1]))))throw Error("unavailable");
   const eligible=rows.filter(r=>(!from||refIso(r[1])>=from)&&(!to||refIso(r[1])<to));
+  if(new Set(rows.map(r=>r[0])).size!==rows.length)throw Error("unavailable");
   const ids=[];for(const [id] of eligible.slice(offset,offset+limit))if(!(await isTakenDown(id)))ids.push(id);
   return recBody({ok:true,expandedContract:EXP_CONTRACT,kind,key,pool,snapshot:m.snapshot,coverage:{...m.coverage,facetAvailable:!!entry,
     boundedSample:true,rangeScope:"sample-only"},matchedIndexed:entry?.matchedIndexed||0,poolSize:eligible.length,

@@ -1,5 +1,7 @@
 """Conservative source-attributed content-change evidence; no private data exported."""
-from public_metadata_enrichment import SOURCES, iso
+from public_metadata_enrichment import SOURCES, iso, snapshot_rows
+import re
+UUID=re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 PUBLIC_FIELDS = {"name", "title", "description", "greeting", "tags", "scenario", "personality", "persona", "lorebooks", "has_lorebooks"}
 DEFINITION_FIELDS = {"scenario", "personality", "persona"}
@@ -12,6 +14,15 @@ def public_doc(doc, source, bot_id):
 
 def comparable(v):
     return isinstance(v, (str, list, bool, dict)) and v is not None and v != ""
+
+def attachment_ids(items):
+    if not isinstance(items,list) or len(items)>32:return None
+    ids=set()
+    for item in items:
+        raw=item if isinstance(item,str) else (item.get("lorebook_id") or item.get("lorebookId") or (item.get("id") if item.get("type") in (None,"lorebook") else None)) if isinstance(item,dict) else None
+        if not isinstance(raw,str) or not UUID.fullmatch(raw):return None
+        ids.add(raw)
+    return ids
 
 def note_change(record, before, after, source, at):
     """Only compare two actual observations from the same trusted public source."""
@@ -29,6 +40,9 @@ def note_change(record, before, after, source, at):
             if name == "tags" and isinstance(a,list) and isinstance(b,list):
                 if all(isinstance(x,str) for x in a+b):
                     a,b=sorted(set(a)),sorted(set(b))
+            if name == "lorebooks":
+                a,b=attachment_ids(a),attachment_ids(b)
+                if a is None or b is None:continue
             if a != b:
                 fields.append(name)
     if not fields:
@@ -46,4 +60,16 @@ def detected_change(record):
         and iso(change["previousObservedAt"]) < iso(change["at"])
         and isinstance(change.get("fields"), list) and change["fields"] and all(x in PUBLIC_FIELDS for x in change["fields"])):
         return iso(change["at"])
-    return None
+    # Same conservative legacy evidence as the Worker: never compare merged "from".
+    snapshots,_=snapshot_rows(record)
+    seen={}; latest=None
+    events=record.get("fieldHistory") or []
+    for e in sorted((e for e in events if isinstance(e,dict) and iso(e.get("at"))),key=lambda e:iso(e["at"])):
+        at=iso(e["at"]);source=e.get("source");field=e.get("path");v=e.get("to")
+        if field not in ("name","title","description","tags") or source not in SOURCES or e.get("kind")!="value" or not isinstance(v,(str,list)):continue
+        if source=="character-api" and not any(t==at and s==source for t,s,_ in snapshots):continue
+        if field=="tags" and isinstance(v,list) and all(isinstance(x,str) for x in v):v=sorted(set(v))
+        prev=seen.get((source,field))
+        if prev and prev[0]<at and prev[1]!=v:latest=at
+        seen[(source,field)]=(at,v)
+    return latest

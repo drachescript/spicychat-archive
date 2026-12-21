@@ -276,7 +276,7 @@ def main() -> int:
         from expanded_candidates import publish as publish_expanded
         try:
             if publish_expanded(store,expanded):
-                print("Expanded QoL candidates:",expanded.eligible,"eligible rows.",flush=True)
+                print("Expanded QoL candidates:",expanded.eligible,"eligible rows; date evidence:",dict(expanded.evidence_counts),flush=True)
         except ValueError:
             print("Expanded candidate index exceeds size bound; previous snapshot retained.",flush=True)
     if mirror is not None:

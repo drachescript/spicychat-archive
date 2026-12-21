@@ -252,7 +252,7 @@ def previous_bot_tags(record: dict[str, Any]) -> list[str]:
     return list(previous.values())
 
 
-def creator_bot_meta(record: dict[str, Any]) -> dict[str, Any]:
+def creator_bot_meta(record: dict[str, Any], books=None) -> dict[str, Any]:
     status = str((record.get("status") or {}).get("current") or "unknown").lower()
     restored = restored_events(record)
     lk = last_known(record)
@@ -287,7 +287,7 @@ def creator_bot_meta(record: dict[str, Any]) -> dict[str, Any]:
         "definitionSize": str(lk.get("definition_size_category") or "").lower(),
         "hasLorebooks": has_lorebooks,
         "language": str(lk.get("language") or "").lower(),
-        **({"recommendationPublic": candidate} if (candidate := candidate_public(record)) is not None else {}),
+        **({"recommendationPublic": candidate} if (candidate := candidate_public(record,books)) is not None else {}),
         **({"performance": performance} if (performance := performance_meta(record)) is not None else {}),
         **({"creatorIdentityEvidence": evidence} if (evidence := creator_evidence(record)) is not None else {}),
     }
@@ -595,6 +595,17 @@ def _update_creator_record(store: R2ArchiveStore, state: dict[str, Any], *, crea
         state["dirtyCreators"].add(bucket)
 
 
+def _public_book_dates(store):
+    # Once per existing indexing process, never a per-bot catalog read.
+    if not hasattr(store,"_qol_public_book_dates"):
+        from expanded_candidates import public_book_dates
+        try:
+            store._qol_public_book_dates=public_book_dates(store.get_json(store.key("indexes","lorebooks.json"),{}))
+        except Exception:
+            store._qol_public_book_dates={}
+    return store._qol_public_book_dates
+
+
 def note_record(store: R2ArchiveStore, record: dict[str, Any]) -> None:
     if suppressed(record.get('id')): return
     bot_id = str(record.get("id") or "").lower()
@@ -612,7 +623,7 @@ def note_record(store: R2ArchiveStore, record: dict[str, Any]) -> None:
     if old_creator and old_creator != key:
         _update_creator_record(store, state, creator=old_creator, bot_id=bot_id, meta=None)
     if key:
-        _update_creator_record(store, state, creator=creator, bot_id=bot_id, meta=creator_bot_meta(record))
+        _update_creator_record(store, state, creator=creator, bot_id=bot_id, meta=creator_bot_meta(record,_public_book_dates(store)))
     _update_text_record(store, state, record)
 
     existing_keys = {
@@ -883,7 +894,7 @@ def rebuild_indexes(store: R2ArchiveStore, *, workers: int = 24) -> dict[str, An
                 bucket = creator_bucket(ckey)
                 creators = creator_shards.setdefault(bucket, {})
                 entry = creators.setdefault(ckey, {"display": creator, "bots": {}})
-                entry["bots"][bot_id] = creator_bot_meta(record)
+                entry["bots"][bot_id] = creator_bot_meta(record,_public_book_dates(store))
             tb = text_search_bucket(bot_id)
             text_shards.setdefault(tb, {})[bot_id] = text_search_meta(record)
 

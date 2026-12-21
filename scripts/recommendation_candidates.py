@@ -17,7 +17,7 @@ MAX_SHARD_BYTES = 2 * 1024 * 1024
 UUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 THEMES = {r["id"] for r in RULES["categories"]}
 
-def candidate_public(record):
+def candidate_public(record,books=None):
     """Only one dated trusted public snapshot, never merged lastKnown or imports."""
     if (record.get("status") or {}).get("current") != "public":
         return None
@@ -50,7 +50,7 @@ def candidate_public(record):
     if type(doc.get("num_messages")) is int and doc["num_messages"] >= 0:
         result["messages"] = doc["num_messages"]
     from expanded_candidates import enrich
-    enrich(record,doc,at,result)
+    enrich(record,doc,at,result,books)
     return result
 
 def bucket(key):

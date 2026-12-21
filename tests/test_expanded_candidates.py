@@ -34,3 +34,27 @@ class ExpandedTests(unittest.TestCase):
             self.assertEqual(row["pools"]["recently-updated"],[[ID,AT]])
             self.assertEqual(row["pools"]["recently-changed"],[])
         self.assertEqual(m["coverage"]["eligiblePublicRows"],1)
+
+    def test_effective_and_public_text_evidence(self):
+        book="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        doc={"name":"A","greeting":"Welcome to Hogwarts","personality":"Naruto","definition_visible":False,
+             "lorebooks":[{"id":book}],"has_lorebooks":True,"updated_at":OLD}
+        record={"id":ID,"status":{"current":"public"},"availabilityHistory":[{"status":"public","source":"typesense","from":OLD}],"current":{"typesense":doc},"sources":{"typesense":{"lastSeenAt":AT}}}
+        p=candidate_public(record,{book:(AT,AT)})
+        self.assertNotIn(book,str(p))
+        self.assertEqual(p["fandoms"],["harry-potter"])
+        c=ExpandedCatalog(["hogwarts"],AT);c.add(ID,{"status":"public","recommendationPublic":p})
+        m,shards=c.build();row=shards[bucket("keyword:hogwarts")]["facets"]["keyword:hogwarts"]
+        self.assertEqual(row["pools"]["recently-effective-changed"],[])
+        self.assertEqual(row["pools"]["recently-effective-changed-lower-bound"],[[ID,AT]])
+        doc["lorebooks"]=[];doc["has_lorebooks"]=False
+        c=ExpandedCatalog([],AT);c.add(ID,{"status":"public","recommendationPublic":candidate_public(record)})
+        _,shards=c.build();row=shards[bucket("all:all")]["facets"]["all:all"]
+        self.assertEqual(row["pools"]["recently-effective-updated"],[[ID,OLD]])
+        self.assertEqual(row["pools"]["recently-effective-changed"],[])
+    def test_attachment_metrics_and_order_not_meaningful(self):
+        book="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        record={"id":ID,"sources":{"character-api":{"lastSeenAt":OLD}}}
+        before={"visibility":"public","lorebooks":[{"id":book,"num_messages":1}]}
+        after={"visibility":"public","lorebooks":[{"id":book,"num_messages":100}]}
+        self.assertFalse(note_change(record,before,after,"character-api",AT))

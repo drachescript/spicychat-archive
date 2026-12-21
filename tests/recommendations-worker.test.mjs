@@ -119,11 +119,28 @@ test('explicit no attachments permits observed direct effective update but metri
 });
 test('expanded strict fandom uses exact facet, scoped date range and snapshot pagination',async()=>{
   const p='indexes/recommendations/expanded/v1/',facet='fandom:harry-potter';
-  const m={schemaVersion:1,contract:'archive-expanded-candidates-v1',snapshot:AT,shards:64,poolLimit:600,coverage:{eligiblePublicRows:2}};
+  const m={schemaVersion:1,contract:'archive-expanded-candidates-v1',snapshot:AT,shards:64,poolLimit:600,kinds:["fandom"],pools:["relevant","recently-created"],datePools:{"recently-created":"createdAt"},coverage:{eligiblePublicRows:2}};
   const h=await harness({[p+'manifest.json']:m,[p+bucket(facet)+'.json']:{contract:m.contract,schemaVersion:1,snapshot:AT,facets:{[facet]:{matchedIndexed:2,pools:{'recently-created':[[ID,AT],[ID2,'2026-01-01T00:00:00Z']]}}}}});
   assert.equal((await h.get('/expanded-candidates?kind=fandom&key=harry-potter&from=2026-01-01')).status,400);
   const a=await (await h.get('/expanded-candidates?kind=fandom&key=harry-potter&pool=recently-created&from=2026-12-01&to=2026-12-20')).json();
   assert.deepEqual(a.ids,[ID]);assert.equal(a.dateField,'createdAt');assert.equal(a.coverage.rangeScope,'sample-only');
+  assert.equal((await h.get('/expanded-candidates?kind=fandom&key=harry-potter&pool=recently-effective-changed')).status,400);
   assert.equal((await h.get('/expanded-candidates?kind=fandom&key=harry-potter&offset=1')).status,400);
   assert.equal((await h.get('/expanded-candidates?kind=fandom&key=harry-potter&snapshot=2026-12-17T00:00:00Z')).status,409);
+});
+test('expanded creator pools honor manifest and historical partial effective bounds',async()=>{
+  const path='indexes/recommendations/expanded/v1/manifest.json';
+  const m={schemaVersion:1,contract:'archive-expanded-candidates-v1',snapshot:AT,shards:64,poolLimit:600,kinds:['creator'],
+    pools:['recently-effective-changed','recently-effective-changed-lower-bound'],datePools:{'recently-effective-changed':'effectiveContentChangeAt','recently-effective-changed-lower-bound':'effectiveContentChangeAtLowerBound'},coverage:{}};
+  const p={schemaVersion:1,source:'typesense',creator:'Creator',observedAt:AT};
+  const h=await harness({[path]:m,['indexes/creators/'+bucket('creator',255)+'.json']:{schemaVersion:3,generatedAt:AT,creators:{creator:{bots:{
+    [ID]:{status:'public',recommendationPublic:{...p,attachmentEvidence:{coverage:'partial-historical',publicChangeBound:AT}}},
+    [ID2]:{status:'public',recommendationPublic:{...p,attachmentEvidence:{coverage:'explicit-none-observed'},contentChangedAt:'2026-12-17T00:00:00Z'}}
+  }}}}});
+  const a=await (await h.get('/expanded-candidates?kind=creator&key=Creator&pool=recently-effective-changed')).json();
+  assert.deepEqual(a.ids,[ID2]);
+  const b=await (await h.get('/expanded-candidates?kind=creator&key=Creator&pool=recently-effective-changed-lower-bound&limit=1')).json();
+  assert.deepEqual(b.ids,[ID]);assert.equal(b.nextOffset,1);
+  const c=await (await h.get('/expanded-candidates?kind=creator&key=Creator&pool=recently-effective-changed-lower-bound&limit=1&offset=1&snapshot='+AT)).json();
+  assert.deepEqual(c.ids,[ID2]);assert.equal(c.nextOffset,null);
 });

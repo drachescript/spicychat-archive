@@ -128,8 +128,9 @@ currentVerified unknown, and:
 * effectiveUpdatedAt, effectiveContentChangeAt: only where attachment coverage
   is complete as observed (explicit no attachments, or book itself). Otherwise
   null, not guessed. effectiveUpdatedAtLowerBound /
-  effectiveContentChangeAtLowerBound report direct entity evidence only; a
-  historical association cannot establish a current lower bound. All are
+  effectiveContentChangeAtLowerBound report direct evidence and public attached-book dates no later than the
+  attachment observation. A historical association cannot establish a current
+  lower bound. All are
   historical, current public status remains unverified.
 * attachments: coverage unknown / partial-historical / explicit-none-observed /
   not-applicable, complete, observedAt, source, publicResolvedCount,
@@ -153,15 +154,16 @@ Example (shortened; values illustrative):
 ### GET /expanded-candidates
 
 Same base and generic public query contract. Kinds: all, tag, tag-pair,
-keyword, theme, fandom, language. Existing creator discovery remains on
-/candidates. Keys: all: all; tag exact normalized official tag; tag-pair
+keyword, theme, fandom, language, creator (exact normalized username; existing
+/candidates also remains supported). Keys: all: all; tag exact normalized official tag; tag-pair
 two supported official tags joined by URL-encoded plus, sorted by server;
-keyword exact vocabulary term recognized from name/title/description;
+keyword exact vocabulary term recognized from name/title/description or bounded
+public greeting and explicitly visible definition text;
 theme controlled classification ID; fandom exact slug advertised in
 expandedIndex.fandoms; language ISO code in shared palette. Fandom evidence is
 explicit lexical alias matching, NOT verified franchise membership. No
 automatic broadening of strict fandom requests. The initial alias catalogue
-is intentionally bounded (26 franchises); native search remains necessary
+is intentionally bounded (54 franchises); native search remains necessary
 for arbitrary character names, niche fandoms, and unsupported script terms.
 Alternative spellings, related keywords and correlations remain available
 through the existing vocabulary; resolve them locally, not by sending a
@@ -174,10 +176,19 @@ Pools:
 - recently-created, recently-published: exact native date only.
 - recently-updated: general native update, including activity.
 - recently-changed: same-source observed meaningful changes only.
+- recently-effective-updated / recently-effective-changed: complete historical
+  attachment evidence only (currently explicit no attachments).
+- recently-effective-updated-lower-bound / recently-effective-changed-lower-bound:
+  direct entity evidence plus positively resolved public Lorebook dates no
+  later than the attachment observation. Not confirmed current effective
+  dates. For recommendations use meaningful-change pools, not native updates.
+- recent: publication date, falling back to native creation date (compatibility).
 - older: oldest observed creation dates.
 - refreshed: observedAt, suitable for opportunistic incremental refresh.
   This is NOT an exhaustive changes feed.
-Other pools are up to 150. Request limit 1–50, offset 0–599, snapshot required
+Other pools are up to 150–300; creator pools up to 600. Samples may be
+trimmed within the aggregate size cap. Creator date ranges filter the existing
+creator portfolio before sampling; all other date ranges filter sampled rows. Request limit 1–50, offset 0–599, snapshot required
 for subsequent pages. HTTP 409 if snapshot changed. Optional from (inclusive)
 and to (exclusive) ISO UTC or YYYY-MM-DD (UTC) are allowed only on date pools,
 and filter the bounded sample, not the entire archive; matchedIndexed is the
@@ -194,7 +205,13 @@ guarded Class A writes plus normal usage checkpoint), 4 MiB per shard and
 64 MiB aggregate raw cap, at least 192 MiB storage headroom. Shares the existing
 2-flight/24 uncached-read-per-minute candidate budget and 5-minute shard cache.
 Existing rows without the new evidence are not backfilled by an extra
-full-catalog crawl; organic refresh progressively increases coverage.
+full-catalog crawl; organic refresh and any independently authorized index
+rebuild progressively increase coverage. During ordinary index update, a
+public Lorebook catalogue is cached once per process for historical bounds,
+not refreshed per bot; only dates are persisted (never attachment IDs).
+Manifest coverage includes per-date evidence counts; feature availability
+is gated by the actual published pool/kind list. On older snapshots unsupported
+pools return HTTP 400 rather than a misleading empty result.
 The public copy retains the reviewed allowlist (no free-text keywords);
 native general-update dates are now included where available. Expanded
 intelligence stays on the worker until a separately validated public

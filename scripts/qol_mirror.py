@@ -44,7 +44,7 @@ def project(bot_id, meta, at):
         return None
     row = {"id": bot_id, "source": p["source"], "observedAt": observed,
            "createdAt": iso(p.get("createdAt")), "publishedAt": iso(p.get("publishedAt")),
-           "nativeUpdatedAt": None,
+           "nativeUpdatedAt": iso(p.get("nativeUpdatedAt")),
            "tags": safe_labels(p.get("tags"), OFFICIAL),
            "themes": safe_labels(p.get("themes"), THEMES),
            "messages": None}
@@ -147,7 +147,7 @@ class MirrorStage:
             report = {"contract": CONTRACT, "schemaVersion": 1, "generatedAt": self.at,
                       "coverage": coverage, "hashPartition": "sha256-uuid-first-two-hex",
                       "statusSemantics": "last observed public, not native live verification",
-                      "timestampSemantics": "native creation/publication only; update unavailable",
+                      "timestampSemantics": "native creation/publication/general update; update may reflect activity; not edit time",
                       "rowFields": ["id", "source", "observedAt", "createdAt", "publishedAt", "nativeUpdatedAt", "tags", "themes", "messages"],
                       "files": files, "additionalR2Reads": 0, "additionalR2Writes": 0,
                       "compressedBytes": sum(x["bytes"] for x in files.values()),

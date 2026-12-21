@@ -43,7 +43,7 @@ def count_rows(counts: Counter[str], labels: dict[str, str], limit: int, *, leas
     return [{"tag": labels.get(tag, tag), "key": tag, "count": count} for tag, count in order[:limit]]
 
 
-def aggregate(shards: Iterable[dict[str, Any]], generated_at: str, rankings=(), *, recommendations=None, candidate_catalog=None, mirror=None) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+def aggregate(shards: Iterable[dict[str, Any]], generated_at: str, rankings=(), *, recommendations=None, candidate_catalog=None, mirror=None, expanded=None) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
     performance = PortfolioResearch(generated_at,rankings)
     counts: Counter[str] = Counter()
     labels: dict[str, str] = {}
@@ -73,6 +73,8 @@ def aggregate(shards: Iterable[dict[str, Any]], generated_at: str, rankings=(), 
                     continue
                 counted_ids.add(bot_key)
                 indexed += 1
+                if expanded is not None:
+                    expanded.add(bot_key, meta)
                 if mirror is not None:
                     mirror.add(bot_key, meta)
                 if candidate_catalog is not None:
@@ -217,6 +219,7 @@ def main() -> int:
         ranking_status = "temporarily-unavailable"
     recommendations = None
     candidate_catalog = None
+    expanded = None
     if not args.dry_run and args.collection_candidates and args.collection_status:
         from collection_recommendations import Verification
         try:
@@ -228,6 +231,8 @@ def main() -> int:
                 recommendations = Verification(candidates)
                 from recommendation_candidates import CandidateCatalog
                 candidate_catalog = CandidateCatalog(recommendations.candidates)
+                from expanded_candidates import ExpandedCatalog
+                expanded = ExpandedCatalog(recommendations.candidates,timestamp)
         except (OSError, ValueError, KeyError, TypeError):
             print("Collection recommendations skipped: missing or invalid candidates/guard.", flush=True)
     mirror = None
@@ -237,7 +242,7 @@ def main() -> int:
             mirror = MirrorStage(args.qol_mirror_dir, timestamp)
         except (OSError, ValueError):
             print("QoL mirror staging unavailable; continuing existing publication.", flush=True)
-    overview, lookup = aggregate(_read_shards(store, "creators", CREATOR_SHARDS), timestamp, rankings, recommendations=recommendations, candidate_catalog=candidate_catalog, mirror=mirror)
+    overview, lookup = aggregate(_read_shards(store, "creators", CREATOR_SHARDS), timestamp, rankings, recommendations=recommendations, candidate_catalog=candidate_catalog, mirror=mirror, expanded=expanded)
     overview["performance"]["rankingSampleStatus"] = ranking_status
     print(
         f"Tag stats: {overview['coverage']['indexedBots']:,} bots indexed, "
@@ -266,6 +271,14 @@ def main() -> int:
                       catalog["coverage"]["indexedBots"], "verified indexed rows.", flush=True)
             else:
                 print("Collection recommendations skipped: empty source evidence.", flush=True)
+    if (expanded is not None and full_catalog_allowed(status) and
+            int(status["usage"]["storageBytes"]) < int(status["limits"]["storagePauseBytes"]) - 192*1024*1024):
+        from expanded_candidates import publish as publish_expanded
+        try:
+            if publish_expanded(store,expanded):
+                print("Expanded QoL candidates:",expanded.eligible,"eligible rows.",flush=True)
+        except ValueError:
+            print("Expanded candidate index exceeds size bound; previous snapshot retained.",flush=True)
     if mirror is not None:
         mirror.finish()
     return 0
@@ -273,3 +286,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

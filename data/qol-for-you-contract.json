@@ -7,7 +7,9 @@
     "manifest": "https://spicychat-archive-import.dragongraf.workers.dev/api/archive/recommendations/v1/manifest",
     "metadata": "https://spicychat-archive-import.dragongraf.workers.dev/api/archive/recommendations/v1/metadata",
     "candidates": "https://spicychat-archive-import.dragongraf.workers.dev/api/archive/recommendations/v1/candidates",
-    "vocabulary": "https://spicychat-archive-import.dragongraf.workers.dev/api/archive/recommendations/v1/vocabulary"
+    "vocabulary": "https://spicychat-archive-import.dragongraf.workers.dev/api/archive/recommendations/v1/vocabulary",
+    "timestamps": "https://spicychat-archive-import.dragongraf.workers.dev/api/archive/recommendations/v1/timestamps",
+    "expandedCandidates": "https://spicychat-archive-import.dragongraf.workers.dev/api/archive/recommendations/v1/expanded-candidates"
   },
   "method": "GET",
   "limits": {
@@ -39,5 +41,12 @@
   "nativeAvailabilityVerificationRequired": true,
   "ratingScale": "unverified",
   "privacy": "Generic public queries only. No private conversations, reviews, favorites, identifiable preference profiles or private IDs. Personalization stays local.",
-  "availability": "Static description, not a deployment or publication health check. Consult live manifest."
+  "availability": "Static description, not a deployment or publication health check. Consult live manifest.",
+  "timestampContract": "archive-entity-timestamps-v1",
+  "expandedContract": "archive-expanded-candidates-v1",
+  "expandedLimits": {
+    "pageSize": 50,
+    "poolSize": 600,
+    "dateFilters": "half-open-sample-only"
+  }
 }

@@ -88,3 +88,42 @@ test('missing candidate publication is explicit, not an empty complete corpus',a
   assert.equal((await h.get('/candidates?kind=all&key=all')).status,503);
   assert.equal((await h.get('/vocabulary')).status,302);
 });
+test('timestamps distinguish activity, archive detection, absence and historical attachments',async()=>{
+  const book='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const bot=records({name:'Dragon',created_at:'2026-01-01T00:00:00Z',updated_at:AT,lorebooks:[{lorebook_id:book}],has_lorebooks:true});
+  bot.publicContentChange={method:'same-source-public-snapshot',source:'typesense',at:'2026-12-17T00:00:00Z',previousObservedAt:'2026-12-16T00:00:00Z',fields:['title']};
+  const h=await harness({[key(ID)]:bot,'indexes/lorebooks.json':{schemaVersion:1,generatedAt:AT,lorebooks:[{id:book,status:'public',lastSeenAt:AT,updatedAt:'2026-12-16T00:00:00Z',publicContentChangedAt:'2026-12-15T00:00:00Z'}]}});
+  const a=(await (await h.get('/timestamps?ids='+ID)).json()).results[0].timestamps;
+  assert.equal(a.contract,'archive-entity-timestamps-v1');
+  assert.equal(a.nativeCreatedAt.value,'2026-01-01T00:00:00.000Z');
+  assert.equal(a.nativePublishedAt.value,null);
+  assert.equal(a.nativeUpdatedAt.value,'2026-12-18T00:00:00.000Z');
+  assert.equal(a.archiveLastContentChangeAt.value,'2026-12-17T00:00:00.000Z');
+  assert.equal(a.latestAttachedLorebookUpdateAt.value,'2026-12-16T00:00:00.000Z');
+  assert.equal(a.latestAttachedLorebookContentChangeAt.value,'2026-12-15T00:00:00.000Z');
+  assert.equal(a.effectiveUpdatedAt.value,null);
+  assert.equal(a.effectiveUpdatedAtLowerBound.value,a.nativeUpdatedAt.value);
+  assert.equal(a.attachments.complete,false);
+  const before=h.reads.length;await h.get('/metadata?ids='+ID);assert.equal(h.reads.length,before);
+  const g=(await (await h.get('/timestamps?type=groupChat&ids='+ID)).json()).results[0];assert.equal(g.result,'unsupported-type');
+});
+test('explicit no attachments permits observed direct effective update but metrics never count as edit',async()=>{
+  const r=records({name:'Name',updatedAt:AT,has_lorebooks:false,lorebooks:[]});
+  r.fieldHistory=[{at:AT,source:'typesense',path:'num_messages',kind:'value',from:1,to:2}];
+  const h=await harness({[key(ID)]:r});
+  const t=(await (await h.get('/timestamps?ids='+ID)).json()).results[0].timestamps;
+  assert.equal(t.attachments.complete,true);assert.equal(t.effectiveUpdatedAt.value,t.nativeUpdatedAt.value);
+  assert.equal(t.archiveLastContentChangeAt.value,null);
+  assert.equal(t.effectiveContentChangeAt.value,null);
+  assert.equal(h.reads.length,1);
+});
+test('expanded strict fandom uses exact facet, scoped date range and snapshot pagination',async()=>{
+  const p='indexes/recommendations/expanded/v1/',facet='fandom:harry-potter';
+  const m={schemaVersion:1,contract:'archive-expanded-candidates-v1',snapshot:AT,shards:64,poolLimit:600,coverage:{eligiblePublicRows:2}};
+  const h=await harness({[p+'manifest.json']:m,[p+bucket(facet)+'.json']:{contract:m.contract,schemaVersion:1,snapshot:AT,facets:{[facet]:{matchedIndexed:2,pools:{'recently-created':[[ID,AT],[ID2,'2026-01-01T00:00:00Z']]}}}}});
+  assert.equal((await h.get('/expanded-candidates?kind=fandom&key=harry-potter&from=2026-01-01')).status,400);
+  const a=await (await h.get('/expanded-candidates?kind=fandom&key=harry-potter&pool=recently-created&from=2026-12-01&to=2026-12-20')).json();
+  assert.deepEqual(a.ids,[ID]);assert.equal(a.dateField,'createdAt');assert.equal(a.coverage.rangeScope,'sample-only');
+  assert.equal((await h.get('/expanded-candidates?kind=fandom&key=harry-potter&offset=1')).status,400);
+  assert.equal((await h.get('/expanded-candidates?kind=fandom&key=harry-potter&snapshot=2026-12-17T00:00:00Z')).status,409);
+});

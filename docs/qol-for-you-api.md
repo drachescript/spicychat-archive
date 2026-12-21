@@ -80,3 +80,126 @@ Redirect to existing bounded collection catalogue, which has its own schemaVersi
 - 400 invalid input; 405 wrong method; 409 snapshot changed; 429 rate limited; 503 temporary index/read failure. Ignore unknown schema versions, gracefully fall back. Do not persist unavailable/unknown as negative preference. Respect takedown suppression and native access; never treat historical status as current.
 - Native public Typesense search/metadata remains essential for newest publication discovery, uncovered creators/keywords and shard-only bots. QoL alone ranks unseen candidates across pools, applies local blocks/exclusions/reviews, and decides when idle scanning or refresh is appropriate. No requirement to upload private chats, favorites, reviews or profiles.
 - Code and contract tests are not proof of live Worker deployment or candidate publication. Check /manifest and a known-public bot before enabling Archive-assisted discovery by default.
+
+
+## Expanded QoL v0.3.33 contracts
+
+The original candidate endpoint, exact reference-v1 shape, 20-ID bulk limit,
+rating semantics and request budgets remain unchanged. The manifest adds
+`timestampContract`, `expandedIndex`, `expandedLimits` and two endpoint URLs.
+The expanded index may be temporarily unavailable until the guarded statistics
+pass publishes it. The standalone data copy is not a live API.
+
+### GET /timestamps?ids=UUID,UUID&type=chatbot
+
+One to 20 canonical public UUIDs; type defaults to chatbot and also accepts
+lorebook, rulebook, groupChat and persona (last two return unsupported-type).
+No personal lists or other parameters. Bulk metadata found rows add a
+`timestamps` object; the timestamp route reuses the same per-ID cached
+projection for chatbots and returns only timestamp evidence. It reads no
+native API. Shared limits: two in flight, 30 uncached reference reads/minute
+per isolate; an attachment catalog read counts against the same budget.
+No additional per-attachment reads; public catalog cached for 15 minutes.
+The historical reference endpoint remains unchanged.
+
+Each field is an observation: `value` (ISO UTC or null), `state`
+(observed/unavailable), `source`, `observedAt`, `confidence`. Native
+dates additionally include `nativeField` where known. The timestamp object
+has contract `archive-entity-timestamps-v1`, schemaVersion 1, resource,
+currentVerified unknown, and:
+
+* nativeCreatedAt, nativePublishedAt, nativeUpdatedAt: native-source dates
+  only; no first-seen fallback, conflicting aliases unavailable. General native
+  updates may be caused by message counts and MUST NOT be labeled creator edits.
+* archiveFirstObservedAt, archiveLastObservedAt, archiveLastScannedAt:
+  trusted public observation dates; scanned means last explicit Character API
+  snapshot (books: recorded public detail scan). Unknown if not collected.
+* archiveLastContentChangeAt: detection time of compared same-source public
+  snapshots with actual changed fields, not the edit time; no counters, rating,
+  ranking, token count, hidden definition or first capture. For older chatbot
+  history, only sequential attributable public `to` values for name/title/
+  description/tags are compared; never merged prior values. Book content
+  detections compare stored public versions when catalog records refresh;
+  native entry timestamps and counts alone are not content changes.
+* latestAttachedLorebookUpdateAt, latestAttachedLorebookContentChangeAt:
+  latest observed public catalog evidence among bounded explicit native
+  attachment IDs (32 max). Unresolved IDs are counted, not returned. No private
+  book content or IDs are exposed. Catalog dates may postdate an association.
+* effectiveUpdatedAt, effectiveContentChangeAt: only where attachment coverage
+  is complete as observed (explicit no attachments, or book itself). Otherwise
+  null, not guessed. effectiveUpdatedAtLowerBound /
+  effectiveContentChangeAtLowerBound report direct entity evidence only; a
+  historical association cannot establish a current lower bound. All are
+  historical, current public status remains unverified.
+* attachments: coverage unknown / partial-historical / explicit-none-observed /
+  not-applicable, complete, observedAt, source, publicResolvedCount,
+  unresolvedCount. Explicit none requires both false flag and empty list;
+  nonempty lists are not assumed complete. Historical relationship catalogue
+  remains separately available; unresolved links and group configurations are
+  not verified in this API.
+
+Example (shortened; values illustrative):
+```json
+{"id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","result":"found","timestamps":{
+ "contract":"archive-entity-timestamps-v1","schemaVersion":1,"currentVerified":"unknown",
+ "nativeUpdatedAt":{"value":"2026-12-20T12:00:00.000Z","state":"observed","source":"typesense",
+ "observedAt":"2026-12-20T13:00:00.000Z","confidence":"source-attributed","nativeField":"updated_at"},
+ "archiveLastContentChangeAt":{"value":null,"state":"unavailable","source":null,"observedAt":null,"confidence":"unknown"},
+ "effectiveUpdatedAt":{"value":null,"state":"unavailable","source":null,"observedAt":null,"confidence":"unknown"},
+ "attachments":{"coverage":"partial-historical","complete":false,"publicResolvedCount":1,"unresolvedCount":0}
+}}
+```
+
+### GET /expanded-candidates
+
+Same base and generic public query contract. Kinds: all, tag, tag-pair,
+keyword, theme, fandom, language. Existing creator discovery remains on
+/candidates. Keys: all: all; tag exact normalized official tag; tag-pair
+two supported official tags joined by URL-encoded plus, sorted by server;
+keyword exact vocabulary term recognized from name/title/description;
+theme controlled classification ID; fandom exact slug advertised in
+expandedIndex.fandoms; language ISO code in shared palette. Fandom evidence is
+explicit lexical alias matching, NOT verified franchise membership. No
+automatic broadening of strict fandom requests. The initial alias catalogue
+is intentionally bounded (26 franchises); native search remains necessary
+for arbitrary character names, niche fandoms, and unsupported script terms.
+Alternative spellings, related keywords and correlations remain available
+through the existing vocabulary; resolve them locally, not by sending a
+private profile. Language evidence is inferred/reported, not verified fluency.
+
+Pools:
+- relevant: deterministic daily rotated sample, up to 600 for all/tag/theme/
+  fandom, up to 300 for other facets.
+- lesser-known: observed low message counts, includes known zero.
+- recently-created, recently-published: exact native date only.
+- recently-updated: general native update, including activity.
+- recently-changed: same-source observed meaningful changes only.
+- older: oldest observed creation dates.
+- refreshed: observedAt, suitable for opportunistic incremental refresh.
+  This is NOT an exhaustive changes feed.
+Other pools are up to 150. Request limit 1–50, offset 0–599, snapshot required
+for subsequent pages. HTTP 409 if snapshot changed. Optional from (inclusive)
+and to (exclusive) ISO UTC or YYYY-MM-DD (UTC) are allowed only on date pools,
+and filter the bounded sample, not the entire archive; matchedIndexed is the
+unfiltered facet count. Date filters must remain unchanged across pages.
+Unknown dates excluded. Native verification still required. Missing index/facet
+does not mean no matching bot. Use native search for full date ranges.
+
+Example:
+`/expanded-candidates?kind=fandom&key=jujutsu-kaisen&pool=recently-created&from=2026-12-01&limit=30`
+
+No additional corpus scan. The separate index uses the same source-attributed
+creator aggregation and 64 fixed shards + manifest written last (65 extra
+guarded Class A writes plus normal usage checkpoint), 4 MiB per shard and
+64 MiB aggregate raw cap, at least 192 MiB storage headroom. Shares the existing
+2-flight/24 uncached-read-per-minute candidate budget and 5-minute shard cache.
+Existing rows without the new evidence are not backfilled by an extra
+full-catalog crawl; organic refresh progressively increases coverage.
+The public copy retains the reviewed allowlist (no free-text keywords);
+native general-update dates are now included where available. Expanded
+intelligence stays on the worker until a separately validated public
+mirror projection and removal/retention process is established.
+
+First public mirror snapshot: `qol-v1-50600436085`, 4,551 rows (partial).
+Data and Intelligence manifests must match snapshot and source digest.
+Continue using native fallback, cache shards, and never send private data.

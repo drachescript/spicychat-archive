@@ -30,6 +30,7 @@ from urllib.parse import urlparse
 import requests
 from archive_takedowns import suppressed
 from research_metadata import preserve_disappearing_fields
+from entity_timestamps import note_change
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config.json"
@@ -241,6 +242,8 @@ def observe_bot(record: dict[str, Any] | None, incoming: dict[str, Any], *, sour
 
     changed = created
     previous_current = record.get("current", {}).get(source, {}) if isinstance(record.get("current"), dict) else {}
+    if note_change(record, previous_current, incoming, source, at):
+        changed = True
     prev_flat = flatten(previous_current)
     last_known_flat = flatten(record.get("lastKnown") or {})
     new_flat = flatten(incoming)
@@ -1001,3 +1004,4 @@ def run() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(run())
+

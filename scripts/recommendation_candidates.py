@@ -49,6 +49,8 @@ def candidate_public(record):
             result[field] = dates.pop()
     if type(doc.get("num_messages")) is int and doc["num_messages"] >= 0:
         result["messages"] = doc["num_messages"]
+    from expanded_candidates import enrich
+    enrich(record,doc,at,result)
     return result
 
 def bucket(key):
@@ -117,3 +119,4 @@ def publish(store,catalog,at):
     store.put_json(store.key(PREFIX,"manifest.json"),manifest,public=False)
     store.flush_usage(force=True)
     return True
+

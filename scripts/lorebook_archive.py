@@ -252,6 +252,7 @@ def build_or_update_record(
     record["listing"] = deepcopy(listing)
     if detail is not None:
         record["detail"] = deepcopy(detail)
+        record["detailObservedAt"] = at
     record["lastObservedAt"] = at
     return record, changed
 
@@ -272,6 +273,38 @@ def mark_not_public(
     record["status"] = {"current": "not-public", "since": at}
     record["lastChangeAt"] = at
     return record, True
+
+
+def latest_public_book_content_change(record: dict[str, Any]) -> str | None:
+    """Compare stored public versions, never metric-only or timestamp-only changes."""
+    from public_metadata_enrichment import iso
+    versions = record.get("versions") or []
+    def entry_content(entries):
+        if not isinstance(entries, list):
+            return None
+        fields = {"id","entry_id","entryId","name","keywords","content","is_nsfw","status","sortPriority","priority",*ACTIVATION_FIELDS}
+        return sorted(stable_hash({k:v for k,v in row.items() if k in fields})
+                      for row in entries if isinstance(row,dict))
+    for i in range(len(versions)-1,0,-1):
+        old, new = versions[i-1], versions[i]
+        if not isinstance(old,dict) or not isinstance(new,dict) or old.get("source") != new.get("source") or new.get("source") != "typesense:lorebooks_public":
+            continue
+        before, after = old.get("snapshot"), new.get("snapshot")
+        at, prior = iso(new.get("at")), iso(old.get("at"))
+        if not isinstance(before,dict) or not isinstance(after,dict) or not at or not prior or prior>=at:
+            continue
+        if any(doc.get("visibility") not in (None,"public") for doc in (before,after)):
+            continue
+        for field in ("name","description","tags","entries"):
+            if field not in before or field not in after or before[field] is None or after[field] is None:
+                continue
+            a,b=before[field],after[field]
+            if field=="entries":a,b=entry_content(a),entry_content(b)
+            if field=="tags" and isinstance(a,list) and isinstance(b,list) and all(isinstance(x,str) for x in a+b):
+                a,b=sorted(set(a)),sorted(set(b))
+            if a is not None and b is not None and a!=b:
+                return at
+    return None
 
 
 def summary_from_record(
@@ -306,6 +339,9 @@ def summary_from_record(
         "firstSeenAt": first_seen or record.get("firstSeenAt"),
         "lastSeenAt": last_seen or record.get("lastObservedAt"),
         "lastChangeAt": record.get("lastChangeAt"),
+        "publicContentChangedAt": latest_public_book_content_change(record),
+        "detailObservedAt": record.get("detailObservedAt"),
+        "publishedAt": listing.get("publishedAt") or listing.get("published_at") or detail.get("publishedAt") or detail.get("published_at"),
         "status": (record.get("status") or {}).get("current") or "unknown",
         "statusSince": (record.get("status") or {}).get("since"),
     }
@@ -877,3 +913,4 @@ def run() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(run())
+

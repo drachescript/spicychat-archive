@@ -171,7 +171,7 @@ def aggregate(
     return overview, lookup
 
 
-def _read_shards(store: R2ArchiveStore, category: str, count: int) -> Iterator[dict[str, Any]]:
+def _read_shards(store: R2ArchiveStore, category: str, count: int, transform=None) -> Iterator[dict[str, Any]]:
     """Read small groups in parallel, releasing large shard payloads promptly."""
     for first in range(0, count, 8):
         numbers = range(first, min(first + 8, count))
@@ -187,6 +187,7 @@ def _read_shards(store: R2ArchiveStore, category: str, count: int) -> Iterator[d
             data = shard.get(field)
             if not isinstance(data, dict):
                 raise RuntimeError(f"Malformed {category} shard {i:02x}; stats not published")
+            if transform is not None:transform(i,shard)
             yield data
 
 

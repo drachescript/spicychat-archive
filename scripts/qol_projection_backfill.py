@@ -1,0 +1,93 @@
+"""Guarded, checkpointed upgrade of recommendation projections from stored public records.
+
+Piggyback on the existing creator statistics read. No native API calls,
+record rewrites, list operations, or additional full-catalog scan.
+"""
+from concurrent.futures import ThreadPoolExecutor
+import json
+from archive_takedowns import suppressed
+from expanded_candidates import UUID, public_book_dates
+from recommendation_candidates import candidate_public
+
+MAX_RECORDS=10000
+MAX_SHARD_BYTES=28*1024*1024
+STORAGE_RESERVE=384*1024*1024
+STATE="qol-projection-backfill-v1.json"
+
+def allowed(status):
+    try:
+        u,l=status["usage"],status["limits"]
+        return (int(l["classAPause"])-int(u["classA"])>=10000
+            and int(l["classBPause"])-int(u["classB"])>=100000
+            and int(l["storagePauseBytes"])-int(u["storageBytes"])>=STORAGE_RESERVE)
+    except (KeyError,TypeError,ValueError):return False
+
+class ProjectionBackfill:
+    def __init__(self,store,at,limit=MAX_RECORDS):
+        self.store=store;self.at=at;self.limit=min(MAX_RECORDS,max(0,limit))
+        self.key=store.key(store.meta_prefix,STATE)
+        state=store.get_json(self.key,{}) or {}
+        cursor=state.get("cursor")
+        if cursor is not None and (not isinstance(cursor,list) or len(cursor)!=3 or type(cursor[0]) is not int or not all(isinstance(x,str) for x in cursor[1:])):
+            raise ValueError("invalid projection cursor")
+        self.cursor=tuple(cursor) if cursor is not None else None
+        self.done=state.get("done") is True
+        self.attempted=self.upgraded=0;self.failed=False
+        self.books=public_book_dates(store.get_json(store.key("indexes","lorebooks.json"),{})) if not self.done else {}
+    def project(self,entry):
+        _,_,id,meta=entry
+        record=self.store.get_json(self.store.bot_key(id),None)
+        if not isinstance(record,dict) or record.get("id")!=id:return None
+        return candidate_public(record,self.books)
+    def transform(self,bucket,shard):
+        if self.done or self.failed or self.attempted>=self.limit:return
+        entries=[]
+        for creator,row in sorted(shard["creators"].items()):
+            if not isinstance(row,dict) or not isinstance(row.get("bots"),dict):continue
+            for id,meta in sorted(row["bots"].items()):
+                if self.cursor and (bucket,creator,id)<=self.cursor:continue
+                if not UUID.fullmatch(id) or suppressed(id) or not isinstance(meta,dict) or meta.get("status")!="public":continue
+                p=meta.get("recommendationPublic")
+                if isinstance(p,dict) and p.get("projectionVersion")==2:continue
+                entries.append((bucket,creator,id,meta))
+                if len(entries)>=self.limit-self.attempted:break
+            if len(entries)>=self.limit-self.attempted:break
+        if not entries:return
+        try:
+            with ThreadPoolExecutor(max_workers=12) as pool:
+                projected=list(pool.map(self.project,entries))
+        except Exception:
+            # Preserve the cursor so a failed archive read is not skipped forever.
+            self.failed=True
+            print("QoL projection backfill paused: source read failed.",flush=True)
+            return
+        modified=[]
+        for (*_,meta),p in zip(entries,projected):
+            if p is not None and p!=meta.get("recommendationPublic"):
+                modified.append((meta,meta.get("recommendationPublic")))
+                meta["recommendationPublic"]=p
+        if modified:
+            previous_at=shard.get("generatedAt")
+            shard["generatedAt"]=self.at
+            try:
+                if len(json.dumps(shard,separators=(",",":"),ensure_ascii=False).encode())>MAX_SHARD_BYTES:
+                    raise ValueError("creator shard size limit")
+                self.store.put_json(self.store.key("indexes","creators",f"{bucket:02x}.json"),shard,public=True)
+            except Exception:
+                shard["generatedAt"]=previous_at
+                for meta,old in modified:
+                    if old is None:meta.pop("recommendationPublic",None)
+                    else:meta["recommendationPublic"]=old
+                self.failed=True
+                print("QoL projection backfill paused: shard write/size limit.",flush=True)
+                return
+        self.cursor=entries[-1][:3]
+        self.attempted+=len(entries);self.upgraded+=len(modified)
+    def finish(self):
+        if self.done:return
+        # Called only after the entire existing creator shard iterator succeeded.
+        self.done=not self.failed and self.attempted<self.limit
+        self.store.put_json(self.key,{"schemaVersion":1,"cursor":list(self.cursor) if self.cursor else None,
+            "done":self.done,"lastRunAt":self.at,"lastAttempted":self.attempted,"lastUpgraded":self.upgraded},public=False)
+        self.store.flush_usage(force=True)
+        print("QoL archival projection backfill:",self.attempted,"attempted,",self.upgraded,"upgraded; complete pass:",self.done,flush=True)

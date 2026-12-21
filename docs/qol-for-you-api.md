@@ -220,3 +220,18 @@ mirror projection and removal/retention process is established.
 First public mirror snapshot: `qol-v1-50600436085`, 4,551 rows (partial).
 Data and Intelligence manifests must match snapshot and source digest.
 Continue using native fallback, cache shards, and never send private data.
+
+### Incremental public projection migration
+
+The normal creator aggregation can also upgrade up to 10,000 already-stored
+public-record projections per guarded run (no native requests, bot-object
+writes, or R2 List calls). It resumes from a private cursor through the
+creator shards, batches changes into the existing shard object, and skips
+records already upgraded. It requires the fresh full-catalog guard plus
+100,000 Class B and 10,000 Class A operations of headroom and 384 MiB of
+storage headroom. Creator shards exceeding 28 MiB stop the migration rather
+than risking the Worker read limit. The migration is not a guarantee that old
+records have trustworthy public-source snapshots; records lacking such
+evidence remain ineligible. Current live manifest coverage is authoritative.
+A complete pass at the initial cap and daily cadence can take months;
+ordinary scans upgrade rows independently.

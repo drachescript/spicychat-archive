@@ -242,7 +242,20 @@ def main() -> int:
             mirror = MirrorStage(args.qol_mirror_dir, timestamp)
         except (OSError, ValueError):
             print("QoL mirror staging unavailable; continuing existing publication.", flush=True)
-    overview, lookup = aggregate(_read_shards(store, "creators", CREATOR_SHARDS), timestamp, rankings, recommendations=recommendations, candidate_catalog=candidate_catalog, mirror=mirror, expanded=expanded)
+    backfill = None
+    if expanded is not None and full_catalog_allowed(status):
+        from qol_projection_backfill import ProjectionBackfill, allowed
+        if allowed(status):
+            try:
+                backfill = ProjectionBackfill(store,timestamp)
+            except Exception:
+                print("QoL projection backfill unavailable; continuing statistics.",flush=True)
+    overview, lookup = aggregate(_read_shards(store, "creators", CREATOR_SHARDS, transform=backfill.transform if backfill else None), timestamp, rankings, recommendations=recommendations, candidate_catalog=candidate_catalog, mirror=mirror, expanded=expanded)
+    if backfill is not None:
+        try:
+            backfill.finish()
+        except Exception:
+            print("QoL projection checkpoint unavailable; next run may repeat this batch.",flush=True)
     overview["performance"]["rankingSampleStatus"] = ranking_status
     print(
         f"Tag stats: {overview['coverage']['indexedBots']:,} bots indexed, "

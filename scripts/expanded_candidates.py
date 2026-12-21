@@ -132,7 +132,8 @@ def enrich(record,doc,at,projection,books=None):
     desc=terms(doc.get("description"))
     extra=set().union(*(terms(doc.get(k)) for k in fields if k not in ("name","title","description")))
     projection["discoveryKeywords"]=sorted(desc,key=lambda t:(len(t.split()),t))[:96]
-    projection["contentKeywordHashes"]=[sha256(t.encode()).hexdigest() for t in sorted(extra-desc,key=lambda t:(len(t.split()),t))[:96]]
+    projection["projectionVersion"]=2
+    projection["contentKeywordHashes"]=[sha256(t.encode()).hexdigest()[:16] for t in sorted(extra-desc,key=lambda t:(len(t.split()),t))[:32]]
     attachment=attachment_evidence(doc,at,books or {})
     if attachment:projection["attachmentEvidence"]=attachment
     projection["languages"]=evidence({k:doc[k] for k in ("name","title","description","tags","language","languageCode") if k in doc})["codes"]
@@ -144,7 +145,7 @@ def enrich(record,doc,at,projection,books=None):
 class ExpandedCatalog:
     def __init__(self,keywords,at):
         self.keywords=set(keywords)
-        self.keyword_hashes={sha256(k.encode()).hexdigest():k for k in self.keywords}
+        self.keyword_hashes={digest:k for k in self.keywords for digest in (sha256(k.encode()).hexdigest(),sha256(k.encode()).hexdigest()[:16])}
         if len(self.keywords)>800:raise ValueError("too many keywords")
         self.at=at;self.seed=at[:10];self.evidence_counts=Counter();self.seen=set()
         self.indexed=self.eligible=0;self.counts=Counter();self.heaps=defaultdict(lambda:defaultdict(list))

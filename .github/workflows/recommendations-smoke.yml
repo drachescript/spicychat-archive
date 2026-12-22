@@ -39,7 +39,7 @@ jobs:
               try:
                   health, h = get("/health")
                   status, d = get(PREFIX+"/manifest")
-                  if health == 200 and h.get("recommendationsManifestEndpoint") == PREFIX+"/manifest" and status == 200 and d.get("contract") == "archive-recommendations-v1" and d.get("schemaVersion") == 1:
+                  if health == 200 and h.get("recommendationsManifestEndpoint") == PREFIX+"/manifest" and status == 200 and d.get("contract") == "archive-recommendations-v1" and d.get("schemaVersion") == 1 and d.get("timestampCapabilities",{}).get("conditionalRefresh") == "ETag":
                       break
               except (urllib.error.URLError,TimeoutError):
                   print("Worker not reachable yet",flush=True)
@@ -52,6 +52,19 @@ jobs:
           assert bulk["results"][0]["result"] in ("found","no-public-evidence","rate-limited","temporarily-unavailable")
           status, invalid = get(PREFIX+"/metadata?ids=not-a-uuid")
           assert status == 400 and invalid["error"] == "invalid_ids"
+          status, dates = get(PREFIX+"/timestamps?ids=75b9dbc8-ab04-422e-9943-e4d2339d102a")
+          assert status == 200 and dates["timestampContract"] == "archive-entity-timestamps-v1"
+          assert dates["results"][0]["result"] in ("found","no-public-evidence","rate-limited","temporarily-unavailable")
+          if dates["results"][0]["result"] == "found":
+              ts = dates["results"][0]["timestamps"]
+              assert "nativeUpdatedAt" in ts and "archiveLastContentChangeAt" in ts and "attachments" in ts
+          expanded = d["expandedIndex"]
+          if expanded["status"] == "available":
+              for pool in ("recently-created","recently-published","recently-updated","recently-effective-updated","recently-changed","recently-effective-changed"):
+                  if pool in expanded.get("pools",[]):
+                      status, page = get(PREFIX+"/expanded-candidates?kind=all&key=all&pool="+pool+"&limit=1")
+                      assert status == 200 and len(page["ids"]) <= 1
+              print("Expanded public coverage",expanded.get("coverage"),flush=True)
           availability = d["candidateIndex"]["status"]
           if availability == "available":
               status, page = get(PREFIX+"/candidates?kind=all&key=all&limit=1")
@@ -60,5 +73,6 @@ jobs:
               f.write("## Live recommendations contract\n\n")
               f.write(f"- Public manifest and version verified. Candidate index: {availability}.\n")
               f.write(f"- Public bulk lookup result: {bulk['results'][0]['result']}.\n")
+              f.write(f"- Timestamp result: {dates['results'][0]['result']}; expanded publication: {expanded['status']}.\n")
               f.write("- Invalid input rejected. No private or authenticated data used.\n")
           PY

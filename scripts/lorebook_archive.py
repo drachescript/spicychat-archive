@@ -307,6 +307,20 @@ def latest_public_book_content_change(record: dict[str, Any]) -> str | None:
     return None
 
 
+def native_book_dates(listing, detail, listing_at, detail_at):
+    from public_metadata_enrichment import native_iso, iso
+    result={}
+    for field,aliases in (("createdAt",("createdAt","created_at")),("publishedAt",("publishedAt","published_at")),("updatedAt",("updatedAt","updated_at"))):
+        for source,doc,at in (("typesense:lorebooks_public",listing,listing_at),("archive-public-book-detail",detail,detail_at)):
+            present=[k for k in aliases if doc.get(k) is not None]
+            if not present:continue
+            values=[native_iso(doc[k]) for k in present]
+            v=values[0] if values[0] and all(x==values[0] for x in values) and iso(at) else None
+            result[field]={"value":v,"source":source if v else None,"observedAt":iso(at) if v else None,"nativeField":present[0] if v else None}
+            break
+        if field not in result:result[field]={"value":None,"source":None,"observedAt":None,"nativeField":None}
+    return result
+
 def summary_from_record(
     record: dict[str, Any],
     *,
@@ -334,6 +348,7 @@ def summary_from_record(
         "numEntries": int(listing.get("num_entries") or detail.get("num_entries") or len(entries) or 0),
         "numAttachedCharacters": int(listing.get("numAttachedCharacters") or detail.get("numAttachedCharacters") or 0),
         "version": listing.get("version") or detail.get("version"),
+        "nativeDateEvidence": native_book_dates(listing,detail,last_seen or record.get("lastObservedAt"),record.get("detailObservedAt")),
         "createdAt": listing.get("createdAt") or detail.get("createdAt"),
         "updatedAt": listing.get("updatedAt") or detail.get("updatedAt"),
         "firstSeenAt": first_seen or record.get("firstSeenAt"),

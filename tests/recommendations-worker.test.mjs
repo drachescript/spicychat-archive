@@ -26,6 +26,15 @@ test('static public API descriptor matches live limits and routes',async()=>{
   assert.equal(d.endpoints.metadata,d.baseUrl+m.endpoints.metadata.replace('/api/archive/recommendations/v1',''));
   assert.equal(d.endpoints.candidates,d.baseUrl+m.endpoints.candidates.replace('/api/archive/recommendations/v1',''));
 });
+test('static timestamp capabilities and synthetic fixture fields match live shape',async()=>{
+  const d=JSON.parse(readFileSync(new URL('../data/qol-for-you-contract.json',import.meta.url),'utf8'));
+  const examples=JSON.parse(readFileSync(new URL('../data/qol-for-you-examples.json',import.meta.url),'utf8'));
+  const h=await harness({});
+  const m=await (await h.get('/manifest')).json();
+  assert.deepEqual(m.timestampCapabilities,d.timestampCapabilities);
+  const g=(await (await h.get('/timestamps?type=groupChat&ids='+ID)).json()).results[0];
+  for(const field of d.timestampFields)assert.deepEqual(g.timestamps[field],examples.examples[1].response.results[0].timestamps[field]);
+});
 test('shared classification rules have exact versioned parity',()=>{
   const rules=JSON.parse(readFileSync(new URL('../data/public-classification-rules.json',import.meta.url),'utf8'));
   const embedded=JSON.parse(source.match(/const REC_RULES = (.+);/)[1]);
@@ -105,7 +114,7 @@ test('timestamps distinguish activity, archive detection, absence and historical
   assert.equal(a.effectiveUpdatedAtLowerBound.value,a.nativeUpdatedAt.value);
   assert.equal(a.attachments.complete,false);
   const before=h.reads.length;await h.get('/metadata?ids='+ID);assert.equal(h.reads.length,before);
-  const g=(await (await h.get('/timestamps?type=groupChat&ids='+ID)).json()).results[0];assert.equal(g.result,'unsupported-type');
+  const g=(await (await h.get('/timestamps?type=groupChat&ids='+ID)).json()).results[0];assert.equal(g.result,'no-public-evidence');
 });
 test('explicit no attachments permits observed direct effective update but metrics never count as edit',async()=>{
   const r=records({name:'Name',updatedAt:AT,has_lorebooks:false,lorebooks:[]});
@@ -143,4 +152,70 @@ test('expanded creator pools honor manifest and historical partial effective bou
   assert.deepEqual(b.ids,[ID]);assert.equal(b.nextOffset,1);
   const c=await (await h.get('/expanded-candidates?kind=creator&key=Creator&pool=recently-effective-changed-lower-bound&limit=1&offset=1&snapshot='+AT)).json();
   assert.deepEqual(c.ids,[ID2]);assert.equal(c.nextOffset,null);
+});
+
+test('native integer dates, typed public group timestamp lookup, and exact reference compatibility',async()=>{
+  const created=Date.parse('2026-01-01T00:00:00Z'),updated=Date.parse(AT);
+  const chatbot=records({name:'Bot',type:'STANDARD',createdAt:created,updatedAt:updated});
+  const group=records({type:'META',visibility:'public',name:'Unexported group',createdAt:created,updatedAt:updated,has_lorebooks:false,lorebooks:[]},'typesense','public',ID2);
+  const h=await harness({[key(ID)]:chatbot,[key(ID2)]:group});
+  const a=(await (await h.get('/metadata?ids='+ID)).json()).results[0];
+  assert.equal(a.timestamps.nativeCreatedAt.value,new Date(created).toISOString());
+  assert.equal(a.timestamps.nativeUpdatedAt.value,new Date(updated).toISOString());
+  assert.equal(a.metadata.createdAt.value,new Date(created).toISOString());
+  const b=(await (await h.get('/timestamps?type=groupChat&ids='+ID2)).json()).results[0];
+  assert.equal(b.result,'found');assert.equal(b.timestamps.resource.creationType,'groupChat');
+  assert.equal(b.timestamps.effectiveUpdatedAt.value,new Date(updated).toISOString());assert.doesNotMatch(JSON.stringify(b),/Unexported group/);
+  const ordinary=(await (await h.get('/metadata?ids='+ID2)).json()).results[0];assert.equal(ordinary.result,'no-public-evidence');
+  const manifest=(await (await h.get('/manifest')).json());
+  assert.equal(manifest.timestampCapabilities.groupCatalogIndexed,false);
+});
+test('private group snapshots are not timestamp evidence and numeric seconds are not guessed',async()=>{
+  const h=await harness({[key(ID)]:records({type:'META',visibility:'private',createdAt:Date.parse(AT)}),
+    [key(ID2)]:records({name:'Bot',createdAt:1760000000,updatedAt:'1760000000000'},'typesense','public',ID2)});
+  const a=(await (await h.get('/timestamps?type=groupChat&ids='+ID)).json()).results[0];assert.equal(a.result,'no-public-evidence');assert.equal(a.timestamps.nativeCreatedAt.value,null);
+  const b=(await (await h.get('/timestamps?ids='+ID2)).json()).results[0];assert.equal(b.timestamps.nativeCreatedAt.value,null);assert.equal(b.timestamps.nativeUpdatedAt.value,null);
+});
+test('shared public Lorebook lookup and conditional refresh, no private book timestamps',async()=>{
+  const book='cccccccc-cccc-4ccc-8ccc-cccccccccccc',hidden='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const make=id=>records({name:'Bot',lorebooks:[book,book,hidden]},'typesense','public',id);
+  const h=await harness({[key(ID)]:make(ID),[key(ID2)]:make(ID2),
+    'indexes/lorebooks.json':{schemaVersion:1,generatedAt:AT,lorebooks:[{id:book,status:'public',updatedAt:Date.parse(AT),lastSeenAt:AT},{id:hidden,status:'not-public',updatedAt:Date.parse(AT)}]}});
+  const path='/timestamps?ids='+ID+','+ID2;
+  const response=await h.get(path),data=await response.json(),etag=response.headers.get('ETag');
+  assert.ok(etag);assert.equal(data.complete,true);
+  for(const r of data.results){assert.equal(r.timestamps.attachments.publicResolvedCount,1);assert.equal(r.timestamps.attachments.unresolvedCount,1);assert.equal(r.timestamps.latestAttachedLorebookUpdateAt.value,new Date(AT).toISOString());}
+  assert.equal(h.reads.filter(x=>x==='indexes/lorebooks.json').length,1);
+  const conditional=await h.get(path,{headers:{'If-None-Match':etag}});assert.equal(conditional.status,304);
+  assert.equal(h.reads.length,3);
+  const privateBook=(await (await h.get('/timestamps?type=lorebook&ids='+hidden)).json()).results[0];assert.equal(privateBook.result,'no-public-evidence');
+  const publicBook=(await (await h.get('/timestamps?type=lorebook&ids='+book)).json()).results[0];assert.equal(publicBook.timestamps.nativeUpdatedAt.value,new Date(AT).toISOString());
+  assert.equal(h.reads.length,3);
+});
+test('missing attachment catalog retries are coalesced and incomplete responses have no ETag',async()=>{
+  const book='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const group=records({name:'Bot',lorebooks:[book]});
+  const h=await harness({[key(ID)]:group,[key(ID2)]:records({name:'Other',lorebooks:[book]},'typesense','public',ID2)});
+  const res=await h.get('/timestamps?ids='+ID+','+ID2),data=await res.json();
+  assert.equal(data.complete,false);assert.equal(res.headers.get('ETag'),null);
+  assert.equal(h.reads.filter(x=>x==='indexes/lorebooks.json').length,1);
+  assert.equal(data.results[0].timestamps.attachments.lookupState,'temporarily-unavailable');
+});
+test('topic candidate hashes resolve exact lexical terms and support date pools',async()=>{
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ichigo kurosaki'))),v=>v.toString(16).padStart(2,'0')).join('').slice(0,16);
+  const p='indexes/recommendations/expanded/v1/',facet='topic:'+digest;
+  const m={schemaVersion:1,contract:'archive-expanded-candidates-v1',snapshot:AT,shards:64,poolLimit:600,kinds:['topic'],pools:['recently-created'],datePools:{'recently-created':'createdAt'},coverage:{}};
+  const h=await harness({[p+'manifest.json']:m,[p+bucket(facet)+'.json']:{contract:m.contract,schemaVersion:1,snapshot:AT,facets:{[facet]:{matchedIndexed:1,pools:{'recently-created':[[ID,AT]]}}}}});
+  const a=await (await h.get('/expanded-candidates?kind=topic&key=Ichigo%20Kurosaki&pool=recently-created')).json();
+  assert.deepEqual(a.ids,[ID]);assert.equal(a.key,'ichigo kurosaki');
+});
+
+test('saved native date evidence preserves original observation date through partial source replacement',async()=>{
+  const r=records({name:'Bot'});
+  r.publicNativeDates={createdAt:{value:'2026-01-01T00:00:00Z',source:'typesense',observedAt:'2026-12-17T00:00:00Z',nativeField:'createdAt',entityType:'chatbot'}};
+  const h=await harness({[key(ID)]:r});
+  const a=(await (await h.get('/metadata?ids='+ID)).json()).results[0];
+  assert.equal(a.timestamps.nativeCreatedAt.value,'2026-01-01T00:00:00.000Z');
+  assert.equal(a.timestamps.nativeCreatedAt.observedAt,'2026-12-17T00:00:00.000Z');
+  assert.equal(a.metadata.createdAt.value,a.timestamps.nativeCreatedAt.value);
 });

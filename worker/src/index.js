@@ -47,7 +47,8 @@ function corsHeaders() {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "POST, OPTIONS, GET",
     "Access-Control-Allow-Headers":
-      "Authorization, Content-Type, Content-Encoding, X-Import-Filename, X-Exported-At, X-Install-Id, X-Submission-Group",
+      "Authorization, Content-Type, Content-Encoding, X-Import-Filename, X-Exported-At, X-Install-Id, X-Submission-Group, If-None-Match",
+    "Access-Control-Expose-Headers":"ETag, Retry-After",
     "Access-Control-Max-Age": "86400",
   };
 }
@@ -1223,6 +1224,7 @@ const REF_RECORD_LIMIT = 8 * 1024 * 1024;
 const REF_CATALOG_LIMIT = 32 * 1024 * 1024;
 const REF_RESPONSE_LIMIT = 128 * 1024;
 const REF_BOOK_CACHE = new Map();
+const REF_BOOK_FAILURES = new Map();
 const REF_PENDING = new Map();
 let refActive = 0, refWindow = 0, refReads = 0;
 
@@ -1231,6 +1233,12 @@ function refIso(value) {
       !/(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return null;
   const t = Date.parse(value);
   return Number.isFinite(t) ? new Date(t).toISOString() : null;
+}
+// Native date fields from Typesense may be Unix milliseconds. Never apply
+// numeric conversion to observation, snapshot, filter or cache timestamps.
+function refNativeIso(value) {
+  if(Number.isSafeInteger(value)&&value>=946684800000&&value<4102444800000)return new Date(value).toISOString();
+  return refIso(value);
 }
 function refString(v, limit = 6000) {
   return typeof v === "string" && v.trim() && v.length <= limit ? v : null;
@@ -1292,14 +1300,14 @@ function refBot(record,id,recommendations=false) {
     .sort((a,b)=>(b.at||"").localeCompare(a.at||""));
   const publicEvents=(Array.isArray(record.availabilityHistory)?record.availabilityHistory:[])
     .filter(x=>x?.status==="public" && REF_SOURCES.has(x.source) && refIso(x.from));
-  if(!publicEvents.length) return out;
+  if(!publicEvents.length||(recommendations&&!snapshots.some(s=>s.at))) return out;
   out.result="found";
   if(recommendations && record.status?.current==="public")out.recommendationClassification=recClassification(snapshots);
   const mapping={name:["name"],title:["title"],description:["description"],creatorUsername:["creator_username"],
     creatorId:["creator_id","creator_user_id"],tags:["tags"],createdAt:["createdAt","created_at"],
     publishedAt:["publishedAt","published_at"],updatedAt:["updatedAt","updated_at"]};
   for(const [key,fields] of Object.entries(mapping)){
-    const normalize=key==="tags"?refTags:key.endsWith("At")?refIso:refString;
+    const normalize=key==="tags"?refTags:key.endsWith("At")?(recommendations?refNativeIso:refIso):refString;
     for(const snap of snapshots){
       const field=fields.find(k=>normalize(snap.row[k])!==null);
       if(field){out.metadata[key]={...refObservation(normalize(snap.row[field]),"archive-public-crawler",snap.at,field),nativeSource:snap.source};break;}
@@ -1392,10 +1400,18 @@ async function refReadJson(bucket,key,limit) {
   for(const part of parts){bytes.set(part,offset);offset+=part.length;}
   return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
 }
+function refChargeRead(){
+  const now=Date.now();
+  if(now-refWindow>=60000){refWindow=now;refReads=0;}
+  if(refReads>=30)return false;
+  refReads++;return true;
+}
 async function refCatalog(env,type){
   const cached=REF_BOOK_CACHE.get(type);
   if(cached && cached.expires>Date.now())return cached;
   if(REF_PENDING.has("catalog:"+type))return REF_PENDING.get("catalog:"+type);
+  if((REF_BOOK_FAILURES.get(type)||0)>Date.now())throw Error("catalog-unavailable");
+  if(!refChargeRead())throw Error("reference-busy");
   const job=(async()=>{
     const key=type==="lorebook"?"lorebooks":"rulebooks";
     const index=await refReadJson(env.ARCHIVE_BUCKET,"indexes/"+key+".json",REF_CATALOG_LIMIT);
@@ -1408,7 +1424,19 @@ async function refCatalog(env,type){
       const projected={id:row.id,status:row.status};
       for(const k of ["name","description","creator","creatorId","tags","createdAt","updatedAt","firstSeenAt","lastSeenAt","lastChangeAt","statusSince","publicContentChangedAt","detailObservedAt","publishedAt"]){
         if(Object.hasOwn(row,k))projected[k]=k==="tags"?refTags(row[k]):
-          typeof row[k]==="string" && row[k].length<=6000?row[k]:null;
+          typeof row[k]==="string" && row[k].length<=6000?row[k]:
+          ["createdAt","publishedAt","updatedAt"].includes(k)&&refNativeIso(row[k])?row[k]:null;
+      }
+      if(row.nativeDateEvidence&&typeof row.nativeDateEvidence==="object"){
+        projected.nativeDateEvidence={};
+        for(const field of ["createdAt","publishedAt","updatedAt"]){
+          const e=row.nativeDateEvidence[field];
+          if(!e||typeof e!=="object")continue;
+          const allowedSources=["typesense:lorebooks_public","archive-public-book-detail"];
+          const allowedFields=[field,field.replace("At","_at")];
+          projected.nativeDateEvidence[field]=allowedSources.includes(e.source)&&allowedFields.includes(e.nativeField)&&refIso(e.observedAt)?
+            tsValue(refNativeIso(e.value),e.source,e.observedAt,"source-attributed",{nativeField:e.nativeField}):tsMissing();
+        }
       }
       rows.set(row.id,projected);
     }
@@ -1417,7 +1445,7 @@ async function refCatalog(env,type){
     REF_BOOK_CACHE.clear();REF_BOOK_CACHE.set(type,result);return result;
   })();
   REF_PENDING.set("catalog:"+type,job);
-  try{return await job;}finally{REF_PENDING.delete("catalog:"+type);}
+  try{return await job;}catch(e){REF_BOOK_FAILURES.set(type,Date.now()+60000);throw e;}finally{REF_PENDING.delete("catalog:"+type);}
 }
 function refResponse(out,status,cacheSeconds=0){
   const body=JSON.stringify(refFinalize(out));
@@ -1443,32 +1471,37 @@ function tsBase(type,id){
     latestAttachedLorebookContentChangeAt:tsMissing(),effectiveUpdatedAt:tsMissing(),
     effectiveUpdatedAtLowerBound:tsMissing(),effectiveContentChangeAt:tsMissing(),
     effectiveContentChangeAtLowerBound:tsMissing(),
-    attachments:{coverage:"unknown",complete:false,observedAt:null,source:null,publicResolvedCount:0,unresolvedCount:null},
+    attachments:{coverage:"unknown",complete:false,observedAt:null,source:null,publicResolvedCount:0,unresolvedCount:null,lookupState:"not-collected"},
     semantics:{nativeUpdatedAt:"general-native-update-may-include-message-counter-activity",detectedChange:"archive-detection-not-native-edit-time",
       effectiveScope:"historical-evidence-only; no live verification",lowerBound:"historical direct evidence and observed public attachment dates no later than association observation; not a current guarantee"}};
 }
-function tsSnapshots(record,id){
+function tsSnapshots(record,id,type="chatbot"){
   return Object.entries(record.current||{}).filter(([s,r])=>REF_SOURCES.has(s)&&r&&typeof r==="object"&&!Array.isArray(r)&&
-    r.type!=="META"&&(!r.character_id||r.character_id===id)&&(r.visibility==null||r.visibility==="public")&&
+    (type==="groupChat"?r.type==="META"&&r.visibility==="public":r.type!=="META")&&(!r.character_id||r.character_id===id)&&(r.visibility==null||r.visibility==="public")&&
     (s!=="character-api"||r.visibility==="public")&&refIso(record.sources?.[s]?.lastSeenAt))
     .map(([source,row])=>({source,row,at:refIso(record.sources[source].lastSeenAt)})).sort((a,b)=>b.at.localeCompare(a.at));
 }
-function tsNative(snapshots,keys){
+function tsNative(snapshots,keys,record,type,fieldName){
   const picks=[];
   for(const s of snapshots){
     const present=keys.filter(k=>s.row[k]!=null);
     if(!present.length)continue;
-    const vals=present.map(k=>refIso(s.row[k]));
+    const vals=present.map(k=>refNativeIso(s.row[k]));
     picks.push({s,value:vals.every(v=>v&&v===vals[0])?vals[0]:null,field:present[0]});
   }
+  const e=record?.publicNativeDates?.[fieldName];
+  if(e&&(e.entityType||"chatbot")===type&&REF_SOURCES.has(e.source)&&refIso(e.observedAt)&&keys.includes(e.nativeField))
+    picks.push({s:{source:e.source,at:refIso(e.observedAt)},value:refNativeIso(e.value),field:e.nativeField});
+  picks.sort((a,b)=>b.s.at.localeCompare(a.s.at));
   if(!picks.length||!picks[0].value||picks.some(p=>p.s.at===picks[0].s.at&&p.value!==picks[0].value))return tsMissing();
   const {s,value,field}=picks[0];return tsValue(value,s.source,s.at,"source-attributed",{nativeField:field});
 }
-function tsChange(record,snapshots){
+function tsChange(record,snapshots,type="chatbot"){
   const c=record.publicContentChange;
-  if(c?.method==="same-source-public-snapshot"&&REF_SOURCES.has(c.source)&&refIso(c.at)&&refIso(c.previousObservedAt)&&
+  if((type==="groupChat"?c?.entityType==="groupChat":c?.entityType!=="groupChat")&&c?.method==="same-source-public-snapshot"&&REF_SOURCES.has(c.source)&&refIso(c.at)&&refIso(c.previousObservedAt)&&
     refIso(c.previousObservedAt)<refIso(c.at)&&Array.isArray(c.fields)&&c.fields.length&&c.fields.every(f=>TS_FIELDS.has(f)))
     return tsValue(c.at,c.source,c.at,"same-source-observed",{previousObservedAt:refIso(c.previousObservedAt),fields:c.fields});
+  if(type==="groupChat")return tsMissing(); // no legacy group visibility provenance
   // Legacy cross-source history is not a confirmed edit. Compare only successive
   // attributed "to" observations for a field/source, not merged "from" values.
   const seen=new Map();let latest=null;
@@ -1486,22 +1519,24 @@ function tsBook(row,type,id,indexAt){
   const t=tsBase(type,id);
   if(!row||row.status!=="public")return t;
   for(const [dst,src] of [["nativeCreatedAt","createdAt"],["nativePublishedAt","publishedAt"],["nativeUpdatedAt","updatedAt"],["archiveFirstObservedAt","firstSeenAt"],["archiveLastObservedAt","lastSeenAt"],["archiveLastScannedAt","detailObservedAt"]])
-    t[dst]=tsValue(row[src],"archive-public-catalog",row.lastSeenAt,"catalog-observation");
+    t[dst]=tsValue(dst.startsWith("native")?refNativeIso(row[src]):row[src],"archive-public-catalog",row.lastSeenAt,"catalog-observation",dst.startsWith("native")?{nativeField:src}:{});
+  for(const [dst,src] of [["nativeCreatedAt","createdAt"],["nativePublishedAt","publishedAt"],["nativeUpdatedAt","updatedAt"]])
+    if(row.nativeDateEvidence&&Object.hasOwn(row.nativeDateEvidence,src))t[dst]=row.nativeDateEvidence[src];
   // Legacy catalog lastChangeAt may include non-content changes: do not relabel.
   if(type==="lorebook")t.archiveLastContentChangeAt=tsValue(row.publicContentChangedAt,"archive-public-book-versions",row.publicContentChangedAt,"same-source-observed");
-  t.attachments={coverage:"not-applicable",complete:true,observedAt:refIso(indexAt),source:"archive-public-catalog",publicResolvedCount:0,unresolvedCount:0};
+  t.attachments={coverage:"not-applicable",complete:true,observedAt:refIso(indexAt),source:"archive-public-catalog",publicResolvedCount:0,unresolvedCount:0,lookupState:"not-required"};
   t.effectiveUpdatedAt=t.nativeUpdatedAt;t.effectiveUpdatedAtLowerBound=t.nativeUpdatedAt;
   t.effectiveContentChangeAt=t.archiveLastContentChangeAt;t.effectiveContentChangeAtLowerBound=t.archiveLastContentChangeAt;
   return t;
 }
-async function tsBot(record,id,env){
-  const t=tsBase("chatbot",id);
+async function tsBot(record,id,env,type="chatbot"){
+  const t=tsBase(type,id);
   if(!record||record.id!==id||!verifiedArchivedPublic(record))return t;
-  const snapshots=tsSnapshots(record,id);
+  const snapshots=tsSnapshots(record,id,type);
   const events=(record.availabilityHistory||[]).filter(e=>e?.status==="public"&&REF_SOURCES.has(e.source)&&refIso(e.from));
-  if(!events.length)return t;
+  if(!events.length||!snapshots.length)return t;
   for(const [field,keys] of [["nativeCreatedAt",["createdAt","created_at"]],["nativePublishedAt",["publishedAt","published_at"]],["nativeUpdatedAt",["updatedAt","updated_at"]]])
-    t[field]=tsNative(snapshots,keys);
+    t[field]=tsNative(snapshots,keys,record,type,field==="nativeCreatedAt"?"createdAt":field==="nativePublishedAt"?"publishedAt":"nativeUpdatedAt");
   const first=events.slice().sort((a,b)=>refIso(a.from).localeCompare(refIso(b.from)))[0];
   t.archiveFirstObservedAt=tsValue(first.from,first.source,first.from,"archive-observation");
   const newest=snapshots[0];
@@ -1509,13 +1544,13 @@ async function tsBot(record,id,env){
   t.archiveLastObservedAt=tsValue(last,"archive-public-crawler",last,"archive-observation");
   const scan=snapshots.filter(s=>s.source==="character-api")[0];
   if(scan)t.archiveLastScannedAt=tsValue(scan.at,scan.source,scan.at,"archive-observation");
-  t.archiveLastContentChangeAt=tsChange(record,snapshots);
+  t.archiveLastContentChangeAt=tsChange(record,snapshots,type);
   t.effectiveUpdatedAtLowerBound=t.nativeUpdatedAt;
   t.effectiveContentChangeAtLowerBound=t.archiveLastContentChangeAt;
   if(!newest||record.status?.current!=="public")return t;
   const r=newest.row;
   if(r.has_lorebooks===false&&Array.isArray(r.lorebooks)&&r.lorebooks.length===0){
-    t.attachments={coverage:"explicit-none-observed",complete:true,observedAt:newest.at,source:newest.source,publicResolvedCount:0,unresolvedCount:0};
+    t.attachments={coverage:"explicit-none-observed",complete:true,observedAt:newest.at,source:newest.source,publicResolvedCount:0,unresolvedCount:0,lookupState:"not-required"};
     t.effectiveUpdatedAt=t.nativeUpdatedAt;t.effectiveContentChangeAt=t.archiveLastContentChangeAt;return t;
   }
   if(!Array.isArray(r.lorebooks)||!r.lorebooks.length)return t;
@@ -1525,15 +1560,12 @@ async function tsBot(record,id,env){
     if(typeof raw==="string"&&validArchiveBotId(raw)===raw)ids.add(raw);else unresolved++;
   }
   unresolved+=Math.max(0,r.lorebooks.length-32);
-  t.attachments={coverage:"partial-historical",complete:false,observedAt:newest.at,source:newest.source,publicResolvedCount:0,unresolvedCount:unresolved+ids.size};
+  t.attachments={coverage:"partial-historical",complete:false,observedAt:newest.at,source:newest.source,publicResolvedCount:0,unresolvedCount:unresolved+ids.size,lookupState:"unresolved"};
   if(!ids.size)return t;
   try{
-    // Same reference cache; count the extra uncached catalog operation in the shared budget.
-    const cached=REF_BOOK_CACHE.get("lorebook");
-    if(!(cached&&cached.expires>Date.now())&&!REF_PENDING.has("catalog:lorebook")){
-      if(refReads>=30)return t;refReads++;
-    }
+    // One shared cached public catalog (including concurrent bulk requests).
     const cat=await refCatalog(env,"lorebook");
+    t.attachments.lookupState="resolved-public-catalog";
     for(const bookId of ids){
       if(await isTakenDown(bookId))continue;
       const row=cat.rows.get(bookId);
@@ -1549,7 +1581,7 @@ async function tsBot(record,id,env){
       if(b.value&&(!t.latestAttachedLorebookUpdateAt.value||b.value>t.latestAttachedLorebookUpdateAt.value))
         t.latestAttachedLorebookUpdateAt={...b,confidence:"historical-attachment-evidence"};
     }
-  }catch{}
+  }catch(e){t.attachments.lookupState=e.message==="reference-busy"?"rate-limited":"temporarily-unavailable";}
   // A past association can establish only a historical bound, never current completeness.
   return t;
 }
@@ -1560,35 +1592,47 @@ async function handleArchiveReference(request,env,type,rawId,{recommendations=fa
   const url=new URL(request.url);
   if(!id || !REF_TYPES.has(type) || url.search || rawId.toLowerCase()!==id)
     return json({ok:false,error:"invalid_reference"},400);
-  if(type==="groupChat"||type==="persona")return refResponse(refBase(type,id,"unsupported-type"),200);
+  if(type==="persona"||(type==="groupChat"&&!timestamps))return refResponse(refBase(type,id,"unsupported-type"),200);
   const cache=globalThis.caches?.default;
   // Separate projection cache key preserves the original reference-v1 exact shape.
-  const key=new Request(new URL(recommendations?"/api/archive/recommendations/v1/internal-metadata-ts1/"+id:timestamps?"/api/archive/timestamp-cache/v1/"+type+"/"+id:"/api/archive/reference-cache/v1/"+type+"/"+id,request.url).href);
+  const key=new Request(new URL(recommendations?"/api/archive/recommendations/v1/internal-metadata-ts2/"+id:timestamps?"/api/archive/timestamp-cache/v2/"+type+"/"+id:"/api/archive/reference-cache/v1/"+type+"/"+id,request.url).href);
   if(cache){try{const hit=await cache.match(key);if(hit)return hit;}catch{}}
-  const pendingKey=(recommendations?"recommendation-ts1:":timestamps?"timestamp:":"reference:")+type+":"+id;
+  const pendingKey=(recommendations?"recommendation-ts2:":timestamps?"timestamp-v2:":"reference:")+type+":"+id;
   if(REF_PENDING.has(pendingKey))return (await REF_PENDING.get(pendingKey)).clone();
-  const now=Date.now();
-  if(now-refWindow>=60000){refWindow=now;refReads=0;}
-  // Local isolate budget only, not a globally enforced provider limit.
-  if(refActive>=2 || refReads>=30)
+  // Budget actual R2 reads, not cached catalog projections.
+  const direct=type==="chatbot"||type==="groupChat";
+  if(refActive>=2 || (direct&&!refChargeRead()))
     return new Response(JSON.stringify({ok:false,error:"reference_busy"}),{status:429,headers:{
       "Content-Type":"application/json","Cache-Control":"no-store","Retry-After":"60",...corsHeaders()}});
-  refActive++;refReads++;
+  refActive++;
   const job=(async()=>{
     try{
       let out;
       if(type==="chatbot"){
         const record=await refReadJson(env.ARCHIVE_BUCKET,"bots/"+id.slice(0,2)+"/"+id+".json",REF_RECORD_LIMIT);
         out=refBot(record,id,recommendations);
-        if((recommendations||timestamps)&&out.result==="found")out.timestamps=await tsBot(record,id,env);
+        if((recommendations||timestamps)&&out.result==="found"){
+          out.timestamps=await tsBot(record,id,env);
+          if(recommendations)for(const [key,field] of [["createdAt","nativeCreatedAt"],["publishedAt","nativePublishedAt"],["updatedAt","nativeUpdatedAt"]]){
+            const e=out.timestamps[field];
+            out.metadata[key]=e.value?{...refObservation(e.value,"archive-public-crawler",e.observedAt,e.nativeField),nativeSource:e.source}:refObservation();
+          }
+        }
+      }else if(type==="groupChat"){
+        const record=await refReadJson(env.ARCHIVE_BUCKET,"bots/"+id.slice(0,2)+"/"+id+".json",REF_RECORD_LIMIT);
+        const found=record?.id===id&&record.status?.current==="public"&&verifiedArchivedPublic(record)&&tsSnapshots(record,id,type).length>0;
+        out=refBase(type,id,found?"found":"no-public-evidence");
+        if(found)out.timestamps=await tsBot(record,id,env,type);
       }else{
-        const cat=await refCatalog(env,type);out=refBook(cat.rows.get(id),type,id,cat.generatedAt);
+        const cat=await refCatalog(env,type);const row=cat.rows.get(id);out=refBook(timestamps&&row?.status!=="public"?null:row,type,id,cat.generatedAt);
         if(timestamps&&out.result==="found")out.timestamps=tsBook(cat.rows.get(id),type,id,cat.generatedAt);
       }
-      const response=refResponse(out,out.result==="found"?200:404,out.result==="found"?21600:300);
+      const partial=["rate-limited","temporarily-unavailable"].includes(out.timestamps?.attachments?.lookupState);
+      const response=refResponse(out,out.result==="found"?200:404,out.result==="found"&&!partial?21600:300);
       if(cache && response.status!==503){try{await cache.put(key,response.clone());}catch{}}
       return response;
-    }catch{
+    }catch(e){
+      if(e.message==="reference-busy")return new Response(JSON.stringify({ok:false,error:"reference_busy"}),{status:429,headers:{"Content-Type":"application/json","Cache-Control":"no-store","Retry-After":"60",...corsHeaders()}});
       return refResponse(refBase(type,id,"temporarily-unavailable"),503);
     }
   })();
@@ -1669,6 +1713,24 @@ async function recManifest(env){
   if(m?.schemaVersion!==1||m.contract!==REC_CONTRACT||m.shards!==64||m.poolLimit!==REC_POOL_LIMIT||!refIso(m.snapshot))throw Error("unavailable");
   return m;
 }
+async function recDigest(value){
+  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,"0")).join("");
+}
+async function recRefreshBody(request,data){
+  // A weak validator covers semantic results, excluding the changing servedAt.
+  // Never return 304 for retryable partial results, including attachment errors.
+  const retryable=data.results.some(r=>["rate-limited","temporarily-unavailable"].includes(r.result)||
+    ["rate-limited","temporarily-unavailable"].includes(r.timestamps?.attachments?.lookupState));
+  if(retryable)return recBody({...data,complete:false});
+  const etag='W/"'+await recDigest(JSON.stringify(data.results))+'"';
+  const response=recBody(data,200,300);
+  response.headers.set("ETag",etag);
+  const match=request.headers.get("If-None-Match");
+  if(match&&match.length<=1024&&match.split(",").some(v=>v.trim()===etag))
+    return new Response(null,{status:304,headers:response.headers});
+  return response;
+}
 async function recBulk(request,env,url){
   if(!recParams(url,["ids"])||!url.searchParams.has("ids"))return recBody({ok:false,error:"invalid_ids"},400);
   const ids=url.searchParams.get("ids").split(",");
@@ -1692,7 +1754,7 @@ async function recBulk(request,env,url){
     }));
     results.push(...batch);
   }
-  return recBody({ok:true,servedAt:new Date().toISOString(),results,complete:results.every(r=>!["rate-limited","temporarily-unavailable"].includes(r.result))});
+  return recRefreshBody(request,{ok:true,servedAt:new Date().toISOString(),results,complete:results.every(r=>!["rate-limited","temporarily-unavailable"].includes(r.result))});
 }
 async function recTimestamps(request,env,url){
   if(!recParams(url,["ids","type"])||!url.searchParams.has("ids"))return recBody({ok:false,error:"invalid_ids"},400);
@@ -1700,7 +1762,7 @@ async function recTimestamps(request,env,url){
   if(!REF_TYPES.has(type)||!ids.length||ids.length>20||new Set(ids).size!==ids.length||ids.some(id=>validArchiveBotId(id)!==id||!id))return recBody({ok:false,error:"invalid_ids"},400);
   const results=[];
   for(let i=0;i<ids.length;i+=2)results.push(...await Promise.all(ids.slice(i,i+2).map(async id=>{
-    if(type==="groupChat"||type==="persona")return {id,result:"unsupported-type",timestamps:tsBase(type,id)};
+    if(type==="persona")return {id,result:"unsupported-type",timestamps:tsBase(type,id)};
     const response=await handleArchiveReference(new Request(new URL("/api/archive/reference/"+type+"/"+id,url)),env,type,id,{recommendations:type==="chatbot",timestamps:true});
     if(response.status===410)return {id,result:"suppressed"};
     if(response.status===429)return {id,result:"rate-limited",retryAfter:60};
@@ -1709,7 +1771,7 @@ async function recTimestamps(request,env,url){
     const data=await response.json();
     return {id,result:data.result,timestamps:data.timestamps||tsBase(type,id)};
   })));
-  return recBody({ok:true,timestampContract:TS_CONTRACT,results,complete:results.every(r=>!["rate-limited","temporarily-unavailable"].includes(r.result))});
+  return recRefreshBody(request,{ok:true,timestampContract:TS_CONTRACT,results,complete:results.every(r=>!["rate-limited","temporarily-unavailable"].includes(r.result))});
 }
 async function recCreator(env,key,pool){
   // Use the existing creator shard, never return or download the complete shard to QoL.
@@ -1766,7 +1828,7 @@ async function recCandidates(env,url){
     currentVerified:"unknown",...(data.creatorStats?{creatorStats:data.creatorStats}:{})},200,3600);
 }
 const EXP_PREFIX="indexes/recommendations/expanded/v1/",EXP_CONTRACT="archive-expanded-candidates-v1";
-const EXP_KINDS=new Set(["all","tag","tag-pair","keyword","theme","fandom","language","creator"]);
+const EXP_KINDS=new Set(["all","tag","tag-pair","keyword","theme","fandom","language","creator","topic"]);
 const EXP_DATES={ "recent":"recentAt","recently-effective-updated":"effectiveUpdatedAt","recently-effective-changed":"effectiveContentChangeAt","recently-effective-updated-lower-bound":"effectiveUpdatedAtLowerBound","recently-effective-changed-lower-bound":"effectiveContentChangeAtLowerBound","recently-created":"createdAt","recently-published":"publishedAt","recently-updated":"nativeUpdatedAt",
   "recently-changed":"contentChangedAt","older":"createdAt","refreshed":"observedAt" };
 const EXP_POOLS=new Set(["relevant","lesser-known",...Object.keys(EXP_DATES)]);
@@ -1837,7 +1899,7 @@ async function expCandidates(env,url){
   if(!m.kinds.includes(kind)||!m.pools.includes(pool))return recBody({ok:false,error:"unsupported_pool_or_kind"},400);
   if(kind==="creator")return await expCreator(env,key,pool,limit,offset,snapshot,from,to,m);
   if(snapshot&&snapshot!==m.snapshot)return recBody({ok:false,error:"snapshot_changed",snapshot:m.snapshot},409);
-  const facet=kind+":"+key;
+  const facet=kind+":"+(kind==="topic"?(await recDigest(key)).slice(0,16):key);
   const shard=await recRead(env,EXP_PREFIX+recBucket(facet)+".json",4*1024*1024);
   if(shard?.schemaVersion!==1||shard.contract!==EXP_CONTRACT||shard.snapshot!==m.snapshot||!shard.facets)throw Error("unavailable");
   const entry=Object.hasOwn(shard.facets,facet)?shard.facets[facet]:null;
@@ -1867,7 +1929,10 @@ async function handleRecommendations(request,env,url){
       catch(e){expandedIndex={status:e.message==="busy"?"rate-limited":"temporarily-unavailable",contract:EXP_CONTRACT};}
       return recBody({ok:true,candidateIndex,expandedIndex,limits:{metadataIds:REC_BATCH_LIMIT,pageSize:REC_PAGE_LIMIT,poolSize:REC_POOL_LIMIT},
         endpoints:{metadata:REC_PREFIX+"/metadata",candidates:REC_PREFIX+"/candidates",vocabulary:REC_VOCAB,timestamps:REC_PREFIX+"/timestamps",expandedCandidates:REC_PREFIX+"/expanded-candidates"},
-        timestampContract:TS_CONTRACT,expandedLimits:{pageSize:50,poolSize:600,dateFilters:"half-open-sample-only"},
+        timestampContract:TS_CONTRACT,timestampCapabilities:{types:{chatbot:"archived-public",lorebook:"public-catalog",rulebook:"public-catalog",
+          groupChat:"archived-explicit-public-META-only",persona:"unsupported"},groupCatalogIndexed:false,attachmentLimit:32,
+          nativeDateEncoding:["ISO-8601","unix-milliseconds"],conditionalRefresh:"ETag",attachmentLookup:"shared-public-catalog"},
+        expandedLimits:{pageSize:50,poolSize:600,dateFilters:"half-open-sample-only"},
         resources:{classificationRules:"https://spicychatarchive.drache.uk/data/public-classification-rules.json",
           languagePalette:"https://spicychatarchive.drache.uk/data/language-palette.json",
           statisticsDirectory:"https://spicychatarchive.drache.uk/data/statistics-directory.json"},

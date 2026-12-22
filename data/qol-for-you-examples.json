@@ -1,0 +1,319 @@
+{
+  "schemaVersion": 1,
+  "illustrative": true,
+  "note": "Synthetic fixture UUIDs and dates, not live catalog records. Response shapes only.",
+  "examples": [
+    {
+      "request": "/timestamps?ids=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "response": {
+        "schemaVersion": 1,
+        "contract": "archive-recommendations-v1",
+        "ok": true,
+        "timestampContract": "archive-entity-timestamps-v1",
+        "results": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "result": "found",
+            "timestamps": {
+              "contract": "archive-entity-timestamps-v1",
+              "schemaVersion": 1,
+              "resource": {
+                "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "creationType": "chatbot"
+              },
+              "currentVerified": "unknown",
+              "nativeCreatedAt": {
+                "value": "2026-01-01T00:00:00.000Z",
+                "state": "observed",
+                "source": "typesense",
+                "observedAt": "2026-12-21T12:00:00.000Z",
+                "confidence": "source-attributed",
+                "nativeField": "createdAt"
+              },
+              "nativePublishedAt": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "nativeUpdatedAt": {
+                "value": "2026-12-21T12:00:00.000Z",
+                "state": "observed",
+                "source": "typesense",
+                "observedAt": "2026-12-21T12:00:00.000Z",
+                "confidence": "source-attributed",
+                "nativeField": "updatedAt"
+              },
+              "archiveFirstObservedAt": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "archiveLastObservedAt": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "archiveLastScannedAt": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "archiveLastContentChangeAt": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "latestAttachedLorebookUpdateAt": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "latestAttachedLorebookContentChangeAt": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "effectiveUpdatedAt": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "effectiveUpdatedAtLowerBound": {
+                "value": "2026-12-21T12:00:00.000Z",
+                "state": "observed",
+                "source": "typesense",
+                "observedAt": "2026-12-21T12:00:00.000Z",
+                "confidence": "source-attributed",
+                "nativeField": "updatedAt"
+              },
+              "effectiveContentChangeAt": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "effectiveContentChangeAtLowerBound": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "attachments": {
+                "coverage": "unknown",
+                "complete": false,
+                "observedAt": null,
+                "source": null,
+                "publicResolvedCount": 0,
+                "unresolvedCount": null,
+                "lookupState": "not-collected"
+              },
+              "semantics": {
+                "nativeUpdatedAt": "general-native-update-may-include-message-counter-activity",
+                "detectedChange": "archive-detection-not-native-edit-time",
+                "effectiveScope": "historical-evidence-only; no live verification",
+                "lowerBound": "historical direct evidence and observed public attachment dates no later than association observation; not a current guarantee"
+              }
+            }
+          }
+        ],
+        "complete": true
+      }
+    },
+    {
+      "request": "/timestamps?type=groupChat&ids=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "response": {
+        "schemaVersion": 1,
+        "contract": "archive-recommendations-v1",
+        "ok": true,
+        "timestampContract": "archive-entity-timestamps-v1",
+        "results": [
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "result": "no-public-evidence",
+            "timestamps": {
+              "contract": "archive-entity-timestamps-v1",
+              "schemaVersion": 1,
+              "resource": {
+                "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                "creationType": "groupChat"
+              },
+              "currentVerified": "unknown",
+              "nativeCreatedAt": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "nativePublishedAt": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "nativeUpdatedAt": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "archiveFirstObservedAt": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "archiveLastObservedAt": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "archiveLastScannedAt": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "archiveLastContentChangeAt": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "latestAttachedLorebookUpdateAt": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "latestAttachedLorebookContentChangeAt": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "effectiveUpdatedAt": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "effectiveUpdatedAtLowerBound": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "effectiveContentChangeAt": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "effectiveContentChangeAtLowerBound": {
+                "value": null,
+                "state": "unavailable",
+                "source": null,
+                "observedAt": null,
+                "confidence": "unknown"
+              },
+              "attachments": {
+                "coverage": "unknown",
+                "complete": false,
+                "observedAt": null,
+                "source": null,
+                "publicResolvedCount": 0,
+                "unresolvedCount": null,
+                "lookupState": "not-collected"
+              },
+              "semantics": {
+                "nativeUpdatedAt": "general-native-update-may-include-message-counter-activity",
+                "detectedChange": "archive-detection-not-native-edit-time",
+                "effectiveScope": "historical-evidence-only; no live verification",
+                "lowerBound": "historical direct evidence and observed public attachment dates no later than association observation; not a current guarantee"
+              }
+            }
+          }
+        ],
+        "complete": true
+      }
+    },
+    {
+      "request": "/expanded-candidates?kind=topic&key=ichigo%20kurosaki&pool=recently-created&limit=1",
+      "response": {
+        "schemaVersion": 1,
+        "contract": "archive-recommendations-v1",
+        "ok": true,
+        "expandedContract": "archive-expanded-candidates-v1",
+        "kind": "topic",
+        "key": "ichigo kurosaki",
+        "pool": "recently-created",
+        "snapshot": "2026-12-21T12:00:00.000Z",
+        "coverage": {
+          "indexedRows": 100,
+          "eligiblePublicRows": 20,
+          "completeCatalog": false,
+          "facetAvailable": true,
+          "boundedSample": true,
+          "rangeScope": "sample-only"
+        },
+        "matchedIndexed": 2,
+        "poolSize": 2,
+        "ids": [
+          "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        ],
+        "nextOffset": 1,
+        "dateField": "createdAt",
+        "from": null,
+        "to": null,
+        "currentVerified": "unknown"
+      }
+    },
+    {
+      "request": "/expanded-candidates?kind=topic&key=ichigo%20kurosaki&pool=recently-created&limit=1&offset=1&snapshot=2026-12-21T12:00:00.000Z",
+      "httpStatus": 409,
+      "response": {
+        "schemaVersion": 1,
+        "contract": "archive-recommendations-v1",
+        "ok": false,
+        "error": "snapshot_changed",
+        "snapshot": "2026-12-22T12:00:00.000Z"
+      }
+    },
+    {
+      "request": "/timestamps?ids=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (If-None-Match matches last successful response)",
+      "httpStatus": 304,
+      "response": null
+    }
+  ]
+}

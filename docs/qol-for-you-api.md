@@ -248,7 +248,7 @@ Continue using native fallback, cache shards, and never send private data.
 
 ### Incremental public projection migration
 
-The normal creator aggregation can also upgrade up to 10,000 already-stored
+The normal creator aggregation can also upgrade 10,000–30,000 already-stored
 public-record projections per guarded run (no native requests, bot-object
 writes, or R2 List calls). It resumes from a private cursor through the
 creator shards, batches changes into the existing shard object, and skips
@@ -268,7 +268,7 @@ Synthetic response fixtures are [qol-for-you-examples.json](../data/qol-for-you-
 Consult the live manifest first, especially `expandedIndex.kinds`, `pools`,
 `coverage.dateEvidenceRows`, and `timestampCapabilities`. A published pool
 can legitimately contain zero date-attributed rows. The new native-date
-parser revisits old projection versions using the existing guarded 10,000
+parser revisits old projection versions using the existing guarded
 record checkpoint migration; no data is inferred from scan dates. Only public
 records with source evidence qualify. Archive mirrors remain separate,
 copy-only and not a live timestamp service.
@@ -348,7 +348,7 @@ subsequent pages. Deduplicate UUIDs across facets. Continue using private
 ranking and preferences locally.
 
 Projection version 4 is built gradually by the existing quota-guarded
-backfill, capped at 10,000 stored public records per run; no extra native
+backfill, normally 10,000 and up to 30,000 stored public records per run; no extra native
 scans. Old projection rows have unknown new filter evidence. Check manifest
 coverage and `contentMatching.filterEvidenceRows`; an empty filtered result
 does not mean no matching chatbot exists. The same shard byte ceilings,
@@ -368,3 +368,5 @@ when that evidence exists. Pool eligibility and returned bounded pool sizes
 are distinct. Daily snapshots cover up to 90 days. A skipped or failed
 publication retains the last successful snapshot. Mirror publication and
 API health are separate live resources, linked but not polled by the page.
+
+The projection batch may expand to 30,000 only with at least 50,000 Class A, 500,000 Class B and 1 GiB storage guard headroom. Otherwise the normal 10,000-record batch and bounded checkpoint remain in force. No projection cursor reset or extra native requests.

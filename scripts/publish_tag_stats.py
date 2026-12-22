@@ -245,10 +245,12 @@ def main() -> int:
             print("QoL mirror staging unavailable; continuing existing publication.", flush=True)
     backfill = None
     if expanded is not None and full_catalog_allowed(status):
-        from qol_projection_backfill import ProjectionBackfill, allowed
-        if allowed(status):
+        from qol_projection_backfill import ProjectionBackfill, batch_limit
+        limit=batch_limit(status)
+        if limit:
             try:
-                backfill = ProjectionBackfill(store,timestamp)
+                backfill = ProjectionBackfill(store,timestamp,limit=limit)
+                print(f"QoL projection backfill planned batch: {limit:,} records.",flush=True)
             except Exception:
                 print("QoL projection backfill unavailable; continuing statistics.",flush=True)
     overview, lookup = aggregate(_read_shards(store, "creators", CREATOR_SHARDS, transform=backfill.transform if backfill else None), timestamp, rankings, recommendations=recommendations, candidate_catalog=candidate_catalog, mirror=mirror, expanded=expanded)

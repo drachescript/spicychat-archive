@@ -9,7 +9,8 @@ from archive_takedowns import suppressed
 from expanded_candidates import UUID, public_book_dates
 from recommendation_candidates import candidate_public
 
-MAX_RECORDS=10000
+BASE_RECORDS=10000
+MAX_RECORDS=30000
 MAX_SHARD_BYTES=28*1024*1024
 STORAGE_RESERVE=384*1024*1024
 STATE="qol-projection-backfill-v1.json"
@@ -23,8 +24,18 @@ def allowed(status):
             and int(l["storagePauseBytes"])-int(u["storageBytes"])>=STORAGE_RESERVE)
     except (KeyError,TypeError,ValueError):return False
 
+def batch_limit(status):
+    """Use the larger stored-record batch only with substantial quota room."""
+    if not allowed(status):return 0
+    u,l=status["usage"],status["limits"]
+    if (int(l["classAPause"])-int(u["classA"])>=50000
+        and int(l["classBPause"])-int(u["classB"])>=500000
+        and int(l["storagePauseBytes"])-int(u["storageBytes"])>=1024**3):
+        return MAX_RECORDS
+    return BASE_RECORDS
+
 class ProjectionBackfill:
-    def __init__(self,store,at,limit=MAX_RECORDS):
+    def __init__(self,store,at,limit=BASE_RECORDS):
         self.store=store;self.at=at;self.limit=min(MAX_RECORDS,max(0,limit))
         self.key=store.key(store.meta_prefix,STATE)
         state=store.get_json(self.key,{}) or {}

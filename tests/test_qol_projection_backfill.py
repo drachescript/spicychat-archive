@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from qol_projection_backfill import ProjectionBackfill, allowed
+from qol_projection_backfill import ProjectionBackfill, allowed, batch_limit
 AT="2026-12-21T00:00:00Z"
 ID="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 ID2="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
@@ -36,3 +36,12 @@ class BackfillTests(unittest.TestCase):
         self.assertTrue(allowed(status))
         status["usage"]["classA"]=990000
         self.assertFalse(allowed(status))
+
+    def test_adaptive_batch_keeps_small_batch_when_room_is_lower(self):
+        s={"usage":{"classA":808895,"classB":3877526,"storageBytes":5646564421},
+           "limits":{"classAPause":995000,"classBPause":6000000,"storagePauseBytes":9400000000}}
+        self.assertEqual(batch_limit(s),30000)
+        s["usage"]["classB"]=5700000
+        self.assertEqual(batch_limit(s),10000)
+        s["usage"]["classA"]=990000
+        self.assertEqual(batch_limit(s),0)

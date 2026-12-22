@@ -151,7 +151,7 @@ def enrich(record,doc,at,projection,books=None):
 
 class ExpandedCatalog:
     def __init__(self,keywords,at):
-        self.keywords=set(keywords)
+        self.keywords={k for k in keywords if k and all(v not in CONTENT_STOP for v in (k.split()[0],k.split()[-1]))}
         self.keyword_hashes={digest:k for k in self.keywords for digest in (sha256(k.encode()).hexdigest(),sha256(k.encode()).hexdigest()[:16])}
         if len(self.keywords)>800:raise ValueError("too many keywords")
         self.at=at;self.seed=at[:10];self.evidence_counts=Counter();self.seen=set()
@@ -214,7 +214,7 @@ class ExpandedCatalog:
             key=self.topic(digest)
             if key:keys.add(key)
         for digest in p.get("titleTopicHashes",[]):
-            if isinstance(digest,str) and re.fullmatch(r"[0-9a-f]{16}",digest):
+            if isinstance(digest,str) and digest not in STOP_HASHES and re.fullmatch(r"[0-9a-f]{16}",digest):
                 key=self.topic(digest,"title-topic")
                 if key:keys.add(key)
         for field,values in (p.get("fieldThemes") or {}).items():

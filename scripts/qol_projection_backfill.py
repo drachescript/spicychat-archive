@@ -13,7 +13,7 @@ MAX_RECORDS=10000
 MAX_SHARD_BYTES=28*1024*1024
 STORAGE_RESERVE=384*1024*1024
 STATE="qol-projection-backfill-v1.json"
-PROJECTION_VERSION=3
+PROJECTION_VERSION=4
 
 def allowed(status):
     try:
@@ -28,8 +28,7 @@ class ProjectionBackfill:
         self.store=store;self.at=at;self.limit=min(MAX_RECORDS,max(0,limit))
         self.key=store.key(store.meta_prefix,STATE)
         state=store.get_json(self.key,{}) or {}
-        # A previously completed/partial pass used the ISO-only parser. Revisit
-        # those rows once with the corrected native date parser.
+        # Revisit prior projections once to capture field signals and filters.
         if state.get("projectionVersion")!=PROJECTION_VERSION:state={}
         cursor=state.get("cursor")
         if cursor is not None and (not isinstance(cursor,list) or len(cursor)!=3 or type(cursor[0]) is not int or not all(isinstance(x,str) for x in cursor[1:])):

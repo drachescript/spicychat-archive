@@ -219,3 +219,32 @@ test('saved native date evidence preserves original observation date through par
   assert.equal(a.timestamps.nativeCreatedAt.observedAt,'2026-12-17T00:00:00.000Z');
   assert.equal(a.metadata.createdAt.value,a.timestamps.nativeCreatedAt.value);
 });
+
+test('content matching per field, title phrases, observed definition metrics and visibility',async()=>{
+  const h=await harness({[key(ID)]:records({title:'The Crimson Detective',visibility:'public',greeting:'A childhood friend arrives',scenario:'Arranged marriage',personality:'Shy and loyal',definition_visible:true,definition_size_category:'medium',token_count:420,image_generation_enabled:true},'character-api'),
+    [key(ID2)]:records({visibility:'public',definition_visible:false,personality:'Shy',scenario:'Arranged marriage',token_count:'420'},'character-api','public',ID2)});
+  const j=await (await h.get('/metadata?ids='+ID+','+ID2)).json();
+  const a=j.results[0].classification.contentMatching,b=j.results[1].classification.contentMatching;
+  assert.ok(a.fields.greeting.themes.includes('childhood-friends'));
+  assert.ok(a.fields.scenario.themes.includes('arranged-marriage'));
+  assert.deepEqual(a.fields.personality.themes,['loyal','shy']);
+  assert.ok(a.titlePhrases.includes('crimson detective'));assert.ok(!a.titleKeywords.includes('the'));
+  assert.equal(a.definitionSizeCategory.value,'medium');assert.equal(a.tokenCount.value,420);
+  assert.equal(a.imageGeneration.value,true);assert.equal(a.imageGeneration.rankingSignal,false);
+  assert.equal(b.fields.personality.state,'not-publicly-visible');assert.deepEqual(b.fields.scenario.themes,[]);
+  assert.equal(b.tokenCount.value,null);
+});
+test('expanded public filters apply before pagination; unknown evidence fails closed',async()=>{
+  const prefix='indexes/recommendations/expanded/v1/',facet='all:all';
+  const m={schemaVersion:1,contract:'archive-expanded-candidates-v1',snapshot:AT,shards:64,poolLimit:600,kinds:['all'],pools:['relevant'],datePools:{},coverage:{},contentMatching:{version:1,filters:{tagVocabulary:['fantasy','drama','romantic'],definitionSizesAvailable:['small','medium']}}};
+  const shard=prefix+bucket(facet)+'.json';
+  const h=await harness({[prefix+'manifest.json']:m,[shard]:{schemaVersion:1,contract:m.contract,snapshot:AT,facets:{[facet]:{matchedIndexed:2,pools:{relevant:[[ID,null],[ID2,null]]}}},filterMeta:{[ID]:[['fantasy','drama'],'medium']}}});
+  const query='/expanded-candidates?kind=all&key=all';
+  const a=await (await h.get(query+'&includeTags=Fantasy,Drama&excludeTags=Romantic&definitionSizes=medium')).json();
+  assert.deepEqual(a.ids,[ID]);assert.equal(a.poolSize,1);
+  assert.deepEqual((await (await h.get(query+'&excludeTags=romantic')).json()).ids,[ID]);
+  assert.deepEqual((await (await h.get(query)).json()).ids,[ID,ID2]);
+  assert.equal((await h.get(query+'&includeTags=fantasy&excludeTags=fantasy')).status,400);
+  assert.equal((await h.get(query+'&definitionSizes=unknown')).status,400);
+  assert.deepEqual(h.reads,[prefix+'manifest.json',shard]);
+});

@@ -91,3 +91,25 @@ class ExpandedTests(unittest.TestCase):
         self.assertEqual(r["publicNativeDates"]["createdAt"]["observedAt"],OLD)
         capture_native_dates(r,{"name":"A"},{"name":"A","createdAt":1,"created_at":1767225600000},"typesense","2026-12-22T00:00:00Z")
         self.assertNotIn("createdAt",candidate_public(r))
+
+    def test_content_field_facets_and_unknown_filters(self):
+        from hashlib import sha256
+        doc={"name":"A","title":"The Crimson Detective","greeting":"A childhood friend arrives","scenario":"Arranged marriage",
+             "personality":"Shy and loyal","definition_visible":True,"tags":["Fantasy","Drama"],"definition_size_category":"medium","token_count":450}
+        r={"id":ID,"status":{"current":"public"},"availabilityHistory":[{"status":"public","source":"typesense","from":OLD}],
+           "current":{"typesense":doc},"sources":{"typesense":{"lastSeenAt":AT}}}
+        p=candidate_public(r)
+        self.assertEqual(p["filterEvidence"],{"tags":["drama","fantasy"],"definitionSize":"medium"})
+        self.assertIn("shy",p["fieldThemes"]["personality"])
+        self.assertNotIn("shy and loyal",str(p))
+        c=ExpandedCatalog([],AT);c.add(ID,{"status":"public","recommendationPublic":p})
+        m,shards=c.build()
+        for facet in ("greeting-theme:childhood-friends","scenario-theme:arranged-marriage","personality-theme:loyal","title-topic:"+sha256(b"crimson detective").hexdigest()[:16]):
+            self.assertEqual(shards[bucket(facet)]["facets"][facet]["pools"]["relevant"],[[ID,None]])
+            self.assertEqual(shards[bucket(facet)]["filterMeta"][ID],[["drama","fantasy"],"medium"])
+        self.assertEqual(m["contentMatching"]["filterEvidenceRows"],1)
+        self.assertNotIn(sha256(b"the").hexdigest()[:16],p["titleTopicHashes"])
+        doc["definition_visible"]=False;doc.pop("tags");doc.pop("definition_size_category")
+        p=candidate_public(r)
+        self.assertNotIn("personality",p["fieldThemes"]);self.assertNotIn("scenario",p["fieldThemes"])
+        self.assertEqual(p["filterEvidence"],{"tags":None,"definitionSize":None})

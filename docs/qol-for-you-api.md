@@ -280,3 +280,76 @@ does not itself schedule bot-object writes. Existing records with dates only
 in unattributed merged lastKnown remain unavailable. Public Lorebook
 catalogs additionally publish field-attributed native dates on ordinary
 catalog refreshes; older summaries retain catalog-level provenance.
+
+### Content matching (additive v1)
+
+Bulk metadata still accepts up to 20 UUIDs. Check the live manifest for
+`contentMatching.version: 1`. Each found chatbot can have
+`classification.contentMatching` containing:
+
+- `fields.name/title/description/greeting/scenario/personality`: independent
+  lexical theme IDs, evidence state, native field, source, observedAt and
+  confidence. Personality may use the public native persona field when the
+  personality field is absent. Scenario and personality are classified only when
+  `definition_visible === true`. Empty or missing text is unavailable.
+- `titleKeywords` and `titlePhrases`: up to 48 distinct one-to-three-word
+  lexical signals combined, stripped of generic words, URLs, template placeholders
+  and email-like strings. These are candidates, not a semantic interpretation.
+  No greeting, scenario or personality text is returned.
+- `definitionVisible`, `definitionSizeCategory`, `tokenCount`: dated native
+  observations, never inferred from text length. Existing native size categories
+  are small, medium, large, very-large and very_large. Do not infer a size from
+  tokens; missing, invalid or unknown values are null. Token count is a
+  nonnegative safe integer reported by the native snapshot, not independently
+  retokenized.
+- `imageGeneration`: metadata only, `rankingSignal: false`. An explicit
+  public boolean `image_generation_enabled` is accepted if present; native
+  availability/name has not been independently verified and otherwise the
+  observation is missing. Never infer this from images, tags or descriptions.
+
+The rules are published at `/data/qol-content-rules.json`. Phrase extraction
+is bounded to the first 400 characters and 48 tokens per field. Curated themes
+and existing fandom aliases inspect up to 16,000 characters of visible fields.
+No unsegmented CJK keyword inference; existing curated multilingual fandom
+aliases and language facets remain available. Theme matches are lexical, may
+include negated or incidental mentions, and must not be treated as confirmed
+creator classifications.
+
+When the live **expandedIndex.contentMatching.version** is 1, the expanded
+candidate endpoint supports independent `name-theme`, `title-theme`,
+`description-theme`, `greeting-theme`, `scenario-theme`, `personality-theme`
+and `title-topic` facets. Use the manifest's `fieldThemes` vocabulary for
+theme keys and exact normalized title words/phrases for title-topic. Existing
+`topic`, `fandom`, tag and date pools remain available. Query lexical topics
+one at a time; combine/deduplicate native UUIDs locally. Topic and title-topic
+selection is bounded (8,192 and 2,048 terms respectively), not an exhaustive
+search engine. Common retained lexical terms matching over 20% of eligible
+projected rows and at least 100 rows are suppressed at publication; per-bot
+title terms are stop-word filtered but do not establish corpus rarity.
+
+Example:
+
+```text
+GET /api/archive/recommendations/v1/expanded-candidates?kind=personality-theme&key=loyal&includeTags=Fantasy,Drama&excludeTags=Horror&definitionSizes=medium,large&limit=20
+```
+
+Optional comma-separated `includeTags` (all-of), `excludeTags` (none-of),
+`definitionSizes` (any-of). Values are case-insensitive and normalized;
+use the published filter vocabulary, at most 12 tags per list and 5 sizes.
+Unknown values, duplicates and overlapping included/excluded tags return
+400 `invalid_filter`. An older published manifest without these filters
+returns 400 `unsupported_filter`. Missing tag evidence rejects either tag
+filter; missing size rejects a size filter. Unknown is not proof that a tag
+is absent. Filters run before offset/limit against the bounded sample (or
+creator index), with no extra per-candidate record fetches. `matchedIndexed`
+is the unfiltered facet count; `poolSize` is the filtered bounded pool size.
+Retain exactly the same facet, pool, filters, date range and snapshot on
+subsequent pages. Deduplicate UUIDs across facets. Continue using private
+ranking and preferences locally.
+
+Projection version 4 is built gradually by the existing quota-guarded
+backfill, capped at 10,000 stored public records per run; no extra native
+scans. Old projection rows have unknown new filter evidence. Check manifest
+coverage and `contentMatching.filterEvidenceRows`; an empty filtered result
+does not mean no matching chatbot exists. The same shard byte ceilings,
+cache TTLs, request limits and timestamp semantics remain unchanged.

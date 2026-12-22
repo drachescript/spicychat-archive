@@ -11,12 +11,14 @@ from collection_recommendations import OFFICIAL, terms, norm
 from public_metadata_enrichment import iso, SOURCES, native_iso
 from language_evidence import NAMES, evidence
 from entity_timestamps import detected_change
+from qol_content import content_projection,FIELDS,THEMES as CONTENT_THEMES,RULE as CONTENT_RULE,STOP as CONTENT_STOP
 
 CONTRACT="archive-expanded-candidates-v1"
 PREFIX="indexes/recommendations/expanded/v1"
 SHARDS=64
 MAX_BYTES=4*1024*1024
 TOPIC_LIMIT=8192
+STOP_HASHES={sha256(v.encode()).hexdigest()[:16] for v in CONTENT_STOP|{"image generation","image generator"}}
 TOPIC_HASH=re.compile(r"[0-9a-f]{16}(?:[0-9a-f]{48})?")
 UUID=re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 FANDOMS={
@@ -138,7 +140,8 @@ def enrich(record,doc,at,projection,books=None):
     desc=terms(doc.get("description"))
     extra=set().union(*(terms(doc.get(k)) for k in fields if k not in ("name","title","description")))
     projection["discoveryKeywords"]=sorted(desc,key=lambda t:(len(t.split()),t))[:96]
-    projection["projectionVersion"]=3
+    projection["projectionVersion"]=4
+    projection.update(content_projection(doc))
     projection["contentKeywordHashes"]=[sha256(t.encode()).hexdigest()[:16] for t in sorted(extra-desc,key=lambda t:(len(t.split()),t))[:32]]
     attachment=attachment_evidence(doc,at,books or {})
     if attachment:projection["attachmentEvidence"]=attachment
@@ -152,22 +155,26 @@ class ExpandedCatalog:
         self.keyword_hashes={digest:k for k in self.keywords for digest in (sha256(k.encode()).hexdigest(),sha256(k.encode()).hexdigest()[:16])}
         if len(self.keywords)>800:raise ValueError("too many keywords")
         self.at=at;self.seed=at[:10];self.evidence_counts=Counter();self.seen=set()
-        self.topic_heap=[];self.topic_keys=set();self.topic_overflow=False
+        self.topic_heap=defaultdict(list);self.topic_keys=set();self.topic_overflow=False
+        self.filter_rows=0
         self.indexed=self.eligible=0;self.counts=Counter();self.heaps=defaultdict(lambda:defaultdict(list))
         self.facet_keys={"all:all"}|{"tag:"+k for k in OFFICIAL}|{"theme:"+k for k in __import__("recommendation_candidates").THEMES}|{"keyword:"+k for k in self.keywords}|{"fandom:"+k for k in FANDOMS}|{"language:"+k for k in NAMES}|{"tag-pair:"+a+"+"+b for a,b in combinations(sorted(PAIR_TAGS),2)}
-    def topic(self,digest):
+        self.facet_keys.update(f"{field}-theme:{theme}" for field in FIELDS for theme in CONTENT_THEMES)
+    def topic(self,digest,kind="topic"):
         # Select a deterministic bounded set of exact lexical hashes, independent
         # of creator order and popularity. Threshold only decreases; a final
         # retained term has been sampled from its first occurrence.
-        key="topic:"+digest
+        key=kind+":"+digest
+        heap=self.topic_heap[kind]
+        cap=TOPIC_LIMIT if kind=="topic" else 2048
         if key in self.topic_keys:return key
         score=int(digest,16)
-        if len(self.topic_heap)>=TOPIC_LIMIT:
+        if len(heap)>=cap:
             self.topic_overflow=True
-            if score>=-self.topic_heap[0][0]:return None
-            _,old=heapq.heappop(self.topic_heap)
+            if score>=-heap[0][0]:return None
+            _,old=heapq.heappop(heap)
             self.topic_keys.remove(old);self.heaps.pop(old,None);self.counts.pop(old,None)
-        heapq.heappush(self.topic_heap,(-score,key));self.topic_keys.add(key)
+        heapq.heappush(heap,(-score,key));self.topic_keys.add(key)
         return key
 
     def add(self,id,meta):
@@ -187,13 +194,25 @@ class ExpandedCatalog:
         for field in ("keywords","discoveryKeywords"):
             vals=p.get(field)
             if isinstance(vals,list):
-                digests.update(sha256(norm(v).encode()).hexdigest()[:16] for v in vals if isinstance(v,str) and v)
+                digests.update(sha256(norm(v).encode()).hexdigest()[:16] for v in vals if isinstance(v,str) and v and norm(v) not in CONTENT_STOP)
         digests.update(h[:16] for h in (p.get("contentKeywordHashes") or []) if isinstance(h,str) and TOPIC_HASH.fullmatch(h))
-        for digest in sorted(digests):
+        digests.update(h for h in p.get("fieldTopicHashes",[]) if isinstance(h,str) and re.fullmatch(r"[0-9a-f]{16}",h))
+        for digest in sorted(digests-STOP_HASHES):
             key=self.topic(digest)
             if key:keys.add(key)
+        for digest in p.get("titleTopicHashes",[]):
+            if isinstance(digest,str) and re.fullmatch(r"[0-9a-f]{16}",digest):
+                key=self.topic(digest,"title-topic")
+                if key:keys.add(key)
+        for field,values in (p.get("fieldThemes") or {}).items():
+            if field in FIELDS and isinstance(values,list):keys.update(f"{field}-theme:{v}" for v in values if isinstance(v,str) and f"{field}-theme:{v}" in self.facet_keys)
+        filter_meta=p.get("filterEvidence")
+        if isinstance(filter_meta,dict):
+            self.filter_rows+=1
+            filter_meta=[filter_meta.get("tags"),filter_meta.get("definitionSize")]
+        else:filter_meta=None
         # A later term in this row may evict an earlier one.
-        keys={k for k in keys if not k.startswith("topic:") or k in self.topic_keys}
+        keys={k for k in keys if not k.startswith(("topic:","title-topic:")) or k in self.topic_keys}
         tags=sorted(set(v for v in p.get("tags",[]) if isinstance(v,str))&PAIR_TAGS) if isinstance(p.get("tags"),list) else []
         keys.update("tag-pair:"+a+"+"+b for a,b in combinations(tags,2))
         rank=int.from_bytes(sha256((self.seed+id).encode()).digest()[:8],"big")
@@ -202,35 +221,50 @@ class ExpandedCatalog:
         messages=p.get("messages")
         for key in keys:
             self.counts[key]+=1
-            self.push(key,"relevant",rank,id,None)
-            if type(messages) is int and messages>=0:self.push(key,"lesser-known",-messages,id,None)
+            self.push(key,"relevant",rank,id,None,filter_meta)
+            if type(messages) is int and messages>=0:self.push(key,"lesser-known",-messages,id,None,filter_meta)
             for pool,date in dates.items():
                 if date:
                     score=datetime.fromisoformat(date).timestamp()
-                    self.push(key,pool,-score if pool=="older" else score,id,date)
-    def push(self,key,pool,rank,id,date):
+                    self.push(key,pool,-score if pool=="older" else score,id,date,filter_meta)
+    def push(self,key,pool,rank,id,date,filter_meta):
         cap=600 if key.startswith(("all:","fandom:","tag:","theme:")) and pool=="relevant" else 300 if pool=="relevant" or key.startswith(("all:","fandom:")) else 150
-        if key.startswith("topic:"):cap=100 if pool=="relevant" else 20
-        heap=self.heaps[key][pool];item=(rank,id,date)
+        if key.startswith(("topic:","title-topic:")):cap=100 if pool=="relevant" else 20
+        heap=self.heaps[key][pool];item=(rank,id,date,filter_meta)
         if len(heap)<cap:heapq.heappush(heap,item)
         elif item>heap[0]:heapq.heapreplace(heap,item)
     def build(self):
         shards={f"{i:02x}":{} for i in range(SHARDS)}
+        meta={}
+        suppressed_common=0
         for key in sorted(self.facet_keys|self.topic_keys):
             if not self.counts[key]:continue
-            shards[bucket(key)][key]={"matchedIndexed":self.counts[key],"pools":{pool:[[i,d] for _,i,d in sorted(self.heaps[key][pool],reverse=True)] for pool in POOLS}}
+            if key.startswith(("topic:","title-topic:")) and self.counts[key]>=100 and self.counts[key]*5>self.eligible:
+                suppressed_common+=1;continue
+            pools={}
+            for pool in POOLS:
+                pools[pool]=[]
+                for _,i,d,f in sorted(self.heaps[key][pool],reverse=True):
+                    pools[pool].append([i,d])
+                    if f is not None:meta[i]=f
+            shards[bucket(key)][key]={"matchedIndexed":self.counts[key],"pools":pools}
         payloads={b:{"contract":CONTRACT,"schemaVersion":1,"snapshot":self.at,"facets":entries} for b,entries in shards.items()}
-        sizes=[len(json.dumps(p,separators=(",",":")).encode()) for p in payloads.values()]
+        def measure():
+            for payload in payloads.values():
+                ids={i for entry in payload["facets"].values() for rows in entry["pools"].values() for i,_ in rows}
+                payload["filterMeta"]={i:meta[i] for i in sorted(ids) if i in meta}
+            return [len(json.dumps(p,separators=(",",":")).encode()) for p in payloads.values()]
+        sizes=measure()
         while max(sizes)>MAX_BYTES or sum(sizes)>64*1024*1024:
             trimmed=False
             for payload in payloads.values():
                 for key,entry in payload["facets"].items():
-                    floor=5 if key.startswith("topic:") else 50
+                    floor=5 if key.startswith(("topic:","title-topic:")) else 50
                     for pool,rows in entry["pools"].items():
                         if len(rows)>floor:entry["pools"][pool]=rows[:max(floor,len(rows)//2)];trimmed=True
             if not trimmed:raise ValueError("expanded shard exceeds size limit")
-            sizes=[len(json.dumps(p,separators=(",",":")).encode()) for p in payloads.values()]
-        return {"contract":CONTRACT,"schemaVersion":1,"snapshot":self.at,"generatedAt":self.at,"shards":SHARDS,"poolLimit":600,"coverage":{"indexedRows":self.indexed,"eligiblePublicRows":self.eligible,"incremental":True,"dateEvidenceRows":dict(self.evidence_counts),"completeCatalog":self.indexed==self.eligible,"attachmentSemantics":"complete only for explicit none; lower bounds historical and partial"},"kinds":["all","tag","tag-pair","keyword","theme","fandom","language","creator","topic"],"topic":{"normalization":"NFKC lowercase whitespace","match":"bounded-exact-lexical-hash","selectedTerms":len(self.topic_keys),"termLimit":TOPIC_LIMIT,"selectionTruncated":self.topic_overflow,"relevantLimit":100,"otherPoolLimit":20},"pools":POOLS,"datePools":DATE_POOLS,"fandoms":FANDOMS,"pairTags":sorted(PAIR_TAGS)},payloads
+            sizes=measure()
+        return {"contract":CONTRACT,"schemaVersion":1,"snapshot":self.at,"generatedAt":self.at,"shards":SHARDS,"poolLimit":600,"coverage":{"indexedRows":self.indexed,"eligiblePublicRows":self.eligible,"incremental":True,"dateEvidenceRows":dict(self.evidence_counts),"completeCatalog":self.indexed==self.eligible,"attachmentSemantics":"complete only for explicit none; lower bounds historical and partial"},"kinds":["all","tag","tag-pair","keyword","theme","fandom","language","creator","topic","title-topic",*[f+"-theme" for f in FIELDS]],"contentMatching":{"version":1,"filterEvidenceRows":self.filter_rows,"filters":{"includeTags":"all-of","excludeTags":"none-of","definitionSizes":"any-of","maxTagsPerList":12,"tagVocabulary":sorted(OFFICIAL),"maxDefinitionSizes":5,"definitionSizesAvailable":CONTENT_RULE["definitionSizes"]},"fieldThemes":sorted(CONTENT_THEMES),"commonTermsSuppressed":suppressed_common,"commonTermThreshold":0.2,"titleTopicLimit":2048},"topic":{"normalization":"NFKC lowercase whitespace","match":"bounded-exact-lexical-hash","selectedTerms":sum(k.startswith("topic:") for k in self.topic_keys),"termLimit":TOPIC_LIMIT,"selectionTruncated":self.topic_overflow,"relevantLimit":100,"otherPoolLimit":20},"pools":POOLS,"datePools":DATE_POOLS,"fandoms":FANDOMS,"pairTags":sorted(PAIR_TAGS)},payloads
 
 def publish(store,catalog):
     if not catalog.eligible:return False

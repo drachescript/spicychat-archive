@@ -97,7 +97,14 @@
     "fandom",
     "language",
     "creator",
-    "topic"
+    "topic",
+    "title-topic",
+    "name-theme",
+    "title-theme",
+    "description-theme",
+    "greeting-theme",
+    "scenario-theme",
+    "personality-theme"
   ],
   "expandedCandidatePools": [
     "relevant",
@@ -129,5 +136,36 @@
     ],
     "partial": "complete=false; retry only transient rows or attachment lookups; unknown evidence is not deletion"
   },
-  "examples": "https://github.com/drachescript/spicychat-archive/blob/main/data/qol-for-you-examples.json"
+  "examples": "https://github.com/drachescript/spicychat-archive/blob/main/data/qol-for-you-examples.json",
+  "contentMatching": {
+    "version": 1,
+    "metadataPath": "results[].classification.contentMatching",
+    "metadataFields": [
+      "name",
+      "title",
+      "description",
+      "greeting",
+      "scenario",
+      "personality"
+    ],
+    "classification": "lexical-candidate",
+    "rules": "https://spicychatarchive.drache.uk/data/qol-content-rules.json",
+    "imageGenerationRanking": false,
+    "filters": "manifest-expandedIndex.contentMatching",
+    "filterParams": {
+      "includeTags": "comma-separated all-of, max 12",
+      "excludeTags": "comma-separated none-of, max 12",
+      "definitionSizes": "comma-separated any-of, max 5"
+    },
+    "filterMissingEvidence": "reject matching row; unknown is not negative evidence",
+    "titleTopic": "exact normalized lexical phrase; bounded index",
+    "commonTermSuppression": "topic/title-topic terms >20% of eligible projected records with at least 100 matches",
+    "nativeDefinitionFields": [
+      "definition_visible",
+      "definition_size_category",
+      "token_count"
+    ],
+    "imageGenerationNativeField": "image_generation_enabled (only observed explicit boolean; native availability unverified)",
+    "pagination": "same snapshot, facet, pool, filters and date range on all pages"
+  }
 }

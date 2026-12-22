@@ -93,13 +93,30 @@ pass publishes it. The standalone data copy is not a live API.
 ### GET /timestamps?ids=UUID,UUID&type=chatbot
 
 One to 20 canonical public UUIDs; type defaults to chatbot and also accepts
-lorebook, rulebook, groupChat and persona (last two return unsupported-type).
+lorebook, rulebook, groupChat and persona (Persona returns unsupported-type).
+Group timestamps use only an existing archived record with an explicitly
+public, typed `META` snapshot. The ordinary crawler excludes META, so
+`timestampCapabilities.groupCatalogIndexed=false`; expect no-public-evidence
+for most groups and use native/local fallback. No native group request,
+private group membership, group contents or Persona data are collected.
+Reference-v1 group behavior remains unsupported.
 No personal lists or other parameters. Bulk metadata found rows add a
 `timestamps` object; the timestamp route reuses the same per-ID cached
 projection for chatbots and returns only timestamp evidence. It reads no
 native API. Shared limits: two in flight, 30 uncached reference reads/minute
-per isolate; an attachment catalog read counts against the same budget.
+per isolate; an attachment catalog read counts once against the same budget.
 No additional per-attachment reads; public catalog cached for 15 minutes.
+Concurrent lookups share the same in-flight request; a failed catalog read
+backs off for 60 seconds. `attachments.lookupState` explicitly identifies
+unresolved, resolved-public-catalog, temporarily-unavailable, rate-limited,
+not-required or not-collected. Transient failures make the bulk response
+`complete:false`, with a short per-ID cache rather than six hours.
+Use `If-None-Match` with a previous successful response's weak ETag on the
+same exact URL to get HTTP 304 when the semantic results are unchanged.
+Bulk responses with transient failures are no-store and have no ETag.
+Successful responses use a five-minute client cache; per-ID positive
+projections cache for six hours and negatives for five minutes. This is
+conditional refresh, not an exhaustive incremental event stream.
 The historical reference endpoint remains unchanged.
 
 Each field is an observation: `value` (ISO UTC or null), `state`
@@ -109,7 +126,7 @@ has contract `archive-entity-timestamps-v1`, schemaVersion 1, resource,
 currentVerified unknown, and:
 
 * nativeCreatedAt, nativePublishedAt, nativeUpdatedAt: native-source dates
-  only; no first-seen fallback, conflicting aliases unavailable. General native
+  only; ISO timestamps or native integer Unix milliseconds (2000–2099). Seconds, numeric strings and invalid dates are not guessed. No first-seen fallback; conflicting aliases unavailable. General native
   updates may be caused by message counts and MUST NOT be labeled creator edits.
 * archiveFirstObservedAt, archiveLastObservedAt, archiveLastScannedAt:
   trusted public observation dates; scanned means last explicit Character API
@@ -154,17 +171,25 @@ Example (shortened; values illustrative):
 ### GET /expanded-candidates
 
 Same base and generic public query contract. Kinds: all, tag, tag-pair,
-keyword, theme, fandom, language, creator (exact normalized username; existing
+keyword, theme, fandom, language, topic, creator (exact normalized username; existing
 /candidates also remains supported). Keys: all: all; tag exact normalized official tag; tag-pair
 two supported official tags joined by URL-encoded plus, sorted by server;
 keyword exact vocabulary term recognized from name/title/description or bounded
 public greeting and explicitly visible definition text;
-theme controlled classification ID; fandom exact slug advertised in
+topic exact bounded lexical phrase (NFKC, lowercase, collapse whitespace)
+from public name/title/description or visible content, matched via a
+64-bit SHA-256 prefix; no raw content or arbitrary query is sent upstream.
+Topic facets select up to 8,192 unique term hashes independently of
+popularity/creator order and contain up to 100 relevant and 20 other
+candidates per pool (may be reduced by storage caps). Missing topic facet
+means not indexed in this bounded sample, not no matching bot. No automatic
+broadening. Lexical matches are not semantic verification; use native fallback
+for unsupported names, spellings, negations, or scripts.
+Theme controlled classification ID; fandom exact slug advertised in
 expandedIndex.fandoms; language ISO code in shared palette. Fandom evidence is
 explicit lexical alias matching, NOT verified franchise membership. No
-automatic broadening of strict fandom requests. The initial alias catalogue
-is intentionally bounded (54 franchises); native search remains necessary
-for arbitrary character names, niche fandoms, and unsupported script terms.
+automatic broadening of strict fandom requests. The alias catalogue is intentionally bounded (54 franchises); topic discovery
+expands beyond it, while native search remains necessary for uncovered terms.
 Alternative spellings, related keywords and correlations remain available
 through the existing vocabulary; resolve them locally, not by sending a
 private profile. Language evidence is inferred/reported, not verified fluency.
@@ -235,3 +260,23 @@ records have trustworthy public-source snapshots; records lacking such
 evidence remain ineligible. Current live manifest coverage is authoritative.
 A complete pass at the initial cap and daily cadence can take months;
 ordinary scans upgrade rows independently.
+
+### Integration verification (December 22)
+
+The machine-readable static descriptor is [qol-for-you-contract.json](../data/qol-for-you-contract.json).
+Synthetic response fixtures are [qol-for-you-examples.json](../data/qol-for-you-examples.json).
+Consult the live manifest first, especially `expandedIndex.kinds`, `pools`,
+`coverage.dateEvidenceRows`, and `timestampCapabilities`. A published pool
+can legitimately contain zero date-attributed rows. The new native-date
+parser revisits old projection versions using the existing guarded 10,000
+record checkpoint migration; no data is inferred from scan dates. Only public
+records with source evidence qualify. Archive mirrors remain separate,
+copy-only and not a live timestamp service.
+
+Native source dates are preserved across partial later snapshots with their
+original observation time. The normal scan saves these compact date
+observations only when a record would otherwise be written; the date capture
+does not itself schedule bot-object writes. Existing records with dates only
+in unattributed merged lastKnown remain unavailable. Public Lorebook
+catalogs additionally publish field-attributed native dates on ordinary
+catalog refreshes; older summaries retain catalog-level provenance.

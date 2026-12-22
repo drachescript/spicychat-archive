@@ -58,3 +58,36 @@ class ExpandedTests(unittest.TestCase):
         before={"visibility":"public","lorebooks":[{"id":book,"num_messages":1}]}
         after={"visibility":"public","lorebooks":[{"id":book,"num_messages":100}]}
         self.assertFalse(note_change(record,before,after,"character-api",AT))
+
+    def test_native_milliseconds_and_source_date_selection(self):
+        doc={"name":"Ichigo Kurosaki","createdAt":1767225600000,"updatedAt":1767225600000}
+        record={"id":ID,"status":{"current":"public"},"availabilityHistory":[{"status":"public","source":"typesense","from":OLD}],
+          "current":{"typesense":doc,"character-api":{"visibility":"public","name":"Ichigo Kurosaki"}},"sources":{"typesense":{"lastSeenAt":OLD},"character-api":{"lastSeenAt":AT}}}
+        p=candidate_public(record)
+        self.assertEqual(p["createdAt"],"2026-01-01T00:00:00Z")
+        self.assertEqual(p["nativeUpdatedAt"],"2026-01-01T00:00:00Z")
+        self.assertNotIn("publishedAt",p)
+        from hashlib import sha256
+        c=ExpandedCatalog([],AT);c.add(ID,{"status":"public","recommendationPublic":p})
+        m,shards=c.build()
+        facet="topic:"+sha256(b"ichigo kurosaki").hexdigest()[:16]
+        self.assertEqual(shards[bucket(facet)]["facets"][facet]["pools"]["recently-created"],[[ID,"2026-01-01T00:00:00Z"]])
+        self.assertIn("topic",m["kinds"])
+    def test_explicit_text_clear_is_content_change_but_missing_is_not(self):
+        r={"id":ID,"sources":{"character-api":{"lastSeenAt":OLD}}}
+        before={"visibility":"public","greeting":"Hello"}
+        self.assertFalse(note_change(r,before,{"visibility":"public"},"character-api",AT))
+        self.assertTrue(note_change(r,before,{"visibility":"public","greeting":""},"character-api",AT))
+        self.assertEqual(r["publicContentChange"]["fields"],["greeting"])
+
+    def test_source_date_evidence_survives_partial_replacement(self):
+        from entity_timestamps import capture_native_dates
+        doc={"name":"A","createdAt":1767225600000}
+        r={"id":ID,"status":{"current":"public"},"availabilityHistory":[{"status":"public","source":"typesense","from":OLD}],
+           "current":{"typesense":{"name":"A"}},"sources":{"typesense":{"lastSeenAt":OLD}}}
+        capture_native_dates(r,doc,{"name":"A"},"typesense",AT)
+        r["sources"]["typesense"]["lastSeenAt"]=AT
+        self.assertEqual(candidate_public(r)["createdAt"],"2026-01-01T00:00:00Z")
+        self.assertEqual(r["publicNativeDates"]["createdAt"]["observedAt"],OLD)
+        capture_native_dates(r,{"name":"A"},{"name":"A","createdAt":1,"created_at":1767225600000},"typesense","2026-12-22T00:00:00Z")
+        self.assertNotIn("createdAt",candidate_public(r))

@@ -7,7 +7,7 @@ import json
 import re
 from archive_takedowns import suppressed
 from collection_recommendations import OFFICIAL, terms, norm
-from public_metadata_enrichment import RULES, classify, snapshot_rows, iso
+from public_metadata_enrichment import RULES, classify, snapshot_rows, iso, native_date
 
 CONTRACT = "archive-recommendations-v1"
 PREFIX = "indexes/recommendations/v1"
@@ -43,10 +43,11 @@ def candidate_public(record,books=None):
     result = {"schemaVersion": 1, "observedAt": at, "source": source,
               "creator": creator, "tags": sorted({norm(t) for t in fields["tags"]}&OFFICIAL.keys()),
               "keywords": words, "themes": sorted(categories)}
-    for field, keys in (("createdAt",("createdAt","created_at")),("publishedAt",("publishedAt","published_at"))):
-        dates = {iso(doc.get(k)) for k in keys if doc.get(k) is not None}
-        if len(dates) == 1 and None not in dates:
-            result[field] = dates.pop()
+    # Choose each native date from its freshest attributable observation,
+    # matching the timestamp API rather than requiring every field in one row.
+    for field,keys in (("createdAt",("createdAt","created_at")),("publishedAt",("publishedAt","published_at")),("nativeUpdatedAt",("updatedAt","updated_at"))):
+        date=native_date(rows,keys,record)
+        if date:result[field]=date
     if type(doc.get("num_messages")) is int and doc["num_messages"] >= 0:
         result["messages"] = doc["num_messages"]
     from expanded_candidates import enrich

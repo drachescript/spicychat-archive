@@ -30,7 +30,7 @@ from urllib.parse import urlparse
 import requests
 from archive_takedowns import suppressed
 from research_metadata import preserve_disappearing_fields
-from entity_timestamps import note_change
+from entity_timestamps import note_change, capture_native_dates
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config.json"
@@ -242,6 +242,7 @@ def observe_bot(record: dict[str, Any] | None, incoming: dict[str, Any], *, sour
 
     changed = created
     previous_current = record.get("current", {}).get(source, {}) if isinstance(record.get("current"), dict) else {}
+    capture_native_dates(record, previous_current, incoming, source, at)
     if note_change(record, previous_current, incoming, source, at):
         changed = True
     prev_flat = flatten(previous_current)

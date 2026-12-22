@@ -256,7 +256,7 @@ def configure_cloud(config: dict[str, Any], store: R2ArchiveStore):
             # because counters moved. Ranking snapshots below preserve compact
             # listing metrics; each bot keeps its initial/enriched metrics.
             if existing is not None and source.startswith("typesense:"):
-                observed_doc = {k: v for k, v in doc.items() if k not in legacy.VOLATILE_FIELDS}
+                observed_doc = {k: v for k, v in doc.items() if k not in legacy.VOLATILE_FIELDS or k in {"createdAt","created_at","publishedAt","published_at"}}
 
             record, changed = legacy.observe_bot(existing, observed_doc, source=observe_source, at=at)
             # Preserve which public surface observed it without duplicating the raw

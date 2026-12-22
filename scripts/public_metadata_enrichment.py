@@ -12,6 +12,31 @@ def iso(v):
     if not isinstance(v,str) or not re.fullmatch(r"\d{4}-\d\d-\d\dT.+(?:Z|[+-]\d\d:\d\d)",v):return None
     try:return datetime.fromisoformat(v.replace("Z","+00:00")).astimezone(timezone.utc).isoformat().replace("+00:00","Z")
     except (ValueError,OverflowError):return None
+def native_iso(v):
+    """Native date fields may be ISO or documented Unix milliseconds.
+    Do not interpret seconds, numeric strings, or archive observation fields.
+    """
+    if type(v) is int and 946684800000 <= v < 4102444800000:
+        return datetime.fromtimestamp(v//1000,timezone.utc).replace(microsecond=(v%1000)*1000).isoformat().replace("+00:00","Z")
+    return iso(v)
+
+NATIVE_DATE_ALIASES={"createdAt":("createdAt","created_at"),"publishedAt":("publishedAt","published_at"),"nativeUpdatedAt":("updatedAt","updated_at")}
+def native_date(rows,keys,record=None):
+
+    picks=[]
+    for at,source,doc in rows:
+        values=[native_iso(doc[k]) for k in keys if doc.get(k) is not None]
+        if values:picks.append((at,values[0] if values[0] and all(v==values[0] for v in values) else None))
+    if record:
+        field=next((k for k,v in NATIVE_DATE_ALIASES.items() if v==keys),None)
+        e=(record.get("publicNativeDates") or {}).get(field)
+        if isinstance(e,dict) and e.get("source") in SOURCES and iso(e.get("observedAt")) and e.get("nativeField") in keys and e.get("entityType","chatbot")=="chatbot":
+            picks.append((iso(e["observedAt"]),native_iso(e.get("value"))))
+    picks.sort(key=lambda x:datetime.fromisoformat(x[0]),reverse=True)
+    if not picks or not picks[0][1] or any(at==picks[0][0] and value!=picks[0][1] for at,value in picks):
+        return None
+    return picks[0][1]
+
 def value(field,v):
     if field=="tags":
         return v if isinstance(v,list) and len(v)<=80 and all(isinstance(x,str) and len(x)<=120 for x in v) else None

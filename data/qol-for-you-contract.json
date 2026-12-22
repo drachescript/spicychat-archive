@@ -24,7 +24,10 @@
     "manifest": 300,
     "candidates": 3600,
     "metadataPositive": 21600,
-    "metadataNegative": 300
+    "metadataNegative": 300,
+    "bulkConditional": 300,
+    "attachmentCatalog": 900,
+    "attachmentFailureBackoff": 60
   },
   "candidateKinds": [
     "all",
@@ -41,12 +44,90 @@
   "nativeAvailabilityVerificationRequired": true,
   "ratingScale": "unverified",
   "privacy": "Generic public queries only. No private conversations, reviews, favorites, identifiable preference profiles or private IDs. Personalization stays local.",
-  "availability": "Static description, not a deployment or publication health check. Consult live manifest.",
+  "availability": "Static implemented contract, not a deployment or publication health check. Live manifest expandedIndex.kinds and pools, timestampCapabilities, coverage and snapshot are authoritative.",
   "timestampContract": "archive-entity-timestamps-v1",
   "expandedContract": "archive-expanded-candidates-v1",
   "expandedLimits": {
     "pageSize": 50,
     "poolSize": 600,
-    "dateFilters": "half-open-sample-only"
-  }
+    "dateFilters": "half-open-sample-only",
+    "topicTermLimit": 8192,
+    "topicRelevantLimit": 100,
+    "topicOtherPoolLimit": 20,
+    "snapshotRequiredAfterFirstPage": true
+  },
+  "timestampCapabilities": {
+    "types": {
+      "chatbot": "archived-public",
+      "lorebook": "public-catalog",
+      "rulebook": "public-catalog",
+      "groupChat": "archived-explicit-public-META-only",
+      "persona": "unsupported"
+    },
+    "groupCatalogIndexed": false,
+    "attachmentLimit": 32,
+    "nativeDateEncoding": [
+      "ISO-8601",
+      "unix-milliseconds"
+    ],
+    "conditionalRefresh": "ETag",
+    "attachmentLookup": "shared-public-catalog"
+  },
+  "timestampFields": [
+    "nativeCreatedAt",
+    "nativePublishedAt",
+    "nativeUpdatedAt",
+    "archiveFirstObservedAt",
+    "archiveLastObservedAt",
+    "archiveLastScannedAt",
+    "archiveLastContentChangeAt",
+    "latestAttachedLorebookUpdateAt",
+    "latestAttachedLorebookContentChangeAt",
+    "effectiveUpdatedAt",
+    "effectiveUpdatedAtLowerBound",
+    "effectiveContentChangeAt",
+    "effectiveContentChangeAtLowerBound"
+  ],
+  "expandedCandidateKinds": [
+    "all",
+    "tag",
+    "tag-pair",
+    "keyword",
+    "theme",
+    "fandom",
+    "language",
+    "creator",
+    "topic"
+  ],
+  "expandedCandidatePools": [
+    "relevant",
+    "lesser-known",
+    "recent",
+    "recently-created",
+    "recently-published",
+    "recently-updated",
+    "recently-effective-updated",
+    "recently-changed",
+    "recently-effective-changed",
+    "recently-effective-updated-lower-bound",
+    "recently-effective-changed-lower-bound",
+    "older",
+    "refreshed"
+  ],
+  "rejections": {
+    "400": "invalid input or pool/kind unsupported by published manifest",
+    "409": "snapshot changed; restart at offset zero",
+    "429": "retry after 60 seconds",
+    "503": "index or source temporarily unavailable",
+    "perId": [
+      "found",
+      "no-public-evidence",
+      "suppressed",
+      "unsupported-type",
+      "rate-limited",
+      "temporarily-unavailable"
+    ],
+    "partial": "complete=false; retry only transient rows or attachment lookups; unknown evidence is not deletion"
+  },
+  "examples": "https://github.com/drachescript/spicychat-archive/blob/main/data/qol-for-you-examples.json"
 }

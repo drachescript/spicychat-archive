@@ -353,3 +353,18 @@ scans. Old projection rows have unknown new filter evidence. Check manifest
 coverage and `contentMatching.filterEvidenceRows`; an empty filtered result
 does not mean no matching chatbot exists. The same shard byte ceilings,
 cache TTLs, request limits and timestamp semantics remain unchanged.
+
+### Aggregate dashboard
+
+`https://spicychatarchive.drache.uk/qol-foryou/` presents compact public
+statistics at `/data/qol-foryou-stats.json` (contract
+`archive-qol-foryou-stats-v1`). Generated only after expanded candidate
+publication succeeds, during the existing pass; no additional R2 reads,
+writes, or native requests are made to collect these statistics. The
+dashboard reads the GitHub Pages JSON only. Counts are historical public
+projections, not current live bot counts. Unknown fields include old
+projections; explicitly hidden and unavailable fields are counted separately
+when that evidence exists. Pool eligibility and returned bounded pool sizes
+are distinct. Daily snapshots cover up to 90 days. A skipped or failed
+publication retains the last successful snapshot. Mirror publication and
+API health are separate live resources, linked but not polled by the page.

@@ -156,7 +156,7 @@ class ExpandedCatalog:
         if len(self.keywords)>800:raise ValueError("too many keywords")
         self.at=at;self.seed=at[:10];self.evidence_counts=Counter();self.seen=set()
         self.topic_heap=defaultdict(list);self.topic_keys=set();self.topic_overflow=False
-        self.filter_rows=0
+        self.filter_rows=0;self.dashboard_counts=Counter()
         self.indexed=self.eligible=0;self.counts=Counter();self.heaps=defaultdict(lambda:defaultdict(list))
         self.facet_keys={"all:all"}|{"tag:"+k for k in OFFICIAL}|{"theme:"+k for k in __import__("recommendation_candidates").THEMES}|{"keyword:"+k for k in self.keywords}|{"fandom:"+k for k in FANDOMS}|{"language:"+k for k in NAMES}|{"tag-pair:"+a+"+"+b for a,b in combinations(sorted(PAIR_TAGS),2)}
         self.facet_keys.update(f"{field}-theme:{theme}" for field in FIELDS for theme in CONTENT_THEMES)
@@ -185,6 +185,19 @@ class ExpandedCatalog:
         if id in self.seen:return
         self.seen.add(id)
         self.eligible+=1
+        themes=p.get("fieldThemes") or {}
+        states=p.get("fieldStates") or {}
+        for field in FIELDS:
+            if field in themes:
+                self.dashboard_counts["observed:"+field]+=1
+                if themes[field]:self.dashboard_counts["classified:"+field]+=1
+            elif states.get(field) in ("hidden","unavailable"):
+                self.dashboard_counts[states[field]+":"+field]+=1
+        if p.get("tokenCountObserved") is True:self.dashboard_counts["tokenCount"]+=1
+        if p.get("titleTopicHashes"):self.dashboard_counts["titleKeywords"]+=1
+        if type(p.get("messages")) is int and p["messages"]>=0:self.dashboard_counts["messages"]+=1
+        size=(p.get("filterEvidence") or {}).get("definitionSize")
+        if size in CONTENT_RULE["definitionSizes"]:self.dashboard_counts["size:"+size]+=1
         keys={"all:all"}
         for field,kind in (("tags","tag"),("themes","theme"),("keywords","keyword"),("discoveryKeywords","keyword"),("fandoms","fandom"),("languages","language")):
             vals=p.get(field)
@@ -266,10 +279,13 @@ class ExpandedCatalog:
             sizes=measure()
         return {"contract":CONTRACT,"schemaVersion":1,"snapshot":self.at,"generatedAt":self.at,"shards":SHARDS,"poolLimit":600,"coverage":{"indexedRows":self.indexed,"eligiblePublicRows":self.eligible,"incremental":True,"dateEvidenceRows":dict(self.evidence_counts),"completeCatalog":self.indexed==self.eligible,"attachmentSemantics":"complete only for explicit none; lower bounds historical and partial"},"kinds":["all","tag","tag-pair","keyword","theme","fandom","language","creator","topic","title-topic",*[f+"-theme" for f in FIELDS]],"contentMatching":{"version":1,"filterEvidenceRows":self.filter_rows,"filters":{"includeTags":"all-of","excludeTags":"none-of","definitionSizes":"any-of","maxTagsPerList":12,"tagVocabulary":sorted(OFFICIAL),"maxDefinitionSizes":5,"definitionSizesAvailable":CONTENT_RULE["definitionSizes"]},"fieldThemes":sorted(CONTENT_THEMES),"commonTermsSuppressed":suppressed_common,"commonTermThreshold":0.2,"titleTopicLimit":2048},"topic":{"normalization":"NFKC lowercase whitespace","match":"bounded-exact-lexical-hash","selectedTerms":sum(k.startswith("topic:") for k in self.topic_keys),"termLimit":TOPIC_LIMIT,"selectionTruncated":self.topic_overflow,"relevantLimit":100,"otherPoolLimit":20},"pools":POOLS,"datePools":DATE_POOLS,"fandoms":FANDOMS,"pairTags":sorted(PAIR_TAGS)},payloads
 
-def publish(store,catalog):
+def publish(store,catalog,stats_path=None):
     if not catalog.eligible:return False
     m,shards=catalog.build()
     for b,payload in shards.items():store.put_json(store.key(PREFIX,b+".json"),payload,public=False)
     store.put_json(store.key(PREFIX,"manifest.json"),m,public=False)
     store.flush_usage(force=True)
+    if stats_path:
+        from qol_dashboard import write_snapshot
+        write_snapshot(stats_path,catalog,m,shards)
     return True

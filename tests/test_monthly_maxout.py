@@ -34,3 +34,13 @@ class MonthlyMaxoutTests(unittest.TestCase):
         self.assertEqual(paced_room(self.c,status|{'checkedAt':'2027-01-25T20:00:00Z'},now),0)
         self.assertEqual(paced_room(self.c,status|{'usage':status['usage']|{'classB':5990000}},now),0)
         self.assertEqual(paced_room(self.c,status|{'usage':status['usage']|{'storageBytes':9350000000}},now),0)
+
+    def test_early_cycle_opt_in_expires(self):
+        c=deepcopy(self.c)
+        now=datetime(2026,12,22,6,tzinfo=timezone.utc)
+        self.assertTrue(maxout_extra(c,now))
+        c["storage"]["maintenance_window"]["extra_rolling_enabled"]=False
+        self.assertFalse(maxout_extra(c,now))
+        self.assertTrue(maxout_extra(self.c,datetime(2026,12,27,18,tzinfo=timezone.utc)))
+        self.assertFalse(maxout_extra(self.c,datetime(2026,12,27,19,tzinfo=timezone.utc)))
+        self.assertFalse(maxout_extra(self.c,datetime(2026,12,28,1,tzinfo=timezone.utc)))

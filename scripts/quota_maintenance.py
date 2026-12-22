@@ -36,6 +36,12 @@ def maxout_window(config, now=None):
 def maxout_extra(config, now=None):
     now = now or datetime.now(timezone.utc)
     window = maxout_window(config, now)
+    # One-cycle opt-in to earlier extra slots. The configured expiry and
+    # fresh matching provider counters remain mandatory.
+    if window is None:
+        early=(config.get("storage") or {}).get("maintenance_window")
+        if isinstance(early,dict) and early.get("extra_rolling_enabled") is True:
+            window=early
     try:
         stop = int(window["extra_stop_hours"])
         return 4 <= stop <= 24 and now < stamp(window["until"]) - timedelta(hours=stop)

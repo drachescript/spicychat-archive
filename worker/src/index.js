@@ -1595,9 +1595,9 @@ async function handleArchiveReference(request,env,type,rawId,{recommendations=fa
   if(type==="persona"||(type==="groupChat"&&!timestamps))return refResponse(refBase(type,id,"unsupported-type"),200);
   const cache=globalThis.caches?.default;
   // Separate projection cache key preserves the original reference-v1 exact shape.
-  const key=new Request(new URL(recommendations?"/api/archive/recommendations/v1/internal-metadata-ts2/"+id:timestamps?"/api/archive/timestamp-cache/v2/"+type+"/"+id:"/api/archive/reference-cache/v1/"+type+"/"+id,request.url).href);
+  const key=new Request(new URL(recommendations?"/api/archive/recommendations/v1/internal-metadata-content1/"+id:timestamps?"/api/archive/timestamp-cache/v2/"+type+"/"+id:"/api/archive/reference-cache/v1/"+type+"/"+id,request.url).href);
   if(cache){try{const hit=await cache.match(key);if(hit)return hit;}catch{}}
-  const pendingKey=(recommendations?"recommendation-ts2:":timestamps?"timestamp-v2:":"reference:")+type+":"+id;
+  const pendingKey=(recommendations?"recommendation-content1:":timestamps?"timestamp-v2:":"reference:")+type+":"+id;
   if(REF_PENDING.has(pendingKey))return (await REF_PENDING.get(pendingKey)).clone();
   // Budget actual R2 reads, not cached catalog projections.
   const direct=type==="chatbot"||type==="groupChat";
@@ -1650,11 +1650,55 @@ const REC_KINDS = new Set(["all","tag","keyword","theme","creator"]);
 const REC_VOCAB = "https://data.spicychatarchive.drache.uk/indexes/collection-recommendations.json";
 // Derived from data/public-classification-rules.json; tested for exact parity.
 const REC_RULES = {"rulesVersion":1,"categories":[{"id":"wlw","labels":["WLW","GL","Lesbian","Yuri","Girls Love","Girls' Love","Girl's Love","Girl Love","Women Loving Women"]},{"id":"mlm","labels":["MLM","BL","Gay","Yaoi","Boys Love","Boys' Love","Boy's Love","Boy Love","Men Loving Men"]},{"id":"female-pov","labels":["FemalePOV","Female POV","Female-POV","FemPOV","Fem POV"]},{"id":"male-pov","labels":["MalePOV","Male POV","Male-POV"]},{"id":"any-pov","labels":["AnyPOV","Any POV","Any-POV"]},{"id":"fantasy","labels":["Fantasy"]},{"id":"supernatural","labels":["Supernatural"]},{"id":"mythical","labels":["Mythical","Mythological","Mythic"]},{"id":"vampire","labels":["Vampire","Vampires"]},{"id":"werewolf","labels":["Werewolf","Werewolves"]},{"id":"dragon","labels":["Dragon","Dragons"]},{"id":"demon","labels":["Demon","Demons"]},{"id":"elf","labels":["Elf","Elves"]},{"id":"fairy","labels":["Fairy","Fairies","Fae"]},{"id":"romantic","labels":["Romantic","Romance"]},{"id":"friend","labels":["Friend","Friends"]},{"id":"roommate","labels":["Roommate","Roommates"]},{"id":"partner","labels":["Partner","Married Partner"]},{"id":"rpg","labels":["RPG","Roleplay","Role Play"]},{"id":"multi-character","labels":["Multiple Characters","Multi Character","Multi-Character","MultiCharacter","Group Chat"]},{"id":"single-character","labels":["Single Character","Single-Character","SingleCharacter"]}],"exclusiveGroups":[["female-pov","male-pov","any-pov"],["single-character","multi-character"]]};
+const QOL_CONTENT_RULES = {"version":1,"stopWords":["a","ai","akira","al","alex","all","alternate","alternative","an","and","anna","another","any","are","as","at","auf","aus","avec","bad","be","been","bei","being","best","bot","boy","but","by","can","character","characters","chat","chatbot","che","com","como","con","could","da","dans","das","de","dei","dein","deine","del","della","delle","dem","den","der","des","di","did","die","do","does","dos","du","e","edit","ein","eine","einer","el","elena","ella","elle","ellos","em","emma","en","english","episode","er","eres","es","est","et","ethan","female","for","from","für","generation","generator","girl","gli","good","had","has","have","he","hello","her","hers","hey","hi","his","how","i","ich","ihr","il","im","image","in","intro","introduction","is","ist","it","its","jack","jake","james","jane","je","john","just","kai","kein","keine","la","las","le","lei","leo","les","liam","like","lily","lo","los","lucas","lui","luna","ma","male","man","maria","max","me","mein","meine","mes","meu","mia","michael","mine","minha","mit","mon","more","most","my","name","names","nao","new","nicht","no","noah","non","not","nous","now","nsfw","não","o","oc","oder","of","official","old","olivia","on","one","only","or","original","os","our","ours","para","part","pas","people","per","person","please","por","pour","pov","que","qui","remake","remastered","request","requested","roleplay","rose","rp","ryan","sakura","sans","sara","sarah","scenario","sem","series","seu","sfw","she","should","sie","sin","sind","some","sono","sont","sophia","soy","story","su","sua","sur","sus","ta","tes","test","that","the","their","them","then","these","they","this","those","to","ton","tu","two","um","uma","un","una","und","une","unknown","uno","unofficial","updated","user","version","very","você","von","vous","want","was","we","welcome","were","what","when","where","who","why","will","wir","with","without","woman","would","y/n","yn","yo","you","your","yours","yuki","zu","а","в","для","до","за","и","из","или","к","как","мой","моя","на","не","но","он","она","они","от","по","с","твой","твоя","ты","у","что","это"],"negation":["kein","keine","never","nicht","no","non","not","não","pas","sans","sem","sin","without","не"],"definitionSizes":["small","medium","large","very-large","very_large"],"scenarioThemes":{"first-meeting":["first meeting","first encounter","meet for the first time"],"childhood-friends":["childhood friend","childhood friends","friends since childhood"],"enemies-to-lovers":["enemies to lovers","enemies-to-lovers"],"friends-to-lovers":["friends to lovers","friends-to-lovers"],"arranged-marriage":["arranged marriage","marriage of convenience"],"roommates":["roommate","roommates","shared apartment"],"workplace":["workplace","coworker","coworkers","co-worker","office romance"],"school":["school","classmate","classmates","university","college"],"fantasy-adventure":["fantasy adventure","magic academy","adventurers guild","adventurer guild"],"mystery":["detective","murder mystery","mysterious disappearance"],"survival":["survival","post-apocalyptic","post apocalyptic"],"reunion":["reunion","reunited","meet again"],"found-family":["found family"],"rivals":["rival","rivals","rivalry"],"slow-burn":["slow burn","slow-burn"],"protective":["protective","overprotective"],"reserved":["reserved","aloof","quiet and reserved"],"outgoing":["outgoing","extroverted"],"shy":["shy","introverted"],"playful":["playful","mischievous"],"loyal":["loyal","devoted"]}};
 const recNorm = v => typeof v==="string" ? v.normalize("NFKC").toLowerCase().replace(/’/g,"'").trim().replace(/\s+/g," ") : "";
 const recCreatorNorm = v => typeof v==="string" ? v.trim().toLowerCase() : "";
 const recFacetNorm = v => typeof v==="string" ? v.normalize("NFKC").toLowerCase().trim().replace(/\s+/g," ") : "";
 const recCompiled = REC_RULES.categories.map(c=>({id:c.id, labels:c.labels.map(recNorm),
   patterns:c.labels.map(label=>new RegExp("(?<![\\p{L}\\p{N}_])"+recNorm(label).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(?![\\p{L}\\p{N}_])","u"))}));
+const QOL_FIELDS=["name","title","description","greeting","scenario","personality"];
+const qolStop=new Set(QOL_CONTENT_RULES.stopWords),qolNeg=new Set(QOL_CONTENT_RULES.negation);
+const qolThemes=[...recCompiled,...Object.entries(QOL_CONTENT_RULES.scenarioThemes).map(([id,labels])=>({id,patterns:labels.map(label=>new RegExp("(?<![\\p{L}\\p{N}_])"+recNorm(label).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(?![\\p{L}\\p{N}_])","u"))}))];
+function qolTitleTerms(value){
+  if(typeof value!=="string")return [];
+  const text=value.slice(0,400).normalize("NFKC").toLowerCase().replace(/https?:\/\/\S+|www\.\S+|\{\{[^}]{0,120}\}\}|[\p{L}\p{N}_.+-]+@[\p{L}\p{N}_.-]+\.[a-z]{2,}/giu," / ");
+  const groups=[];let group=[],end=0,count=0;
+  for(const m of text.matchAll(/\p{L}+/gu)){
+    if(group.length&&!/^[\s\u002d\u2010-\u2015]+$/.test(text.slice(end,m.index))){groups.push(group);group=[];}
+    if(m[0].length>32||/[\u3040-\u30ff\u3400-\u9fff\u0e00-\u0e7f\uac00-\ud7af]/u.test(m[0])){if(group.length)groups.push(group);group=[];}
+    else{group.push(m[0]);count++;}
+    end=m.index+m[0].length;if(count>=48)break;
+  }
+  if(group.length)groups.push(group);
+  const terms=new Set();
+  for(const g of groups)for(let i=0;i<g.length;i++){
+    if(qolStop.has(g[i])||g[i].length<2||g.slice(Math.max(0,i-2),i).some(v=>qolNeg.has(v)))continue;
+    for(let n=1;n<=3;n++){
+      const part=g.slice(i,i+n);
+      if(part.length!==n||qolStop.has(part.at(-1))||part.at(-1).length<2||part.some(v=>qolNeg.has(v))||n===1&&g[i].length<3)continue;
+      terms.add(part.join(" "));
+    }
+  }
+  return [...terms].sort((a,b)=>a.split(" ").length-b.split(" ").length||(a<b?-1:a>b?1:0)).slice(0,48);
+}
+function qolObservation(value,snap,field){return {...refObservation(value,snap.source,snap.at,field),confidence:value===null?"unknown":"source-attributed"};}
+function qolContent(row,snap,texts){
+  const fields={};
+  for(const field of QOL_FIELDS){
+    const sourceField=field==="personality"&&!Object.hasOwn(texts,field)&&Object.hasOwn(texts,"persona")?"persona":field;
+    const v=texts[sourceField];
+    fields[field]={state:v?"observed":(["scenario","personality"].includes(field)&&row.definition_visible!==true?"not-publicly-visible":"unavailable"),
+      source:v?snap.source:null,observedAt:v?snap.at:null,nativeField:v?sourceField:null,
+      publicContent:!!v,confidence:v?"lexical-candidate":null,themes:v?[...new Set(qolThemes.filter(c=>c.patterns.some(p=>p.test(v))).map(c=>c.id))].sort():[]};
+  }
+  const titleTerms=Object.hasOwn(texts,"title")?qolTitleTerms(row.title):[];
+  const size=recFacetNorm(row.definition_size_category);
+  return {version:1,fields,titleKeywords:titleTerms.filter(v=>!v.includes(" ")),titlePhrases:titleTerms.filter(v=>v.includes(" ")),
+    definitionVisible:qolObservation(typeof row.definition_visible==="boolean"?row.definition_visible:null,snap,"definition_visible"),
+    definitionSizeCategory:qolObservation(QOL_CONTENT_RULES.definitionSizes.includes(size)?size:null,snap,"definition_size_category"),
+    tokenCount:qolObservation(refCount(row.token_count),snap,"token_count"),
+    imageGeneration:{...qolObservation(typeof row.image_generation_enabled==="boolean"?row.image_generation_enabled:null,snap,"image_generation_enabled"),rankingSignal:false}};
+}
 function recClassification(snapshots) {
   const snap=snapshots.find(s=>s.at);
   if(!snap)return null;
@@ -1671,7 +1715,7 @@ function recClassification(snapshots) {
   }
   const ids=new Set(categories.map(c=>c.id));
   return {rulesVersion:REC_RULES.rulesVersion,source:snap.source,observedAt:snap.at,
-    inspectedFields:[...(refTags(row.tags)!==null?["tags"]:[]),...Object.keys(texts)],categories,
+    inspectedFields:[...(refTags(row.tags)!==null?["tags"]:[]),...Object.keys(texts)],categories,contentMatching:qolContent(row,snap,texts),
     potentialConflicts:REC_RULES.exclusiveGroups.filter(g=>g.filter(k=>ids.has(k)).length>1),
     metrics:{messageCount:refObservation(refCount(row.num_messages),"archive-public-crawler",snap.at,"num_messages"),
       ratingScoreRaw:refObservation(refNumber(row.rating_score),"archive-public-crawler",snap.at,"rating_score"),
@@ -1828,7 +1872,7 @@ async function recCandidates(env,url){
     currentVerified:"unknown",...(data.creatorStats?{creatorStats:data.creatorStats}:{})},200,3600);
 }
 const EXP_PREFIX="indexes/recommendations/expanded/v1/",EXP_CONTRACT="archive-expanded-candidates-v1";
-const EXP_KINDS=new Set(["all","tag","tag-pair","keyword","theme","fandom","language","creator","topic"]);
+const EXP_KINDS=new Set(["all","tag","tag-pair","keyword","theme","fandom","language","creator","topic","title-topic",...QOL_FIELDS.map(f=>f+"-theme")]);
 const EXP_DATES={ "recent":"recentAt","recently-effective-updated":"effectiveUpdatedAt","recently-effective-changed":"effectiveContentChangeAt","recently-effective-updated-lower-bound":"effectiveUpdatedAtLowerBound","recently-effective-changed-lower-bound":"effectiveContentChangeAtLowerBound","recently-created":"createdAt","recently-published":"publishedAt","recently-updated":"nativeUpdatedAt",
   "recently-changed":"contentChangedAt","older":"createdAt","refreshed":"observedAt" };
 const EXP_POOLS=new Set(["relevant","lesser-known",...Object.keys(EXP_DATES)]);
@@ -1857,7 +1901,30 @@ function expProjectionDate(p,pool){
   const bound=evidence?.coverage==="partial-historical"?refIso(evidence[change?"publicChangeBound":"publicUpdateBound"]):null;
   return refLatest([direct,bound&&bound<=refIso(p.observedAt)?bound:null]);
 }
-async function expCreator(env,key,pool,limit,offset,snapshot,from,to,m){
+function expFilterMatches(meta,filters){
+  if(!filters)return true;
+  const tags=meta?.[0],size=meta?.[1];
+  if((filters.includeTags.length||filters.excludeTags.length)&&(!Array.isArray(tags)||!filters.includeTags.every(t=>tags.includes(t))||filters.excludeTags.some(t=>tags.includes(t))))return false;
+  return !filters.definitionSizes.length||filters.definitionSizes.includes(size);
+}
+function expFilters(url,m){
+  const params=["includeTags","excludeTags","definitionSizes"];
+  if(!params.some(k=>url.searchParams.has(k)))return null;
+  const spec=m.contentMatching?.filters;
+  if(m.contentMatching?.version!==1||!spec)throw Error("unsupported_filter");
+  const result={};
+  for(const name of params){
+    const raw=url.searchParams.get(name),allowed=name==="definitionSizes"?spec.definitionSizesAvailable:spec.tagVocabulary;
+    const max=name==="definitionSizes"?5:12;
+    if(raw===null){result[name]=[];continue;}
+    const values=raw.split(",").map(recFacetNorm);
+    if(raw.length>1500||values.length>max||!Array.isArray(allowed)||values.some(v=>!v||!allowed.includes(v))||new Set(values).size!==values.length)throw Error("invalid_filter");
+    result[name]=values.sort();
+  }
+  if(result.includeTags.some(t=>result.excludeTags.includes(t)))throw Error("invalid_filter");
+  return result;
+}
+async function expCreator(env,key,pool,limit,offset,snapshot,from,to,m,filters){
   const payload=await recRead(env,"indexes/creators/"+recBucket(key,255)+".json",32*1024*1024);
   if(payload?.schemaVersion!==3||!refIso(payload.generatedAt)||!payload.creators)throw Error("unavailable");
   if(snapshot&&snapshot!==payload.generatedAt)return recBody({ok:false,error:"snapshot_changed",snapshot:payload.generatedAt},409);
@@ -1869,6 +1936,7 @@ async function expCreator(env,key,pool,limit,offset,snapshot,from,to,m){
     if(validArchiveBotId(id)!==id||row.status!=="public"||p?.schemaVersion!==1||!REF_SOURCES.has(p.source)||
       recCreatorNorm(p.creator)!==key||!refIso(p.observedAt))continue;
     matched++;
+    if(!expFilterMatches(p.filterEvidence?[p.filterEvidence.tags,p.filterEvidence.definitionSize]:null,filters))continue;
     const date=expProjectionDate(p,pool),messages=refCount(p.messages);
     if(Object.hasOwn(EXP_DATES,pool)&&!date||pool==="lesser-known"&&messages===null||from&&date<from||to&&date>=to)continue;
     rows.push({id,date,messages,rank:recBucket(payload.generatedAt.slice(0,10)+id,0xffffffff)});
@@ -1880,10 +1948,10 @@ async function expCreator(env,key,pool,limit,offset,snapshot,from,to,m){
   for(const r of bounded.slice(offset,offset+limit))if(!(await isTakenDown(r.id)))ids.push(r.id);
   return recBody({ok:true,expandedContract:EXP_CONTRACT,kind:"creator",key,pool,snapshot:payload.generatedAt,
     coverage:{...m.coverage,facetAvailable:!!creator,boundedSample:true,rangeScope:"creator-index"},matchedIndexed:matched,
-    poolSize:bounded.length,ids,nextOffset:offset+limit<bounded.length?offset+limit:null,dateField:EXP_DATES[pool]||null,from,to,currentVerified:"unknown"},200,3600);
+    poolSize:bounded.length,ids,nextOffset:offset+limit<bounded.length?offset+limit:null,dateField:EXP_DATES[pool]||null,from,to,...(filters?{filters}:{}),currentVerified:"unknown"},200,3600);
 }
 async function expCandidates(env,url){
-  if(!recParams(url,["kind","key","pool","limit","offset","snapshot","from","to"]))return recBody({ok:false,error:"invalid_query"},400);
+  if(!recParams(url,["kind","key","pool","limit","offset","snapshot","from","to","includeTags","excludeTags","definitionSizes"]))return recBody({ok:false,error:"invalid_query"},400);
   const kind=url.searchParams.get("kind"),pool=url.searchParams.get("pool")||"relevant";
   let key=(kind==="creator"?recCreatorNorm:recFacetNorm)(url.searchParams.get("key"));
   const limitRaw=url.searchParams.get("limit")??"50",offsetRaw=url.searchParams.get("offset")??"0";
@@ -1897,20 +1965,21 @@ async function expCandidates(env,url){
     (fromRaw!==null&&!from)||(toRaw!==null&&!to)||(from&&to&&from>=to))return recBody({ok:false,error:"invalid_query"},400);
   const m=await expManifest(env);
   if(!m.kinds.includes(kind)||!m.pools.includes(pool))return recBody({ok:false,error:"unsupported_pool_or_kind"},400);
-  if(kind==="creator")return await expCreator(env,key,pool,limit,offset,snapshot,from,to,m);
+  let filters;try{filters=expFilters(url,m);}catch(e){return recBody({ok:false,error:e.message},400);}
+  if(kind==="creator")return await expCreator(env,key,pool,limit,offset,snapshot,from,to,m,filters);
   if(snapshot&&snapshot!==m.snapshot)return recBody({ok:false,error:"snapshot_changed",snapshot:m.snapshot},409);
-  const facet=kind+":"+(kind==="topic"?(await recDigest(key)).slice(0,16):key);
+  const facet=kind+":"+(["topic","title-topic"].includes(kind)?(await recDigest(key)).slice(0,16):key);
   const shard=await recRead(env,EXP_PREFIX+recBucket(facet)+".json",4*1024*1024);
   if(shard?.schemaVersion!==1||shard.contract!==EXP_CONTRACT||shard.snapshot!==m.snapshot||!shard.facets)throw Error("unavailable");
   const entry=Object.hasOwn(shard.facets,facet)?shard.facets[facet]:null;
   const rows=entry?.pools?.[pool]||[];
   if(!Array.isArray(rows)||rows.length>600||rows.some(r=>!Array.isArray(r)||r.length!==2||validArchiveBotId(r[0])!==r[0]||(Object.hasOwn(EXP_DATES,pool)&&!refIso(r[1]))))throw Error("unavailable");
-  const eligible=rows.filter(r=>(!from||refIso(r[1])>=from)&&(!to||refIso(r[1])<to));
+  const eligible=rows.filter(r=>(!from||refIso(r[1])>=from)&&(!to||refIso(r[1])<to)&&expFilterMatches(shard.filterMeta?.[r[0]],filters));
   if(new Set(rows.map(r=>r[0])).size!==rows.length)throw Error("unavailable");
   const ids=[];for(const [id] of eligible.slice(offset,offset+limit))if(!(await isTakenDown(id)))ids.push(id);
   return recBody({ok:true,expandedContract:EXP_CONTRACT,kind,key,pool,snapshot:m.snapshot,coverage:{...m.coverage,facetAvailable:!!entry,
     boundedSample:true,rangeScope:"sample-only"},matchedIndexed:entry?.matchedIndexed||0,poolSize:eligible.length,
-    ids,nextOffset:offset+limit<eligible.length?offset+limit:null,dateField:EXP_DATES[pool]||null,from,to,currentVerified:"unknown"},200,3600);
+    ids,nextOffset:offset+limit<eligible.length?offset+limit:null,dateField:EXP_DATES[pool]||null,from,to,...(filters?{filters}:{}),currentVerified:"unknown"},200,3600);
 }
 
 async function handleRecommendations(request,env,url){
@@ -1929,6 +1998,7 @@ async function handleRecommendations(request,env,url){
       catch(e){expandedIndex={status:e.message==="busy"?"rate-limited":"temporarily-unavailable",contract:EXP_CONTRACT};}
       return recBody({ok:true,candidateIndex,expandedIndex,limits:{metadataIds:REC_BATCH_LIMIT,pageSize:REC_PAGE_LIMIT,poolSize:REC_POOL_LIMIT},
         endpoints:{metadata:REC_PREFIX+"/metadata",candidates:REC_PREFIX+"/candidates",vocabulary:REC_VOCAB,timestamps:REC_PREFIX+"/timestamps",expandedCandidates:REC_PREFIX+"/expanded-candidates"},
+        contentMatching:{version:1,metadataFields:QOL_FIELDS,classification:"lexical-candidate",imageGenerationRanking:false,filters:"manifest-expandedIndex.contentMatching",rules:"https://spicychatarchive.drache.uk/data/qol-content-rules.json"},
         timestampContract:TS_CONTRACT,timestampCapabilities:{types:{chatbot:"archived-public",lorebook:"public-catalog",rulebook:"public-catalog",
           groupChat:"archived-explicit-public-META-only",persona:"unsupported"},groupCatalogIndexed:false,attachmentLimit:32,
           nativeDateEncoding:["ISO-8601","unix-milliseconds"],conditionalRefresh:"ETag",attachmentLookup:"shared-public-catalog"},

@@ -314,6 +314,47 @@
       "request": "/timestamps?ids=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (If-None-Match matches last successful response)",
       "httpStatus": 304,
       "response": null
+    },
+    {
+      "request": "/expanded-candidates?kind=personality-theme&key=loyal&includeTags=Fantasy,Drama&excludeTags=Horror&definitionSizes=medium,large&limit=20",
+      "response": {
+        "schemaVersion": 1,
+        "contract": "archive-recommendations-v1",
+        "expandedContract": "archive-expanded-candidates-v1",
+        "ok": true,
+        "kind": "personality-theme",
+        "key": "loyal",
+        "pool": "relevant",
+        "snapshot": "2026-12-22T00:00:00Z",
+        "coverage": {
+          "boundedSample": true,
+          "rangeScope": "sample-only",
+          "facetAvailable": true
+        },
+        "matchedIndexed": 15,
+        "poolSize": 1,
+        "ids": [
+          "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        ],
+        "nextOffset": null,
+        "dateField": null,
+        "from": null,
+        "to": null,
+        "filters": {
+          "includeTags": [
+            "drama",
+            "fantasy"
+          ],
+          "excludeTags": [
+            "horror"
+          ],
+          "definitionSizes": [
+            "large",
+            "medium"
+          ]
+        },
+        "currentVerified": "unknown"
+      }
     }
   ]
 }

@@ -201,6 +201,7 @@ def main() -> int:
     ap.add_argument('--collection-candidates', type=Path)
     ap.add_argument('--collection-status', type=Path)
     ap.add_argument('--qol-mirror-dir', type=Path, help='Stage a copy during the existing pass; no additional R2 IO')
+    ap.add_argument('--qol-dashboard', type=Path, help='Write aggregate Pages snapshot after successful expanded publication')
     args = ap.parse_args()
     config = legacy.load_config()
     if not R2ArchiveStore.credentials_present():
@@ -288,7 +289,7 @@ def main() -> int:
             int(status["usage"]["storageBytes"]) < int(status["limits"]["storagePauseBytes"]) - 192*1024*1024):
         from expanded_candidates import publish as publish_expanded
         try:
-            if publish_expanded(store,expanded):
+            if publish_expanded(store,expanded,args.qol_dashboard):
                 print("Expanded QoL candidates:",expanded.eligible,"eligible rows; date evidence:",dict(expanded.evidence_counts),flush=True)
         except ValueError:
             print("Expanded candidate index exceeds size bound; previous snapshot retained.",flush=True)

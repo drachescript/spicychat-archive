@@ -9,6 +9,7 @@ on:
       - "scripts/publish_tag_stats.py"
       - "scripts/expanded_candidates.py"
       - "scripts/qol_content.py"
+      - "scripts/qol_dashboard.py"
       - "data/qol-content-rules.json"
       - "scripts/qol_projection_backfill.py"
       - "scripts/entity_timestamps.py"
@@ -23,7 +24,7 @@ on:
     - cron: "17 4 * * *"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: spicychat-archive-writer
@@ -57,7 +58,7 @@ jobs:
       - name: Publish updated tag statistics and daily trend snapshot
         id: tagstats
         if: steps.guard.outputs.mode == 'r2'
-        run: python scripts/publish_tag_stats.py --collection-candidates "$RUNNER_TEMP/collection-candidates.json" --collection-status "$RUNNER_TEMP/name-trends-usage.json" --qol-mirror-dir "$RUNNER_TEMP/qol-mirror"
+        run: python scripts/publish_tag_stats.py --collection-candidates "$RUNNER_TEMP/collection-candidates.json" --collection-status "$RUNNER_TEMP/name-trends-usage.json" --qol-mirror-dir "$RUNNER_TEMP/qol-mirror" --qol-dashboard data/qol-foryou-stats.json
       - name: Stage copy-only QoL mirror for size and content audit
         if: steps.tagstats.outcome == 'success'
         uses: actions/upload-artifact@v4
@@ -78,3 +79,23 @@ jobs:
         if: steps.guard.outputs.mode != 'r2'
         run: echo "Name and tag statistics were left unchanged because the R2 quota guard is paused." >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Publish compact QoL dashboard to Git
+        if: always() && steps.tagstats.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- data/qol-foryou-stats.json; then exit 0; fi
+          cp data/qol-foryou-stats.json "$RUNNER_TEMP/qol-foryou-stats.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp "$RUNNER_TEMP/qol-foryou-stats.json" data/qol-foryou-stats.json
+            git add data/qol-foryou-stats.json
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m "Publish QoL recommendation coverage"
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 3
+          done
+          exit 1

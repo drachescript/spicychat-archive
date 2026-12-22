@@ -38,6 +38,8 @@ def content_projection(doc):
     tags=doc.get("tags")
     known=isinstance(tags,list) and len(tags)<=80 and all(isinstance(t,str) and len(t)<=120 for t in tags)
     size=norm(doc.get("definition_size_category"))
-    return {"fieldThemes":fields,"titleTopicHashes":title,"fieldTopicHashes":sorted(hashes),
+    states={f:("observed" if f in fields else "hidden" if f in ("scenario","personality") and doc.get("definition_visible") is False else "unavailable" if f not in ("scenario","personality") or doc.get("definition_visible") is True else "unknown") for f in FIELDS}
+    token=doc.get("token_count")
+    return {"fieldStates":states,"tokenCountObserved":type(token) is int and 0<=token<=2**53-1,"fieldThemes":fields,"titleTopicHashes":title,"fieldTopicHashes":sorted(hashes),
             "filterEvidence":{"tags":sorted({norm(t) for t in tags}&OFFICIAL.keys()) if known else None,
                               "definitionSize":size if size in RULE["definitionSizes"] else None}}

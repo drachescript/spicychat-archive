@@ -23,6 +23,7 @@
     ['/merge/', 'Merge Lab'],
     ['/name-trends/', 'Names & trends'],
     ['/tag-stats/', 'Tag stats'],
+    ['/qol-foryou/', 'QoL For You'],
     ['/web-versions/', 'Web Version History'],
     ['/themes/', 'Community themes'],
     ['/presets/', 'Blocking presets'],
@@ -76,3 +77,4 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',init,{once:true});
   else init();
 })();
+

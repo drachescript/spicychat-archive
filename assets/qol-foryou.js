@@ -2,7 +2,7 @@
   "use strict";
   const root=document.getElementById("qol-dashboard");
   const fmt=n=>Number.isSafeInteger(n)?n.toLocaleString():"—";
-  const title=s=>String(s).replace(/[-_+]/g," ").replace(/\b\w/g,c=>c.toUpperCase());
+  const title=s=>String(s).replace(/([a-z])([A-Z])/g,"$1 $2").replace(/[-_+]/g," ").replace(/\b\w/g,c=>c.toUpperCase());
   const el=(tag,value,cls)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=value;if(cls)n.className=cls;return n;};
   const panel=(heading,desc)=>{const p=el("section",undefined,"qol-panel");p.append(el("h2",heading));if(desc)p.append(el("p",desc,"qol-muted"));root.append(p);return p;};
   const table=(parent,headers,rows)=>{const sc=el("div",undefined,"qol-scroll"),t=el("table",undefined,"qol-table"),head=el("thead"),h=el("tr");for(const v of headers){const th=el("th",v);th.scope="col";h.append(th);}head.append(h);t.append(head);const body=el("tbody");for(const row of rows){const tr=el("tr");row.forEach((v,i)=>{const cell=el(i===0?"th":"td",v);if(i===0)cell.scope="row";tr.append(cell)});body.append(tr);}t.append(body);sc.append(t);parent.append(sc);};
@@ -28,7 +28,7 @@
     table(pool,["Pool","Eligible records","Bounded pool"],d.pools.map(r=>[title(r.id),fmt(r.eligible),fmt(r.boundedPoolSize)]));
     const insights=panel("Catalog intelligence","Top retained public labels; each count can overlap with other labels. Rare terms are omitted.");
     const ig=el("div",undefined,"qol-grid");
-    for(const [k,rows] of Object.entries(d.insights)){const section=el("div",undefined,"qol-metric");section.append(el("h3",title(k)));const list=el("ul",undefined,"qol-list");if(!rows.length)list.append(el("li","No published evidence"));for(const r of rows){const li=el("li");li.append(el("span",title(r.label)),el("b",fmt(r.count)));list.append(li);}section.append(list);ig.append(section);}insights.append(ig);
+    for(const [k,rows] of Object.entries(d.insights)){const section=el("div",undefined,"qol-metric");section.append(el("h3",k==="keywords"?"Combined keywords":title(k)));const list=el("ul",undefined,"qol-list");if(!rows.length)list.append(el("li","No published evidence"));for(const r of rows){const li=el("li");li.append(el("span",title(r.label)),el("b",fmt(r.count)));list.append(li);}section.append(list);ig.append(section);}insights.append(ig);
     const ip=panel("Published index","Capability information comes from the same successful index publication.");
     table(ip,["Metric","Value"],[["Content matching version",fmt(d.index.contentMatchingVersion)],["Candidate kinds",fmt(d.index.kinds.length)],["Retained topic terms",fmt(d.index.topic.selectedTerms)],["Suppressed common terms",fmt(d.index.commonTermsSuppressed)]]);
     const lp=panel("Interpretation");const ul=el("ul");for(const l of d.limitations)ul.append(el("li",l));lp.append(ul);

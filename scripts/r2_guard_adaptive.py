@@ -117,7 +117,7 @@ def main() -> int:
     else:
         values["explore_pages"] = "0"
 
-    from quota_maintenance import active, maxout_extra, paced_room
+    from quota_maintenance import active, maxout_extra, paced_room, bounded_discovery_pages
     from datetime import datetime, timezone
     maintenance = active(config)
     if maintenance:
@@ -128,6 +128,7 @@ def main() -> int:
     values["maxout_extra_allowed"] = str(
         maxout_extra(config, now) and paced_room(config, status, now) >= 5500
     ).lower()
+    values["bounded_discovery_pages"]=str(bounded_discovery_pages(config,status,now))
     values["requested_explore_pages"] = str(requested_pages)
     values["manual_explore_pages"] = str(manual_pages or 0)
 

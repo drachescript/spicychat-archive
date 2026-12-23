@@ -12,3 +12,12 @@ the same writer mutex, the 34k modeled operations / 16k checks ceiling,
 and the five-hour pre-reset stop. Neither performs deep scans, replay,
 fallback, or images. The early opt-in expires with the configured temporary
 maintenance policy; later cycles keep the original 72-hour automation.
+
+An explicitly requested bounded cursor discovery run may use the existing
+deep Typesense cursor with a separate temporary guard-derived budget (at
+most 35 pages, 750 modeled operations per page, plus an 8,000-operation
+planning buffer; at least 250k Class B and 512 MiB storage headroom).
+It uses the same writer lock, fresh provider report, five-hour stop and
+995k cutoff; no rolling verification, image work, or fallback. A request
+outside the permitted window or insufficient quota is skipped. This does
+not unlock ordinary deep campaigns or fabricate writes.

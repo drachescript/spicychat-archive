@@ -213,6 +213,9 @@ class ExpandedCatalog:
         for digest in sorted(digests-STOP_HASHES):
             key=self.topic(digest)
             if key:keys.add(key)
+        # Count named title-only terms from the existing approved vocabulary.
+        title_terms={self.keyword_hashes[h] for h in (p.get("titleTopicHashes") or []) if isinstance(h,str) and h in self.keyword_hashes and h not in STOP_HASHES}
+        self.dashboard_counts.update("title-keyword:"+term for term in title_terms)
         for digest in p.get("titleTopicHashes",[]):
             if isinstance(digest,str) and digest not in STOP_HASHES and re.fullmatch(r"[0-9a-f]{16}",digest):
                 key=self.topic(digest,"title-topic")

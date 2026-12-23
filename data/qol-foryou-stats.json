@@ -2,22 +2,22 @@
   "schemaVersion": 1,
   "contract": "archive-qol-foryou-stats-v1",
   "status": "published",
-  "generatedAt": "2026-12-23T12:20:45.796782Z",
+  "generatedAt": "2026-12-23T12:41:21.148120Z",
   "coverage": {
     "indexedRows": 1525492,
-    "eligiblePublicRows": 124360,
+    "eligiblePublicRows": 154159,
     "incremental": true,
     "dateEvidenceRows": {
-      "recent": 113998,
-      "recently-created": 113998,
-      "older": 113998,
-      "refreshed": 124360,
-      "recently-effective-updated": 27906,
-      "recently-effective-updated-lower-bound": 110064,
-      "recently-updated": 109893,
-      "recently-effective-changed-lower-bound": 603,
-      "recently-changed": 603,
-      "recently-effective-changed": 37
+      "recent": 143793,
+      "recently-created": 143793,
+      "older": 143793,
+      "refreshed": 154159,
+      "recently-effective-updated": 35292,
+      "recently-effective-updated-lower-bound": 138680,
+      "recently-updated": 138494,
+      "recently-effective-changed-lower-bound": 618,
+      "recently-changed": 618,
+      "recently-effective-changed": 47
     },
     "completeCatalog": false,
     "attachmentSemantics": "complete only for explicit none; lower bounds historical and partial"
@@ -30,95 +30,95 @@
       "filterEvidenceRows": 81428
     },
     {
-      "at": "2026-12-23T12:20:45.796782Z",
+      "at": "2026-12-23T12:41:21.148120Z",
       "indexed": 1525492,
-      "eligible": 124360,
-      "filterEvidenceRows": 115160
+      "eligible": 154159,
+      "filterEvidenceRows": 145157
     }
   ],
   "fields": {
     "name": {
-      "observed": 115160,
-      "classified": 2469,
+      "observed": 145157,
+      "classified": 3243,
       "hidden": 0,
       "unavailable": 0,
-      "unknown": 9200
+      "unknown": 9002
     },
     "title": {
-      "observed": 115157,
-      "classified": 21203,
+      "observed": 145154,
+      "classified": 26776,
       "hidden": 0,
       "unavailable": 3,
-      "unknown": 9200
+      "unknown": 9002
     },
     "description": {
       "observed": 0,
       "classified": 0,
       "hidden": 0,
-      "unavailable": 105201,
-      "unknown": 19159
+      "unavailable": 135198,
+      "unknown": 18961
     },
     "greeting": {
-      "observed": 115160,
-      "classified": 36019,
+      "observed": 145157,
+      "classified": 45763,
       "hidden": 0,
       "unavailable": 0,
-      "unknown": 9200
+      "unknown": 9002
     },
     "scenario": {
-      "observed": 12747,
-      "classified": 3332,
-      "hidden": 38546,
-      "unavailable": 54914,
-      "unknown": 18153
+      "observed": 16066,
+      "classified": 4071,
+      "hidden": 49661,
+      "unavailable": 70385,
+      "unknown": 18047
     },
     "personality": {
-      "observed": 70077,
-      "classified": 33450,
-      "hidden": 38546,
-      "unavailable": 3048,
-      "unknown": 12689
+      "observed": 88470,
+      "classified": 42039,
+      "hidden": 49661,
+      "unavailable": 3445,
+      "unknown": 12583
     }
   },
   "pools": [
     {
       "id": "relevant",
-      "eligible": 124360,
-      "boundedPoolSize": 75
+      "eligible": 154159,
+      "boundedPoolSize": 50
     },
     {
       "id": "lesser-known",
-      "eligible": 11808,
+      "eligible": 12731,
       "boundedPoolSize": 50
     },
     {
       "id": "recent",
-      "eligible": 113998,
+      "eligible": 143793,
       "boundedPoolSize": 50
     },
     {
       "id": "recently-effective-updated",
-      "eligible": 27906,
+      "eligible": 35292,
       "boundedPoolSize": 50
     },
     {
       "id": "recently-effective-changed",
-      "eligible": 37,
-      "boundedPoolSize": 37
+      "eligible": 47,
+      "boundedPoolSize": 47
     },
     {
       "id": "recently-effective-updated-lower-bound",
-      "eligible": 110064,
+      "eligible": 138680,
       "boundedPoolSize": 50
     },
     {
       "id": "recently-effective-changed-lower-bound",
-      "eligible": 603,
+      "eligible": 618,
       "boundedPoolSize": 50
     },
     {
       "id": "recently-created",
-      "eligible": 113998,
+      "eligible": 143793,
       "boundedPoolSize": 50
     },
     {
@@ -128,379 +128,429 @@
     },
     {
       "id": "recently-updated",
-      "eligible": 109893,
+      "eligible": 138494,
       "boundedPoolSize": 50
     },
     {
       "id": "recently-changed",
-      "eligible": 603,
+      "eligible": 618,
       "boundedPoolSize": 50
     },
     {
       "id": "older",
-      "eligible": 113998,
+      "eligible": 143793,
       "boundedPoolSize": 50
     },
     {
       "id": "refreshed",
-      "eligible": 124360,
+      "eligible": 154159,
       "boundedPoolSize": 50
     }
   ],
-  "filterEvidenceRows": 115160,
+  "filterEvidenceRows": 145157,
   "definitionSizes": {},
-  "tokenCountEvidenceRows": 105200,
-  "tokenCountUnknownRows": 19160,
-  "titleKeywordEvidenceRows": 113988,
+  "tokenCountEvidenceRows": 135197,
+  "tokenCountUnknownRows": 18962,
+  "titleKeywordEvidenceRows": 143650,
   "insights": {
     "fandoms": [
       {
         "label": "pokemon",
-        "count": 770
+        "count": 962
       },
       {
         "label": "marvel",
-        "count": 470
+        "count": 597
       },
       {
         "label": "one-piece",
-        "count": 346
+        "count": 470
       },
       {
         "label": "harry-potter",
-        "count": 309
+        "count": 420
       },
       {
         "label": "demon-slayer",
-        "count": 308
-      },
-      {
-        "label": "dc-comics",
-        "count": 279
+        "count": 408
       },
       {
         "label": "naruto",
-        "count": 276
+        "count": 360
       },
       {
         "label": "hazbin-hotel",
-        "count": 261
+        "count": 329
+      },
+      {
+        "label": "dc-comics",
+        "count": 303
       },
       {
         "label": "jujutsu-kaisen",
-        "count": 224
-      },
-      {
-        "label": "my-hero-academia",
-        "count": 192
+        "count": 275
       },
       {
         "label": "minecraft",
-        "count": 186
+        "count": 230
+      },
+      {
+        "label": "my-hero-academia",
+        "count": 226
       },
       {
         "label": "star-wars",
-        "count": 166
+        "count": 206
       }
     ],
     "languages": [
       {
         "label": "en",
-        "count": 108429
+        "count": 135629
       },
       {
         "label": "es",
-        "count": 3211
+        "count": 4439
       },
       {
         "label": "pt",
-        "count": 2168
+        "count": 2638
       },
       {
         "label": "ru",
-        "count": 2097
+        "count": 2573
       },
       {
         "label": "fr",
-        "count": 806
+        "count": 949
       },
       {
         "label": "de",
-        "count": 454
+        "count": 546
       },
       {
         "label": "vi",
-        "count": 265
+        "count": 317
       },
       {
         "label": "id",
-        "count": 181
+        "count": 215
       },
       {
         "label": "it",
-        "count": 157
+        "count": 182
       },
       {
         "label": "bg",
-        "count": 143
+        "count": 175
       },
       {
         "label": "zh",
-        "count": 103
+        "count": 136
       },
       {
         "label": "ms",
-        "count": 93
+        "count": 111
       }
     ],
     "tagPairs": [
       {
         "label": "female+romantic",
-        "count": 13269
+        "count": 16095
       },
       {
         "label": "male+romantic",
-        "count": 10471
+        "count": 13484
       },
       {
         "label": "fantasy+female",
-        "count": 7568
+        "count": 9325
       },
       {
         "label": "anime+female",
-        "count": 6951
+        "count": 8425
       },
       {
         "label": "drama+male",
-        "count": 6660
-      },
-      {
-        "label": "female+wholesome",
-        "count": 6122
+        "count": 8245
       },
       {
         "label": "romantic+wholesome",
-        "count": 5952
+        "count": 7584
+      },
+      {
+        "label": "female+wholesome",
+        "count": 7529
       },
       {
         "label": "fantasy+male",
-        "count": 5578
+        "count": 7024
       },
       {
         "label": "anime+male",
-        "count": 5325
+        "count": 6614
       },
       {
         "label": "drama+romantic",
-        "count": 5258
+        "count": 6501
       },
       {
         "label": "adventure+female",
-        "count": 5142
+        "count": 6431
       },
       {
-        "label": "drama+female",
-        "count": 4939
+        "label": "action+male",
+        "count": 6344
       }
     ],
     "scenarioThemes": [
       {
-        "label": "friend",
-        "count": 921
+        "label": "school",
+        "count": 1118
       },
       {
-        "label": "school",
-        "count": 889
+        "label": "friend",
+        "count": 1112
       },
       {
         "label": "romantic",
-        "count": 373
+        "count": 486
       },
       {
         "label": "rpg",
-        "count": 324
-      },
-      {
-        "label": "playful",
-        "count": 234
+        "count": 351
       },
       {
         "label": "roommates",
-        "count": 232
+        "count": 276
+      },
+      {
+        "label": "playful",
+        "count": 275
       },
       {
         "label": "roommate",
-        "count": 209
+        "count": 250
       },
       {
         "label": "partner",
-        "count": 170
-      },
-      {
-        "label": "loyal",
-        "count": 162
+        "count": 211
       },
       {
         "label": "shy",
-        "count": 155
+        "count": 191
       },
       {
-        "label": "demon",
-        "count": 139
+        "label": "loyal",
+        "count": 188
       },
       {
         "label": "fantasy",
-        "count": 139
+        "count": 176
+      },
+      {
+        "label": "rivals",
+        "count": 172
       }
     ],
     "personalityThemes": [
       {
         "label": "friend",
-        "count": 8278
-      },
-      {
-        "label": "playful",
-        "count": 6434
+        "count": 10361
       },
       {
         "label": "loyal",
-        "count": 6224
+        "count": 7932
+      },
+      {
+        "label": "playful",
+        "count": 7897
       },
       {
         "label": "school",
-        "count": 5887
+        "count": 7458
       },
       {
         "label": "protective",
-        "count": 5808
+        "count": 7295
       },
       {
         "label": "shy",
-        "count": 5040
+        "count": 6326
       },
       {
         "label": "romantic",
-        "count": 3940
-      },
-      {
-        "label": "partner",
-        "count": 2504
+        "count": 4919
       },
       {
         "label": "reserved",
-        "count": 2490
+        "count": 3178
+      },
+      {
+        "label": "partner",
+        "count": 3168
       },
       {
         "label": "demon",
-        "count": 1824
+        "count": 2361
       },
       {
         "label": "rpg",
-        "count": 1764
+        "count": 2141
       },
       {
         "label": "mlm",
-        "count": 1327
+        "count": 1660
       }
     ],
     "greetingThemes": [
       {
         "label": "friend",
-        "count": 14924
+        "count": 18871
       },
       {
         "label": "school",
-        "count": 12038
+        "count": 15217
       },
       {
         "label": "playful",
-        "count": 2919
+        "count": 3723
       },
       {
         "label": "roommates",
-        "count": 2258
+        "count": 2851
       },
       {
         "label": "shy",
-        "count": 2127
+        "count": 2668
       },
       {
         "label": "roommate",
-        "count": 2106
+        "count": 2647
       },
       {
         "label": "demon",
-        "count": 1816
+        "count": 2306
       },
       {
         "label": "partner",
-        "count": 1425
+        "count": 1858
       },
       {
         "label": "romantic",
-        "count": 983
+        "count": 1268
       },
       {
         "label": "dragon",
-        "count": 932
+        "count": 1221
       },
       {
         "label": "loyal",
-        "count": 890
+        "count": 1169
       },
       {
         "label": "rivals",
-        "count": 864
+        "count": 1123
+      }
+    ],
+    "titleKeywords": [
+      {
+        "label": "friend",
+        "count": 5943
+      },
+      {
+        "label": "wife",
+        "count": 3445
+      },
+      {
+        "label": "girlfriend",
+        "count": 3238
+      },
+      {
+        "label": "wants",
+        "count": 3006
+      },
+      {
+        "label": "love",
+        "count": 2901
+      },
+      {
+        "label": "boyfriend",
+        "count": 2700
+      },
+      {
+        "label": "husband",
+        "count": 2464
+      },
+      {
+        "label": "roommate",
+        "count": 2265
+      },
+      {
+        "label": "mlm",
+        "count": 2184
+      },
+      {
+        "label": "world",
+        "count": 1750
+      },
+      {
+        "label": "mafia",
+        "count": 1667
+      },
+      {
+        "label": "school",
+        "count": 1663
       }
     ],
     "keywords": [
       {
         "label": "eyes",
-        "count": 20947
+        "count": 26319
       },
       {
         "label": "black",
-        "count": 11173
-      },
-      {
-        "label": "friend",
-        "count": 9432
+        "count": 14077
       },
       {
         "label": "get",
-        "count": 9391
+        "count": 11614
       },
       {
-        "label": "body",
-        "count": 8653
+        "label": "friend",
+        "count": 11575
       },
       {
         "label": "down",
-        "count": 8637
+        "count": 10679
+      },
+      {
+        "label": "body",
+        "count": 10674
       },
       {
         "label": "dark",
-        "count": 8022
+        "count": 10188
       },
       {
         "label": "because",
-        "count": 7637
-      },
-      {
-        "label": "friends",
-        "count": 7580
+        "count": 9597
       },
       {
         "label": "room",
-        "count": 7576
-      },
-      {
-        "label": "also",
-        "count": 7510
+        "count": 9573
       },
       {
         "label": "love",
-        "count": 7473
+        "count": 9494
+      },
+      {
+        "label": "friends",
+        "count": 9491
+      },
+      {
+        "label": "also",
+        "count": 9405
       }
     ]
   },
@@ -539,7 +589,7 @@
     "Historical public source observations, not a live catalog census.",
     "Field unknown includes old projections and unavailable evidence; hidden is counted only when explicitly observed.",
     "Eligible pool counts are not the number returned by a bounded candidate query. Themes, languages and tags overlap.",
-    "Keywords are previously selected public vocabulary with at least 100 matching rows, not a full title dictionary.",
+    "Combined and title-only keywords use previously selected public vocabulary with at least 100 matching rows, not a full title dictionary.",
     "Mirror publishing health is independent of this index. No private preference, bot ID or conversation data."
   ]
 }

@@ -209,6 +209,8 @@ def _install_manual_archive_target() -> None:
             full_maintenance=full_maintenance,
             catalog_audit=catalog_audit,
         )
+        if os.environ.get("SPICYCHAT_ARCHIVE_BOUNDED_DISCOVERY")=="true":
+            config.setdefault("crawler",{})["quota_bounded_discovery"]=True
         # Manual runs are intentionally one-off. The checked-in config remains
         # at its normal scheduled target, and no config file is rewritten here.
         suffix = (

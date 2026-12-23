@@ -44,3 +44,20 @@ class MonthlyMaxoutTests(unittest.TestCase):
         self.assertTrue(maxout_extra(self.c,datetime(2026,12,27,18,tzinfo=timezone.utc)))
         self.assertFalse(maxout_extra(self.c,datetime(2026,12,27,19,tzinfo=timezone.utc)))
         self.assertFalse(maxout_extra(self.c,datetime(2026,12,28,1,tzinfo=timezone.utc)))
+
+    def test_bounded_discovery_guard_and_expiry(self):
+        from quota_maintenance import bounded_discovery_pages
+        now=datetime(2026,12,23,12,tzinfo=timezone.utc)
+        status={'checkedAt':'2026-12-23T11:59:00Z','monthStart':'2026-11-28T00:00:00Z','selectedMode':'r2','r2ReadAllowed':True,'reasonCodes':[],
+                'usage':{'classA':820326,'classB':4202225,'storageBytes':5714303366},
+                'limits':{'classAPause':995000,'classBPause':6000000,'storagePauseBytes':9400000000}}
+        self.assertEqual(bounded_discovery_pages(self.c,status,now),34)
+        c=deepcopy(self.c);c['crawler']['quota_bounded_discovery']=True
+        result=apply(c,now,status)['crawler']
+        self.assertEqual(result['explore_pages_per_run'],34)
+        self.assertFalse(result['maintenance_verification_enabled'])
+        self.assertFalse(result['image_archive_enabled'])
+        near=status|{'usage':status['usage']|{'classA':980000}}
+        self.assertEqual(bounded_discovery_pages(self.c,near,now),0)
+        self.assertEqual(bounded_discovery_pages(self.c,status,datetime(2026,12,27,19,tzinfo=timezone.utc)),0)
+        with self.assertRaises(RuntimeError):apply(deepcopy(c),now,near)

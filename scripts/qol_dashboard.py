@@ -48,13 +48,14 @@ def write_snapshot(path, catalog, manifest, shards):
                      "scenarioThemes":top_counts(catalog.counts,"scenario-theme:"),
                      "personalityThemes":top_counts(catalog.counts,"personality-theme:"),
                      "greetingThemes":top_counts(catalog.counts,"greeting-theme:"),
+                     "titleKeywords":top_counts(Counter({k:v for k,v in catalog.dashboard_counts.items() if k.startswith("title-keyword:") and v>=100}),"title-keyword:"),
                      "keywords":top_counts(Counter({k:v for k,v in catalog.counts.items() if k.startswith("keyword:") and v>=100}),"keyword:")},
          "index":{"contentMatchingVersion":manifest.get("contentMatching",{}).get("version"),
                   "kinds":manifest["kinds"],"topic":manifest["topic"],"commonTermsSuppressed":manifest.get("contentMatching",{}).get("commonTermsSuppressed",0)},
          "limitations":["Historical public source observations, not a live catalog census.",
                         "Field unknown includes old projections and unavailable evidence; hidden is counted only when explicitly observed.",
                         "Eligible pool counts are not the number returned by a bounded candidate query. Themes, languages and tags overlap.",
-                        "Keywords are previously selected public vocabulary with at least 100 matching rows, not a full title dictionary.",
+                        "Combined and title-only keywords use previously selected public vocabulary with at least 100 matching rows, not a full title dictionary.",
                         "Mirror publishing health is independent of this index. No private preference, bot ID or conversation data."]}
     path.parent.mkdir(parents=True,exist_ok=True)
     tmp=path.with_suffix(".tmp")

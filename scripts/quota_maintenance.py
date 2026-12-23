@@ -87,6 +87,19 @@ def paced_room(config,status,now):
     except (KeyError,TypeError,ValueError,AttributeError,OverflowError,ZeroDivisionError):
         return 0
 
+def bounded_discovery_pages(config,status,now):
+    """One explicitly requested cursor sweep, with conservative per-page room."""
+    if not maxout_extra(config,now):return 0
+    room=paced_room(config,status,now)
+    if room<12000:return 0
+    try:
+        u,l=status["usage"],status["limits"]
+        if l["classBPause"]-u["classB"]<250000 or l["storagePauseBytes"]-u["storageBytes"]<512*1024*1024:return 0
+        # Up to 250 public hits/page. Reserve for records, batched indexes,
+        # checkpoint/locator amplification and routine final publication.
+        return min(35,max(0,(room-8000)//750))
+    except (KeyError,TypeError,ValueError):return 0
+
 def paced_caps(config,status,now):
     room=paced_room(config,status,now)
     if not room:return (4,100,50)
@@ -139,11 +152,22 @@ def recovery_budget(config,status,now):
 
 def apply(config, now=None, status=None):
     now=now or datetime.now(timezone.utc)
+    if (config.get("crawler") or {}).get("quota_bounded_discovery") and not active(config,now):
+        raise RuntimeError("Bounded cursor discovery refused: maintenance window closed")
     if active(config,now):
         crawler=config.setdefault("crawler",{})
         crawler["quota_maintenance_active"]=True
         pages,verification,priority=(4,100,50)
-        if crawler.get("coverage_sweep_only"):
+        explore=50
+        if crawler.get("quota_bounded_discovery"):
+            explore=bounded_discovery_pages(config,status,now)
+            if not explore:raise RuntimeError("Bounded cursor discovery refused: insufficient fresh quota headroom")
+            crawler["maintenance_verification_enabled"]=False
+            crawler["image_archive_enabled"]=False
+            crawler["explore_time_limit_seconds"]=min(2700,int(crawler.get("explore_time_limit_seconds") or 2700))
+            crawler["manual_request_delay_seconds"]=max(.30,float(crawler.get("manual_request_delay_seconds") or 0))
+            print(f"Bounded quota discovery: {explore} pages; no rolling verification or images",flush=True)
+        elif crawler.get("coverage_sweep_only"):
             recovery=recovery_budget(config,status,now)
             if recovery < 101:
                 crawler["maintenance_verification_enabled"]=False
@@ -160,7 +184,7 @@ def apply(config, now=None, status=None):
                     int(crawler.get("maintenance_verification_time_limit_seconds") or 1800),
                     int(p.get("max_verification_seconds",1800))))
         for key,cap in {"latest_max_pages":pages,"maintenance_verification_budget":verification,"maintenance_priority_budget":priority,
-                        "missing_verification_budget":50,"enrichment_budget":min(200,verification),"explore_pages_per_run":50,"explore_pages_max":50}.items():
+                        "missing_verification_budget":50,"enrichment_budget":min(200,verification),"explore_pages_per_run":explore,"explore_pages_max":explore}.items():
             crawler[key]=min(int(crawler.get(key) or cap),cap)
         print(f"Quota maintenance: latest pages={crawler['latest_max_pages']}, rolling checks={crawler['maintenance_verification_budget']}, priority={crawler['maintenance_priority_budget']}",flush=True)
     return config

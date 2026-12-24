@@ -1,5 +1,5 @@
 name: Update SpicyChat archive
-run-name: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, 'Start bounded quota discovery')) && 'Bounded cursor discovery · quota guarded' || (github.event_name == 'push' && contains(github.event.head_commit.message, 'Start extra rolling public maintenance')) && 'Extra rolling public maintenance · quota guarded' || (github.event_name == 'push' && contains(github.event.head_commit.message, 'Run sequential public archive sweep')) && 'Sequential public sweep · Lorebooks → Rulebooks → Bots' || inputs.run_mode == 'recover-catalog' && 'Missed deep sweep recovery · 2,500 pages' || (github.event_name == 'schedule' && github.event.schedule == '17 2 * * 1,3,5') && 'Automatic full-index catalog sweep' || (github.event_name == 'schedule' && github.event.schedule == '17 */4 * * *') && 'Automatic pending and inconclusive verification' || ((github.event_name == 'push' && contains(github.event.head_commit.message, 'Start bounded missing-ID verification') || inputs.run_mode == 'verify-missing') && 'Verify archived missing-ID backlog') || ((github.event_name == 'push' || inputs.run_mode == 'full-catalog') && 'Finish public catalog pass and verify absences') || ((github.event_name == 'workflow_dispatch' && inputs.run_mode == 'import-only') && 'Import queued QoL / Bot Status copies') || 'Update SpicyChat archive' }}
+run-name: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, 'Start full catalog data cleanup') || inputs.run_mode == 'full-data-cleanup') && 'Full catalog data cleanup · quota guarded' || (github.event_name == 'push' && contains(github.event.head_commit.message, 'Start bounded quota discovery')) && 'Bounded cursor discovery · quota guarded' || (github.event_name == 'push' && contains(github.event.head_commit.message, 'Start extra rolling public maintenance')) && 'Extra rolling public maintenance · quota guarded' || (github.event_name == 'push' && contains(github.event.head_commit.message, 'Run sequential public archive sweep')) && 'Sequential public sweep · Lorebooks → Rulebooks → Bots' || inputs.run_mode == 'recover-catalog' && 'Missed deep sweep recovery · 2,500 pages' || (github.event_name == 'schedule' && github.event.schedule == '17 2 * * 1,3,5') && 'Automatic full-index catalog sweep' || (github.event_name == 'schedule' && github.event.schedule == '17 */4 * * *') && 'Automatic catalog cleanup / pending verification' || ((github.event_name == 'push' && contains(github.event.head_commit.message, 'Start bounded missing-ID verification') || inputs.run_mode == 'verify-missing') && 'Verify archived missing-ID backlog') || ((github.event_name == 'push' || inputs.run_mode == 'full-catalog') && 'Finish public catalog pass and verify absences') || ((github.event_name == 'workflow_dispatch' && inputs.run_mode == 'import-only') && 'Import queued QoL / Bot Status copies') || 'Update SpicyChat archive' }}
 
 on:
   # One-time, user-requested kickoff. A GitHub-app push of this exact marker
@@ -11,6 +11,7 @@ on:
       - ".github/verify-missing-trigger.txt"
       - ".github/rolling-maintenance-trigger.txt"
       - ".github/bounded-discovery-trigger.txt"
+      - ".github/full-catalog-cleanup-trigger.txt"
   workflow_dispatch:
     inputs:
       run_mode:
@@ -22,6 +23,7 @@ on:
           - "discovery"
           - "import-only"
           - "full-catalog"
+          - "full-data-cleanup"
           - "recover-catalog"
           - "verify-missing"
       discovery_pages:
@@ -72,6 +74,7 @@ jobs:
       allowed: ${{ steps.cooldown.outputs.allowed }}
       maxout_extra: ${{ steps.cooldown.outputs.maxout_extra }}
       bounded_discovery: ${{ steps.cooldown.outputs.bounded_discovery }}
+      full_catalog_cleanup: ${{ steps.cooldown.outputs.full_catalog_cleanup }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -80,6 +83,22 @@ jobs:
         id: cooldown
         shell: bash
         run: |
+          if [[ "${{ (github.event_name == 'push' && contains(github.event.head_commit.message, 'Start full catalog data cleanup')) || inputs.run_mode == 'full-data-cleanup' }}" == "true" ]]; then
+            if [[ "$(python scripts/quota_maintenance.py --maxout-extra)" == true ]]; then
+              echo "maxout_extra=true" >> "$GITHUB_OUTPUT"
+              echo "full_catalog_cleanup=true" >> "$GITHUB_OUTPUT"
+              echo "allowed=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "allowed=false" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+          if [[ "${{ github.event_name }}:${{ github.event.schedule }}" == "schedule:17 2 * * 1,3,5" && "$(python scripts/quota_maintenance.py --maxout-extra)" == true ]]; then
+            echo "maxout_extra=true" >> "$GITHUB_OUTPUT"
+            echo "bounded_discovery=true" >> "$GITHUB_OUTPUT"
+            echo "allowed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [[ "${{ github.event_name == 'push' && contains(github.event.head_commit.message, 'Start bounded quota discovery') }}" == "true" ]]; then
             if [[ "$(python scripts/quota_maintenance.py --maxout-extra)" == true ]]; then
               echo "maxout_extra=true" >> "$GITHUB_OUTPUT"
@@ -92,6 +111,7 @@ jobs:
           fi
           if [[ ( "${{ github.event_name }}:${{ github.event.schedule }}" == "schedule:17 */4 * * *" || "${{ github.event_name == 'push' && contains(github.event.head_commit.message, 'Start extra rolling public maintenance') }}" == "true" ) && "$(python scripts/quota_maintenance.py --maxout-extra)" == true ]]; then
             echo "maxout_extra=true" >> "$GITHUB_OUTPUT"
+            if [[ "${{ github.event_name }}:${{ github.event.schedule }}" == "schedule:17 */4 * * *" ]]; then echo "full_catalog_cleanup=true" >> "$GITHUB_OUTPUT"; fi
             echo "allowed=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -188,7 +208,7 @@ jobs:
       SPICYCHAT_ARCHIVE_MANUAL_FULL_MAINTENANCE: ${{ github.event_name == 'workflow_dispatch' && inputs.full_maintenance && 'true' || 'false' }}
       # Dedicated catalog audit bypasses only the manual cooldown; the R2 quota
       # guard, write soft-stop and resume checkpoints remain fully enforced.
-      SPICYCHAT_ARCHIVE_CATALOG_AUDIT: ${{ ((github.event_name == 'push' && !contains(github.event.head_commit.message, 'Start bounded missing-ID verification') && needs.preflight.outputs.maxout_extra != 'true') || inputs.run_mode == 'full-catalog' || (github.event_name == 'schedule' && github.event.schedule == '17 2 * * 1,3,5')) && 'true' || 'false' }}
+      SPICYCHAT_ARCHIVE_CATALOG_AUDIT: ${{ needs.preflight.outputs.bounded_discovery != 'true' && ((github.event_name == 'push' && !contains(github.event.head_commit.message, 'Start bounded missing-ID verification') && needs.preflight.outputs.maxout_extra != 'true') || inputs.run_mode == 'full-catalog' || (github.event_name == 'schedule' && github.event.schedule == '17 2 * * 1,3,5')) && 'true' || 'false' }}
       # A separate verification-only run does not search Typesense, fetch images,
       # or perform the normal 5,000-bot rolling enrichment pass.
       SPICYCHAT_ARCHIVE_VERIFY_MISSING: ${{ ((github.event_name == 'push' && contains(github.event.head_commit.message, 'Start bounded missing-ID verification')) || inputs.run_mode == 'verify-missing' || (github.event_name == 'schedule' && github.event.schedule == '17 */4 * * *' && needs.preflight.outputs.maxout_extra != 'true')) && 'true' || 'false' }}
@@ -199,6 +219,7 @@ jobs:
       # Materialized bot writes remain parallel. Typesense discovery starts
       # with smaller four-page requests and automatically shrinks further on
       # transient errors (4 -> 2 -> 1); never skip the requested page.
+      SPICYCHAT_ARCHIVE_FULL_CATALOG_CLEANUP: ${{ needs.preflight.outputs.full_catalog_cleanup == 'true' && 'true' || 'false' }}
       SPICYCHAT_ARCHIVE_BOUNDED_DISCOVERY: ${{ needs.preflight.outputs.bounded_discovery == 'true' && 'true' || 'false' }}
       SPICYCHAT_ARCHIVE_R2_WRITE_WORKERS: "8"
       SPICYCHAT_ARCHIVE_TYPESENSE_BATCH_SIZE: "4"

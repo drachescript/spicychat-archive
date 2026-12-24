@@ -326,6 +326,9 @@ def _maintenance_character_refresh(
         maximum=16,
     )
 
+    full_catalog=bool(crawler.get("quota_full_catalog_verification"))
+    if full_catalog:
+        priority_budget=0
     order = store.discovery_order
     total = len(order)
     priority = list(dict.fromkeys(run_state.setdefault("priorityEnrichment", [])))
@@ -362,7 +365,7 @@ def _maintenance_character_refresh(
     # At most ten HEAD checks and ten ordinary verification slots; no R2 LIST.
     targeted = []
     targeted_state = None
-    if crawler.get("scheduled_latest_only") and not crawler.get("coverage_sweep_only") and not crawler.get("verify_missing_only"):
+    if crawler.get("scheduled_latest_only") and not full_catalog and not crawler.get("coverage_sweep_only") and not crawler.get("verify_missing_only"):
         try:
             audit = store.get_json(store.key("indexes","discovery-id-audit.json"),None)
             if isinstance(audit,dict) and isinstance(audit.get("generatedAt"),str):
@@ -684,6 +687,8 @@ def _maintenance_character_refresh(
             "lastRunWorkers": workers,
             "lastRunDurationSeconds": elapsed,
             "lastRunTimeLimited": time_limited,
+            "lastRunPurpose": "full-catalog-data-cleanup" if full_catalog else "rolling-verification",
+            "lastRunSkipped": False,
         }
     )
 
@@ -832,7 +837,8 @@ def maintenance_configure_cloud(config: dict[str, Any], store):
         run_state: dict[str, Any],
     ):
         if ((run_config.get("crawler") or {}).get("verify_missing_only") or
-                (run_config.get("crawler") or {}).get("coverage_sweep_only")):
+                (run_config.get("crawler") or {}).get("coverage_sweep_only") or
+                (run_config.get("crawler") or {}).get("quota_full_catalog_verification")):
             # Preserve stored rankings and the site runtime config, while making
             # zero public Typesense discovery/listing requests.
             return {"ok": False, "skipped": True, "count": 0,

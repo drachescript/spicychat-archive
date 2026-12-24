@@ -21,3 +21,7 @@ It uses the same writer lock, fresh provider report, five-hour stop and
 995k cutoff; no rolling verification, image work, or fallback. A request
 outside the permitted window or insufficient quota is skipped. This does
 not unlock ordinary deep campaigns or fabricate writes.
+
+### Full-catalog data cleanup
+
+The four-hour extra slot now prioritizes sequential Character API verification of the entire known-ID order using the existing durable verificationSweep cursor. The regular six-hour run still checks newest/priority changes and advances the same cursor. During the extra window the scheduled deep-index slots become bounded cursor discovery rather than being skipped. Use the full-data-cleanup dispatch or the explicit full catalog cleanup trigger for another guarded batch. The full-data cleanup skips listing and priority work, retains deferred retries, and checks up to the existing 16,000-ID envelope per batch. A completed cursor pass means every position was attempted, not that every response succeeded; transient results are retried through the regular queue. Completion across the entire million-plus catalog requires many batches and is not guaranteed within the current billing cycle. No synthetic writes; only actual observed public changes are materialized.

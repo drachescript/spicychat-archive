@@ -350,6 +350,23 @@ class MaintenanceSweepTests(unittest.TestCase):
             self.assertEqual(second["verificationCursor"], 1)
             self.assertEqual(second["verificationCompletedPasses"], 1)
 
+    def test_full_catalog_cleanup_resumes_and_preserves_priority_queue(self):
+        store=FakeStore(["bot-a","bot-b","bot-c"])
+        state={"priorityEnrichment":["priority-only"],"verificationSweep":{"cursor":1}}
+        config={"crawler":{"quota_full_catalog_verification":True,"scheduled_latest_only":True,
+                           "maintenance_verification_budget":2,"maintenance_priority_budget":2,
+                           "maintenance_verification_workers":1}}
+        client=FakeClient()
+        with patch.object(client,"character",wraps=client.character) as requests, \
+             patch.object(archive,"load_bot",side_effect=make_record), \
+             patch.object(archive,"save_bot",return_value=True):
+            result=maintenance._maintenance_character_refresh(client,config,"2026-12-24T02:00:00Z",state,store=store)
+        self.assertEqual([call.args[0] for call in requests.call_args_list],["bot-b","bot-c"])
+        self.assertEqual(result["priorityProcessed"],0)
+        self.assertEqual(result["verificationCursor"],0)
+        self.assertEqual(state["priorityEnrichment"],["priority-only"])
+        self.assertEqual(state["verificationSweep"]["lastRunPurpose"],"full-catalog-data-cleanup")
+
     def test_metric_only_updates_are_not_content_changes(self):
         store = FakeStore(["bot-a"])
         state = {"priorityEnrichment": []}

@@ -109,6 +109,17 @@ def paced_caps(config,status,now):
     pages=min(p['max_latest_pages'],4+extra//300)
     return max(4,pages),max(100,verification),min(p.get('max_priority_per_run',1000),max(50,verification//4))
 
+def full_catalog_budget(config,status,now):
+    if not maxout_extra(config,now) or paced_room(config,status,now)<5500:return 0
+    try:
+        guard=config["storage"]["quota_guard"]
+        usage=status["usage"]
+        if guard["storage_pause_bytes"]-usage["storageBytes"]<512*1024*1024:return 0
+        # Reserve for index publication/inventory and multiple reads per check.
+        read_room=max(0,guard["class_b_pause"]-usage["classB"]-250000)
+        return min(paced_caps(config,status,now)[1],read_room//4)
+    except (KeyError,TypeError,ValueError):return 0
+
 def inventory_due(config,status,audit,now):
     """During the window, refresh stale complete inventories only with paced room."""
     if not active(config,now):
@@ -152,7 +163,10 @@ def recovery_budget(config,status,now):
 
 def apply(config, now=None, status=None):
     now=now or datetime.now(timezone.utc)
-    if (config.get("crawler") or {}).get("quota_bounded_discovery") and not active(config,now):
+    flags=config.get("crawler") or {}
+    if flags.get("quota_full_catalog_verification") and (full_catalog_budget(config,status,now)<100):
+        raise RuntimeError("Full catalog cleanup refused: outside extra window or insufficient fresh quota")
+    if flags.get("quota_bounded_discovery") and not active(config,now):
         raise RuntimeError("Bounded cursor discovery refused: maintenance window closed")
     if active(config,now):
         crawler=config.setdefault("crawler",{})
@@ -167,6 +181,13 @@ def apply(config, now=None, status=None):
             crawler["explore_time_limit_seconds"]=min(2700,int(crawler.get("explore_time_limit_seconds") or 2700))
             crawler["manual_request_delay_seconds"]=max(.30,float(crawler.get("manual_request_delay_seconds") or 0))
             print(f"Bounded quota discovery: {explore} pages; no rolling verification or images",flush=True)
+        elif crawler.get("quota_full_catalog_verification"):
+            verification=full_catalog_budget(config,status,now)
+            crawler["maintenance_verification_enabled"]=True
+            crawler["image_archive_enabled"]=False
+            crawler["maintenance_verification_budget"]=verification
+            crawler["maintenance_verification_time_limit_seconds"]=3600
+            print(f"Class A full catalog data cleanup: up to {verification} sequential API checks; resume saved cursor",flush=True)
         elif crawler.get("coverage_sweep_only"):
             recovery=recovery_budget(config,status,now)
             if recovery < 101:

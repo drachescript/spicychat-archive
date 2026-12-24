@@ -61,3 +61,16 @@ class MonthlyMaxoutTests(unittest.TestCase):
         self.assertEqual(bounded_discovery_pages(self.c,near,now),0)
         self.assertEqual(bounded_discovery_pages(self.c,status,datetime(2026,12,27,19,tzinfo=timezone.utc)),0)
         with self.assertRaises(RuntimeError):apply(deepcopy(c),now,near)
+
+    def test_full_catalog_cleanup_fresh_and_bounded(self):
+        now=datetime(2026,12,24,2,tzinfo=timezone.utc)
+        status={'checkedAt':'2026-12-24T01:59:00Z','monthStart':'2026-11-28T00:00:00Z','selectedMode':'r2','r2ReadAllowed':True,'reasonCodes':[],
+                'usage':{'classA':830443,'classB':4418301,'storageBytes':5770462148}}
+        c=deepcopy(self.c);c['crawler'].update(quota_full_catalog_verification=True,scheduled_latest_only=True)
+        result=apply(deepcopy(c),now,status)['crawler']
+        self.assertEqual(result['maintenance_verification_budget'],16000)
+        self.assertTrue(result['maintenance_verification_enabled'])
+        self.assertFalse(result['image_archive_enabled'])
+        with self.assertRaises(RuntimeError):apply(deepcopy(c),now,None)
+        with self.assertRaises(RuntimeError):apply(deepcopy(c),now,status|{'usage':status['usage']|{'classA':980000}})
+        with self.assertRaises(RuntimeError):apply(deepcopy(c),datetime(2026,12,27,19,tzinfo=timezone.utc),status)

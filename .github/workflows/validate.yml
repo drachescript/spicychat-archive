@@ -43,6 +43,8 @@ jobs:
         run: pip install -r requirements.txt -r requirements-research.txt
       - name: Python unit tests
         run: python -m unittest discover -s tests -v
+      - name: Public archived book downloads
+        run: node --test --experimental-default-type=module tests/public-book-downloads.test.mjs
       - name: Shared language evidence tests
         run: node --test --experimental-default-type=module tests/language-filter.test.mjs
       - name: Private report queue tests

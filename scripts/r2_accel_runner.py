@@ -173,6 +173,8 @@ def _install_scheduled_archive_profile() -> None:
 
     def load_scheduled_profile():
         config = _apply_scheduled_archive_profile(original_load_config())
+        if os.environ.get("SPICYCHAT_ARCHIVE_FULL_CATALOG_CLEANUP")=="true":
+            config["crawler"]["quota_full_catalog_verification"]=True
         print(
             "Scheduled archive: newest bots until 3 known-overlap pages, "
             "then rolling Character API verification and missing checks; "

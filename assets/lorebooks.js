@@ -1,3 +1,4 @@
+import {lorebookDownload,bindBookDownload} from './public-book-downloads.js';
 import {readLanguageFilter,languageParams,mountLanguageFilter,languageMatches,addLanguageLabels} from './language-filter.js';
 import {decodeLorebookSnapshots} from './lorebook-snapshot-codec.js';
 const app=document.querySelector('#app');
@@ -160,6 +161,7 @@ async function detail(){
   const rt=await runtime(),compact=id.replaceAll('-',''),prefix=compact.slice(0,2)||'__';
   let record;
   try{record=decodeLorebookSnapshots(await fetchJsonRetryStale404(base(rt)+'/lorebooks/'+prefix+'/'+encodeURIComponent(id)+'.json'));}catch{app.innerHTML='<div class="error">This Lorebook record is unavailable or could not be decoded.</div>';return;}
+  const download=lorebookDownload(record,id);
   const detail=record.detail||record.listing||{},entries=Array.isArray(detail.entries)?detail.entries:[],tags=normalizeTags(detail.tags||record.listing?.tags);
   document.title=(detail.name||'Lorebook')+' · SpicyChat Archive';
   const img=imageUrl(detail.avatar_url||record.listing?.avatar_url);
@@ -171,11 +173,12 @@ async function detail(){
     '<div><div class="lorebook-detail-title"><h1>'+esc(detail.name||id)+'</h1>'+statusBadge+'</div>'+
     (detail.creator_username?'<a class="creator-link" href="'+esc(creatorHref(detail.creator_username))+'">@'+esc(detail.creator_username)+'</a>':'')+
     '<p>'+esc(detail.description||'No description archived.')+'</p><div class="lorebook-tags">'+tags.map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+
-    '<div class="detail-actions"><a class="secondary-button" href="https://spicychat.ai/lorebook/'+encodeURIComponent(id)+'" target="_blank" rel="noopener">Open on SpicyChat</a><a class="secondary-button" href="../lorebooks/?creator='+encodeURIComponent(detail.creator_username||'')+'">More from creator</a></div></div></section>'+
+    '<div class="detail-actions"><a class="secondary-button" href="https://spicychat.ai/lorebook/'+encodeURIComponent(id)+'" target="_blank" rel="noopener">Open on SpicyChat</a><a class="secondary-button" href="../lorebooks/?creator='+encodeURIComponent(detail.creator_username||'')+'">More from creator</a>'+(download?'<button type="button" class="secondary-button" data-download-lorebook>Download saved entries (JSON)</button>':'')+'</div>'+(download?'<p class="filter-note">Saved entries: '+fmt(download.entries.length)+' · captured '+esc(date(download.archive.capturedAt))+'. Archive JSON; native import compatibility is not guaranteed.</p>':'<p class="filter-note">No saved public entry data is available to download.</p>')+'</div></section>'+
     '<section class="stats-grid lorebook-detail-stats"><div class="stat"><b>'+fmt(detail.num_entries||entries.length)+'</b><span>Entries</span></div><div class="stat"><b>'+fmt(detail.numAttachedCharacters)+'</b><span>Attached characters</span></div><div class="stat"><b>'+fmt(detail.version)+'</b><span>Lorebook version</span></div><div class="stat"><b>'+fmt(versions.length)+'</b><span>Archived versions</span></div></section>'+
     '<section class="table-card"><h2>Archive record</h2><div class="lorebook-meta-grid"><div><span>First captured</span><b>'+date(record.firstSeenAt)+'</b></div><div><span>Last observed</span><b>'+date(record.lastObservedAt)+'</b></div><div><span>Created</span><b>'+date(detail.createdAt)+'</b></div><div><span>Updated</span><b>'+date(detail.updatedAt)+'</b></div><div><span>ID</span><b class="mono">'+esc(id)+'</b></div><div><span>Rating</span><b>'+(detail.is_nsfw?'NSFW':'SFW')+'</b></div></div></section>'+
     '<section class="table-card"><div class="results-head"><h2>Entries</h2><span>'+fmt(entries.length)+'</span></div><div class="lorebook-entry-list">'+(entries.length?entries.map(entryCard).join(''):'<div class="empty">The archived detail response did not include entries.</div>')+'</div></section>'+
     '<section class="table-card"><h2>Public-status history</h2><div class="lorebook-history-list">'+(statusHistory.length?statusHistory.slice().reverse().map(x=>'<div class="recent-run"><span>'+date(x.from||x.at)+'</span><b>'+esc(x.status||'unknown')+'</b></div>').join(''):'<div class="empty">No status history yet.</div>')+'</div></section>'+
     '<section class="table-card"><h2>Content history</h2><p class="filter-note">Each meaningful Lorebook version is preserved. Entry-content changes are represented by version snapshots rather than source noise.</p><div class="lorebook-history-list">'+(history.length?history.slice().reverse().slice(0,200).map(x=>'<details class="history-detail"><summary><b>'+esc(x.field||'Change')+'</b><span>'+date(x.at)+'</span></summary><div class="history-diff"><div><span>Before</span><div class="pre">'+esc(renderValue(x.from??(x.fromCount!=null?x.fromCount:'—')))+'</div></div><div><span>After</span><div class="pre">'+esc(renderValue(x.to??(x.toCount!=null?x.toCount:'—')))+'</div></div></div></details>').join(''):'<div class="empty">No content changes after the first archived version yet.</div>')+'</div></section>';
+  bindBookDownload(app,"[data-download-lorebook]",download,"lorebook-"+id+".json");
 }
 (async()=>{try{if(page==='lorebook')await detail();else await browse();}catch(e){console.error(e);app.innerHTML='<div class="error">Could not load Lorebook archive: '+esc(e.message||e)+'</div>';}})();

@@ -1,3 +1,4 @@
+import {rulebookDownload,rulebookListingDownload,bindBookDownload} from './public-book-downloads.js';
 import {readLanguageFilter,languageParams,mountLanguageFilter,languageMatches,addLanguageLabels} from './language-filter.js';
 import {canonicalRulebookTag, parseRulebookTags, matchesRulebookTags, toggleRulebookTag, groupedRulebookTags, rulebookCoverSeedUrl, hasSavedPublicRuleContent} from './rulebook-filters.js';
 // Public Rulebook metadata only. Private rule bodies and hidden values are
@@ -268,7 +269,7 @@ function renderListingOnlyDetail(entry, id, seeds) {
     '<div class="lorebook-tags">'+tagsHtml(entry.tags)+'</div>'+
     '<div class="detail-actions"><a class="secondary-button" href="../deleted-rulebooks/">Unlisted Rulebooks</a>'+
     '<a class="secondary-button" href="../rulebooks/">Public Rulebooks</a>'+
-    '<a class="secondary-button" href="https://spicychat.ai/rulebook/'+esc(id)+'" target="_blank" rel="noopener noreferrer">Original SpicyChat page</a></div></div></section>'+
+    '<a class="secondary-button" href="https://spicychat.ai/rulebook/'+esc(id)+'" target="_blank" rel="noopener noreferrer">Original SpicyChat page</a><button type="button" class="secondary-button" data-download-listing>Download listing metadata (JSON)</button></div></div></section>'+
     '<section class="table-card"><h2>Historical public listing only</h2>'+
     '<p>The Archive retained publicly listed information, not the Rulebook definitions, meter instructions or hidden settings. This is not a recoverable full Rulebook. A listing disappearing does not prove deletion.</p>'+
     '<div class="lorebook-meta-grid">'+
@@ -280,6 +281,7 @@ function renderListingOnlyDetail(entry, id, seeds) {
     '<div><span>No longer listed since</span><b>'+esc(date(entry.unlistedSince))+'</b></div>'+
     '<div><span>Rulebook ID</span><b class="mono">'+esc(id)+'</b></div></div></section>'+
     publicMeterPreview(entry);
+  bindBookDownload(app,"[data-download-listing]",rulebookListingDownload(entry,id),"rulebook-listing-"+id+".json");
   bindBrokenCovers(app);
 }
 function renderDetail(record, id, seeds) {
@@ -296,6 +298,7 @@ function renderDetail(record, id, seeds) {
   }
   document.title=name+' · SpicyChat Archive';
   const image=savedCover(doc)||rulebookCoverSeedUrl(id,seeds);
+  const download=rulebookDownload(record);
   app.innerHTML='<section class="lorebook-detail-hero rulebook-detail-hero">'+coverMarkup(image,name,true)+'<div>'+
     '<div class="lorebook-detail-title"><h1>'+esc(name)+'</h1>'+
     (status!=='public'?'<span class="lorebook-status">No longer public</span>':'')+'</div>'+
@@ -304,7 +307,7 @@ function renderDetail(record, id, seeds) {
     '<div class="lorebook-tags">'+tagsHtml(tags)+'</div>'+
     '<div class="detail-actions"><a class="secondary-button" href="../deleted-rulebooks/">No longer public</a>'+
     '<a class="secondary-button" href="../rulebooks/">Still public</a>'+
-    '<a class="secondary-button" href="https://spicychat.ai/rulebook/'+esc(id)+'" target="_blank" rel="noopener">Original SpicyChat page</a></div>'+
+    '<a class="secondary-button" href="https://spicychat.ai/rulebook/'+esc(id)+'" target="_blank" rel="noopener">Original SpicyChat page</a>'+(download?'<button type="button" class="secondary-button" data-download-rulebook>Download saved Rulebook (JSON)</button>':'')+'</div>'+
     (status==='not-public'?'<p class="filter-note">Not in the last complete public listing. This does not prove deletion.</p>':'')+
     '</div></section>'+
     '<section class="stats-grid lorebook-detail-stats">'+
@@ -337,6 +340,7 @@ function renderDetail(record, id, seeds) {
       '<details class="history-detail"><summary>Listing '+esc(date(x.at))+'</summary>'+
       '<div class="pre">'+esc(JSON.stringify(x.metadata||{},null,2))+'</div></details>').join(''):
       '<div class="empty">No saved listing versions yet.</div>')+'</div></section>';
+  bindBookDownload(app,"[data-download-rulebook]",download,"rulebook-"+id+".json");
   bindBrokenCovers(app);
 }
 async function main() {

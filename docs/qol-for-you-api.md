@@ -370,3 +370,6 @@ publication retains the last successful snapshot. Mirror publication and
 API health are separate live resources, linked but not polled by the page.
 
 The projection batch may expand to 30,000 only with at least 50,000 Class A, 500,000 Class B and 1 GiB storage guard headroom. Otherwise the normal 10,000-record batch and bounded checkpoint remain in force. No projection cursor reset or extra native requests.
+
+## Independent NSFW evidence
+See [classification semantics](nsfw-classification.md). Bulk metadata includes nullable native flags and independent public-tag evidence. Expanded candidates accept `effectiveNsfw=true|false|unknown`. Missing or stale evidence requires native fallback; strict SFW accepts explicit false only. Attached lorebook classifications are returned independently in timestamp attachment evidence when available.

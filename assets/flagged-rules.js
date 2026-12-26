@@ -58,7 +58,7 @@ export function normalizeReviewBot(doc,source='public') {
     status:source==='restored'?trim(doc.status).toLowerCase():'public',
     source,
     image:source==='restored'?trim(doc.avatarFallback||doc.avatar):trim(doc.avatar_url),
-    nsfw:doc.is_nsfw===true||doc.isNsfw===true,
+    nsfw:typeof doc.is_nsfw==="boolean"?doc.is_nsfw:doc.classificationVersion===1?doc.isNsfw:null,
     messages:Number(doc.num_messages??doc.messages??0)||0,
     restoredAt:source==='restored'?trim(doc.restoredAt):''
   };

@@ -48,6 +48,7 @@ def project(bot_id, meta, at):
            "tags": safe_labels(p.get("tags"), OFFICIAL),
            "themes": safe_labels(p.get("themes"), THEMES),
            "messages": None}
+    if p.get("nsfwEvidence"):row["nsfwEvidence"]=p["nsfwEvidence"]
     messages = p.get("messages")
     if type(messages) is int and 0 <= messages <= 2**53-1:
         row["messages"] = messages

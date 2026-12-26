@@ -7,6 +7,8 @@ without making browsers fetch thousands of individual bot objects.
 """
 from __future__ import annotations
 
+from nsfw_classification import projection as nsfw_projection, capture as capture_nsfw, valid as valid_nsfw
+
 from archive_takedowns import suppressed, redact
 
 import argparse
@@ -126,9 +128,9 @@ def bot_title(record: dict[str, Any]) -> str:
     return str(lk.get("title") or "")
 
 
-def is_nsfw(record: dict[str, Any]) -> bool:
+def is_nsfw(record: dict[str, Any]) -> bool | None:
     lk = last_known(record)
-    return bool(lk.get("is_nsfw") or lk.get("avatar_is_nsfw"))
+    return nsfw_projection(record)["isNsfw"]
 
 
 def restoration_candidates(record: dict[str, Any]) -> list[dict[str, Any]]:
@@ -276,7 +278,7 @@ def creator_bot_meta(record: dict[str, Any], books=None) -> dict[str, Any]:
         "title": bot_title(record),
         "tags": lk.get("tags") if isinstance(lk.get("tags"), list) else [],
         "historicalTags": previous_bot_tags(record),
-        "isNsfw": is_nsfw(record),
+        **nsfw_projection(record),
         "avatar": source_avatar,
         "avatarFallback": None,
         "avatarArchived": False,
@@ -354,7 +356,7 @@ def text_search_meta(record: dict[str, Any]) -> list[Any]:
     row = [
         bot_name(record),
         creator_name(record),
-        bool(is_nsfw(record)),
+        is_nsfw(record),
         int(field_mask(record) or 0),
         text_bloom(record),
         record.get("lastSeenAt"),
@@ -377,7 +379,7 @@ def activity_rows(record: dict[str, Any]) -> list[dict[str, Any]]:
         "name": bot_name(record),
         "creator": creator_name(record),
         "title": bot_title(record),
-        "isNsfw": is_nsfw(record),
+        **nsfw_projection(record),
     }
     rows: list[dict[str, Any]] = []
     if record.get("firstSeenAt"):
@@ -474,7 +476,7 @@ def restored_row(record: dict[str, Any]) -> dict[str, Any] | None:
         "title": bot_title(record),
         "creator": creator_name(record),
         "tags": lk.get("tags") if isinstance(lk.get("tags"), list) else [],
-        "isNsfw": is_nsfw(record),
+        **nsfw_projection(record),
         "avatar": lk.get("avatar_url") or lk.get("avatar") or lk.get("image") or avatar.get("originalUrl"),
         "avatarFallback": None,
         "avatarArchived": False,

@@ -8,13 +8,14 @@ import json
 from archive_takedowns import suppressed
 from expanded_candidates import UUID, public_book_dates
 from recommendation_candidates import candidate_public
+from nsfw_classification import projection
 
 BASE_RECORDS=10000
 MAX_RECORDS=30000
 MAX_SHARD_BYTES=28*1024*1024
 STORAGE_RESERVE=384*1024*1024
 STATE="qol-projection-backfill-v1.json"
-PROJECTION_VERSION=4
+PROJECTION_VERSION=5
 
 def allowed(status):
     try:
@@ -52,7 +53,8 @@ class ProjectionBackfill:
         _,_,id,meta=entry
         record=self.store.get_json(self.store.bot_key(id),None)
         if not isinstance(record,dict) or record.get("id")!=id:return None
-        return candidate_public(record,self.books)
+        if (record.get("status") or {}).get("current") not in ("public","deleted"):return None
+        return projection(record),candidate_public(record,self.books)
     def transform(self,bucket,shard):
         if self.done or self.failed or self.attempted>=self.limit:return
         entries=[]
@@ -60,9 +62,9 @@ class ProjectionBackfill:
             if not isinstance(row,dict) or not isinstance(row.get("bots"),dict):continue
             for id,meta in sorted(row["bots"].items()):
                 if self.cursor and (bucket,creator,id)<=self.cursor:continue
-                if not UUID.fullmatch(id) or suppressed(id) or not isinstance(meta,dict) or meta.get("status")!="public":continue
+                if not UUID.fullmatch(id) or suppressed(id) or not isinstance(meta,dict) or meta.get("status") not in ("public","deleted"):continue
                 p=meta.get("recommendationPublic")
-                if isinstance(p,dict) and p.get("projectionVersion")==PROJECTION_VERSION:continue
+                if meta.get("classificationVersion")==1 and "classificationTransitions" in meta and (meta.get("status")=="deleted" or isinstance(p,dict) and p.get("projectionVersion")==PROJECTION_VERSION):continue
                 entries.append((bucket,creator,id,meta))
                 if len(entries)>=self.limit-self.attempted:break
             if len(entries)>=self.limit-self.attempted:break
@@ -76,10 +78,15 @@ class ProjectionBackfill:
             print("QoL projection backfill paused: source read failed.",flush=True)
             return
         modified=[]
-        for (*_,meta),p in zip(entries,projected):
-            if p is not None and p!=meta.get("recommendationPublic"):
-                modified.append((meta,meta.get("recommendationPublic")))
-                meta["recommendationPublic"]=p
+        for (*_,meta),result in zip(entries,projected):
+            if result is None:continue
+            classification,p=result
+            update={**classification}
+            if p is not None:update["recommendationPublic"]=p
+            if any(meta.get(k)!=v or k not in meta for k,v in update.items()):
+                old={k:meta[k] for k in update if k in meta}
+                modified.append((meta,old,tuple(update)))
+                meta.update(update)
         if modified:
             previous_at=shard.get("generatedAt")
             shard["generatedAt"]=self.at
@@ -89,9 +96,9 @@ class ProjectionBackfill:
                 self.store.put_json(self.store.key("indexes","creators",f"{bucket:02x}.json"),shard,public=True)
             except Exception:
                 shard["generatedAt"]=previous_at
-                for meta,old in modified:
-                    if old is None:meta.pop("recommendationPublic",None)
-                    else:meta["recommendationPublic"]=old
+                for meta,old,keys in modified:
+                    for k in keys:meta.pop(k,None)
+                    meta.update(old)
                 self.failed=True
                 print("QoL projection backfill paused: shard write/size limit.",flush=True)
                 return

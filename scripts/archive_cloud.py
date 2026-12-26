@@ -8,6 +8,8 @@ snapshots live in R2 instead of Git.
 """
 from __future__ import annotations
 
+from nsfw_classification import projection as nsfw_projection, capture as capture_nsfw, valid as valid_nsfw
+
 from archive_takedowns import suppressed, redact
 
 import json
@@ -87,7 +89,7 @@ def _cloud_summary(record: dict[str, Any]) -> dict[str, Any]:
         "statusSince": status.get("since"),
         "firstSeenAt": record.get("firstSeenAt"),
         "lastSeenAt": record.get("lastSeenAt"),
-        "isNsfw": bool(lk.get("is_nsfw") or lk.get("avatar_is_nsfw")),
+        **nsfw_projection(record),
         "avatar": legacy.normalize_avatar_url(lk.get("avatar_url") or lk.get("avatar") or lk.get("image") or avatar.get("originalUrl")),
         "avatarArchived": False,
         "messages": metrics.get("num_messages"),
@@ -153,6 +155,8 @@ def _collapse_current_sources(record: dict[str, Any]) -> dict[str, Any]:
                 ts.append(value)
     if not ts:
         return record
+    from nsfw_classification import evidence
+    record["classificationEvidence"]=evidence(record)
     merged: dict[str, Any] = {}
     for value in ts:
         merged = legacy.merge_last_known(merged, value)

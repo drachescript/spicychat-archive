@@ -51,6 +51,9 @@ def aggregate(shards: Iterable[dict[str, Any]], generated_at: str, rankings=(), 
     by_creator: dict[str, Counter[str]] = defaultdict(Counter)
     creator_labels: dict[str, str] = {}
     counted_ids: set[str] = set()
+    classification = Counter()
+    transition_counts = Counter()
+    transition_rows = 0
     indexed = tagged = assignments = 0
     creators: set[str] = set()
 
@@ -73,6 +76,21 @@ def aggregate(shards: Iterable[dict[str, Any]], generated_at: str, rankings=(), 
                     continue
                 counted_ids.add(bot_key)
                 indexed += 1
+                effective = meta.get("isNsfw") if meta.get("classificationVersion")==1 else None
+                avatar = meta.get("avatarIsNsfw") if meta.get("classificationVersion")==1 else None
+                public = meta.get("publicNsfwTag") if meta.get("classificationVersion")==1 else None
+                if public is None and isinstance(meta.get("tags"),list) and meta["tags"]:
+                    public=any(norm_tag(t)=="nsfw" for t in meta["tags"])
+                def state(v):return "true" if v is True else "false" if v is False else "unknown"
+                classification["effective:"+state(effective)]+=1
+                classification["avatar:"+state(avatar)]+=1
+                classification["tag:"+state(public)]+=1
+                classification["combination:"+state(effective)+":"+state(public)]+=1
+                trans=meta.get("classificationTransitions")
+                if isinstance(trans,dict):
+                    transition_rows+=1
+                    for key,value in trans.items():
+                        if key in {f"{k}:{d}" for k in ("is_nsfw","avatar_is_nsfw","tags") for d in ("toTrue","toFalse")} and type(value) is int and value>=0:transition_counts[key]+=value
                 if expanded is not None:
                     expanded.add(bot_key, meta)
                 if mirror is not None:
@@ -145,6 +163,7 @@ def aggregate(shards: Iterable[dict[str, Any]], generated_at: str, rankings=(), 
             "source": "Last-known tag fields on creator-indexed Archive bots",
         },
         "performance": {**performance.report(), "rankingTagSamples": performance.ranking_report({key for key,_ in counts.most_common(80)})},
+        "nsfwClassification": {"denominator":indexed,"generatedAt":generated_at,"counts":dict(classification),"historicalTransitions":{"rowsWithRetainedHistory":transition_rows,"counts":dict(transition_counts),"coverage":"partial retained field history; not creator edits"},"effectiveKnown":classification["effective:true"]+classification["effective:false"],"source":"creator-index; legacy combined flags excluded; historical observations"},
         "distinctTags": len(counts),
         "oneUseTags": sum(n == 1 for n in counts.values()),
         "allTagLabels": [labels[key] for key in sorted(counts)],
@@ -166,6 +185,7 @@ def updated_history(existing: Any, overview: dict[str, Any], all_counts: dict[st
         raise RuntimeError("Malformed tag-statistics history")
     date = overview["generatedAt"][:10]
     entry = {"date": date, "indexedBots": overview["coverage"]["indexedBots"], "counts": all_counts}
+    if "nsfwClassification" in overview:entry["nsfwClassification"]=overview["nsfwClassification"]
     # Keep only top 80 tags per snapshot; no old performance is fabricated.
     if overview.get("performance"):
         entry["performance"] = overview["performance"]["coverage"]

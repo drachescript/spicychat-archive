@@ -140,7 +140,7 @@ def enrich(record,doc,at,projection,books=None):
     desc=terms(doc.get("description"))
     extra=set().union(*(terms(doc.get(k)) for k in fields if k not in ("name","title","description")))
     projection["discoveryKeywords"]=sorted(desc,key=lambda t:(len(t.split()),t))[:96]
-    projection["projectionVersion"]=4
+    projection["projectionVersion"]=5
     projection.update(content_projection(doc))
     projection["contentKeywordHashes"]=[sha256(t.encode()).hexdigest()[:16] for t in sorted(extra-desc,key=lambda t:(len(t.split()),t))[:32]]
     attachment=attachment_evidence(doc,at,books or {})
@@ -225,7 +225,7 @@ class ExpandedCatalog:
         filter_meta=p.get("filterEvidence")
         if isinstance(filter_meta,dict):
             self.filter_rows+=1
-            filter_meta=[filter_meta.get("tags"),filter_meta.get("definitionSize")]
+            filter_meta=[filter_meta.get("tags"),filter_meta.get("definitionSize")]+([filter_meta["effectiveNsfw"]] if type(filter_meta.get("effectiveNsfw")) is bool else [])
         else:filter_meta=None
         # A later term in this row may evict an earlier one.
         keys={k for k in keys if not k.startswith(("topic:","title-topic:")) or k in self.topic_keys}
@@ -280,7 +280,7 @@ class ExpandedCatalog:
                         if len(rows)>floor:entry["pools"][pool]=rows[:max(floor,len(rows)//2)];trimmed=True
             if not trimmed:raise ValueError("expanded shard exceeds size limit")
             sizes=measure()
-        return {"contract":CONTRACT,"schemaVersion":1,"snapshot":self.at,"generatedAt":self.at,"shards":SHARDS,"poolLimit":600,"coverage":{"indexedRows":self.indexed,"eligiblePublicRows":self.eligible,"incremental":True,"dateEvidenceRows":dict(self.evidence_counts),"completeCatalog":self.indexed==self.eligible,"attachmentSemantics":"complete only for explicit none; lower bounds historical and partial"},"kinds":["all","tag","tag-pair","keyword","theme","fandom","language","creator","topic","title-topic",*[f+"-theme" for f in FIELDS]],"contentMatching":{"version":1,"filterEvidenceRows":self.filter_rows,"filters":{"includeTags":"all-of","excludeTags":"none-of","definitionSizes":"any-of","maxTagsPerList":12,"tagVocabulary":sorted(OFFICIAL),"maxDefinitionSizes":5,"definitionSizesAvailable":CONTENT_RULE["definitionSizes"]},"fieldThemes":sorted(CONTENT_THEMES),"commonTermsSuppressed":suppressed_common,"commonTermThreshold":0.2,"titleTopicLimit":2048},"topic":{"normalization":"NFKC lowercase whitespace","match":"bounded-exact-lexical-hash","selectedTerms":sum(k.startswith("topic:") for k in self.topic_keys),"termLimit":TOPIC_LIMIT,"selectionTruncated":self.topic_overflow,"relevantLimit":100,"otherPoolLimit":20},"pools":POOLS,"datePools":DATE_POOLS,"fandoms":FANDOMS,"pairTags":sorted(PAIR_TAGS)},payloads
+        return {"contract":CONTRACT,"schemaVersion":1,"snapshot":self.at,"generatedAt":self.at,"shards":SHARDS,"poolLimit":600,"coverage":{"indexedRows":self.indexed,"eligiblePublicRows":self.eligible,"incremental":True,"dateEvidenceRows":dict(self.evidence_counts),"completeCatalog":self.indexed==self.eligible,"attachmentSemantics":"complete only for explicit none; lower bounds historical and partial"},"kinds":["all","tag","tag-pair","keyword","theme","fandom","language","creator","topic","title-topic",*[f+"-theme" for f in FIELDS]],"contentMatching":{"version":1,"filterEvidenceRows":self.filter_rows,"filters":{"effectiveNsfw":"true|false|unknown","includeTags":"all-of","excludeTags":"none-of","definitionSizes":"any-of","maxTagsPerList":12,"tagVocabulary":sorted(OFFICIAL),"maxDefinitionSizes":5,"definitionSizesAvailable":CONTENT_RULE["definitionSizes"]},"fieldThemes":sorted(CONTENT_THEMES),"commonTermsSuppressed":suppressed_common,"commonTermThreshold":0.2,"titleTopicLimit":2048},"topic":{"normalization":"NFKC lowercase whitespace","match":"bounded-exact-lexical-hash","selectedTerms":sum(k.startswith("topic:") for k in self.topic_keys),"termLimit":TOPIC_LIMIT,"selectionTruncated":self.topic_overflow,"relevantLimit":100,"otherPoolLimit":20},"pools":POOLS,"datePools":DATE_POOLS,"fandoms":FANDOMS,"pairTags":sorted(PAIR_TAGS)},payloads
 
 def publish(store,catalog,stats_path=None):
     if not catalog.eligible:return False

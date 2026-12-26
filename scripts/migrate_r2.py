@@ -2,6 +2,8 @@
 """One-time migration of the existing Git archive into Cloudflare R2."""
 from __future__ import annotations
 
+from nsfw_classification import projection as nsfw_projection, capture as capture_nsfw, valid as valid_nsfw
+
 import argparse
 import json
 import mimetypes
@@ -24,6 +26,8 @@ def utc_now() -> str:
 
 def collapse_record(record: dict[str, Any], store: R2ArchiveStore) -> dict[str, Any]:
     record = deepcopy(record)
+    from nsfw_classification import evidence
+    record["classificationEvidence"] = evidence(record)
     current = record.get("current")
     if isinstance(current, dict):
         ts_docs = [v for k, v in current.items() if (k == "typesense" or k.startswith("typesense:")) and isinstance(v, dict)]
@@ -111,7 +115,7 @@ def upload_bots(store: R2ArchiveStore) -> tuple[list[str], dict[str, dict[str, A
                 "statusSince": (record.get("status") or {}).get("since"),
                 "firstSeenAt": record.get("firstSeenAt"),
                 "lastSeenAt": record.get("lastSeenAt"),
-                "isNsfw": bool(lk.get("is_nsfw") or lk.get("avatar_is_nsfw")),
+                **nsfw_projection(record),
                 "avatar": avatar.get("publicUrl") or legacy.normalize_avatar_url(lk.get("avatar_url") or lk.get("avatar") or lk.get("image")),
                 "avatarArchived": bool(avatar.get("publicUrl")),
                 "messages": metrics.get("num_messages"),

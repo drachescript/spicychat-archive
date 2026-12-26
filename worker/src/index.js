@@ -1262,7 +1262,7 @@ function refBase(type,id,result) {
   return {schemaVersion:1,contract:REF_CONTRACT,resource:{id,creationType:type},
     result,servedAt:new Date().toISOString(),
     metadata:Object.fromEntries(["name","title","description","creatorUsername","creatorId","tags",
-      "createdAt","publishedAt","updatedAt"].map(k=>[k,refObservation()])),
+      "createdAt","publishedAt","updatedAt","is_nsfw","avatar_is_nsfw","publicNsfwTag"].map(k=>[k,refObservation()])),
     metrics:{messageCount:refObservation(),ratingScoreRaw:refObservation(),ratingScoreInterpretation:"unverified"},
     availability:refAvailability(),
     archive:{firstSeenAt:null,lastSeenAt:null,lastChangeAt:null,standaloneRecordAvailable:null,
@@ -1305,14 +1305,22 @@ function refBot(record,id,recommendations=false) {
   if(recommendations && record.status?.current==="public")out.recommendationClassification=recClassification(snapshots);
   const mapping={name:["name"],title:["title"],description:["description"],creatorUsername:["creator_username"],
     creatorId:["creator_id","creator_user_id"],tags:["tags"],createdAt:["createdAt","created_at"],
-    publishedAt:["publishedAt","published_at"],updatedAt:["updatedAt","updated_at"]};
+    publishedAt:["publishedAt","published_at"],updatedAt:["updatedAt","updated_at"],is_nsfw:["is_nsfw"],avatar_is_nsfw:["avatar_is_nsfw"]};
   for(const [key,fields] of Object.entries(mapping)){
-    const normalize=key==="tags"?refTags:key.endsWith("At")?(recommendations?refNativeIso:refIso):refString;
+    const normalize=key.endsWith("nsfw")?(v=>typeof v==="boolean"?v:null):key==="tags"?refTags:key.endsWith("At")?(recommendations?refNativeIso:refIso):refString;
     for(const snap of snapshots){
       const field=fields.find(k=>normalize(snap.row[k])!==null);
       if(field){out.metadata[key]={...refObservation(normalize(snap.row[field]),"archive-public-crawler",snap.at,field),nativeSource:snap.source};break;}
     }
   }
+  for(const k of ["is_nsfw","avatar_is_nsfw","tags"]){
+    const e=record.classificationEvidence?.[k],v=e?.value;
+    if(e?.publicVerified===true&&REF_SOURCES.has(e.source)&&refIso(e.observedAt)&&
+      (k==="tags"?refTags(v)!==null:typeof v==="boolean"))
+      out.metadata[k]={...refObservation(v,"archive-public-crawler",e.observedAt,k),nativeSource:e.source};
+  }
+  const tagObs=out.metadata.tags;
+  if(Array.isArray(tagObs.value))out.metadata.publicNsfwTag={...tagObs,value:tagObs.value.some(t=>t.trim().toLowerCase()==="nsfw")};
   // Metric rows preserve their own source and timestamps. Do not use
   // metrics.latest: imported values and missing source dates are ambiguous.
   const history=Array.isArray(record.metrics?.history)?record.metrics.history:[];
@@ -1354,6 +1362,10 @@ function refBook(row,type,id,indexAt) {
     const ambiguous=(key==="name" && value===id)||(key==="tags" && Array.isArray(value)&&!value.length)||
       (typeof row[field]==="string" && row[field]==="");
     out.metadata[key]=ambiguous?refObservation(null,source,at,field,"ambiguous"):refObservation(value,source,at,field);
+  }
+  if(row.classificationVersion===1){
+    for(const k of ["is_nsfw","avatar_is_nsfw"]){const e=row.classificationEvidence?.[k];if(typeof e?.value==="boolean")out.metadata[k]=refObservation(e.value,e.source,e.observedAt,k);}
+    if(typeof row.publicNsfwTag==="boolean")out.metadata.publicNsfwTag=refObservation(row.publicNsfwTag,row.publicTagsEvidence?.source,row.publicTagsEvidence?.observedAt,"tags");
   }
   out.metrics.messageCount=refObservation(null,null,null,null,"not-applicable");
   out.metrics.ratingScoreRaw=refObservation(null,null,null,null,"not-collected");
@@ -1571,6 +1583,8 @@ async function tsBot(record,id,env,type="chatbot"){
       const row=cat.rows.get(bookId);
       if(row?.status!=="public")continue;
       t.attachments.publicResolvedCount++;t.attachments.unresolvedCount--;
+      const classification=row.classificationVersion===1?row.classificationEvidence?.is_nsfw:null;
+      (t.attachments.classifications??=[]).push({id:bookId,is_nsfw:typeof classification?.value==="boolean"?classification.value:null,observedAt:refIso(classification?.observedAt),source:classification?.source??null});
       const dates=tsBook(row,"lorebook",bookId,cat.generatedAt),b=dates.nativeUpdatedAt,c=dates.archiveLastContentChangeAt;
       for(const [field,date] of [["effectiveUpdatedAtLowerBound",b],["effectiveContentChangeAtLowerBound",c]]){
         if(date.value&&date.value<=newest.at&&(!t[field].value||date.value>t[field].value))
@@ -1595,7 +1609,7 @@ async function handleArchiveReference(request,env,type,rawId,{recommendations=fa
   if(type==="persona"||(type==="groupChat"&&!timestamps))return refResponse(refBase(type,id,"unsupported-type"),200);
   const cache=globalThis.caches?.default;
   // Separate projection cache key preserves the original reference-v1 exact shape.
-  const key=new Request(new URL(recommendations?"/api/archive/recommendations/v1/internal-metadata-content1/"+id:timestamps?"/api/archive/timestamp-cache/v2/"+type+"/"+id:"/api/archive/reference-cache/v1/"+type+"/"+id,request.url).href);
+  const key=new Request(new URL(recommendations?"/api/archive/recommendations/v1/internal-metadata-content2/"+id:timestamps?"/api/archive/timestamp-cache/v3/"+type+"/"+id:"/api/archive/reference-cache/v2/"+type+"/"+id,request.url).href);
   if(cache){try{const hit=await cache.match(key);if(hit)return hit;}catch{}}
   const pendingKey=(recommendations?"recommendation-content1:":timestamps?"timestamp-v2:":"reference:")+type+":"+id;
   if(REF_PENDING.has(pendingKey))return (await REF_PENDING.get(pendingKey)).clone();
@@ -1622,7 +1636,13 @@ async function handleArchiveReference(request,env,type,rawId,{recommendations=fa
         const record=await refReadJson(env.ARCHIVE_BUCKET,"bots/"+id.slice(0,2)+"/"+id+".json",REF_RECORD_LIMIT);
         const found=record?.id===id&&record.status?.current==="public"&&verifiedArchivedPublic(record)&&tsSnapshots(record,id,type).length>0;
         out=refBase(type,id,found?"found":"no-public-evidence");
-        if(found)out.timestamps=await tsBot(record,id,env,type);
+        if(found){out.timestamps=await tsBot(record,id,env,type);
+          for(const k of ["is_nsfw","avatar_is_nsfw","tags"]){
+            const s=tsSnapshots(record,id,type).find(s=>k==="tags"?refTags(s.row[k])!==null:typeof s.row[k]==="boolean");
+            if(s)out.metadata[k]={...refObservation(s.row[k],"archive-public-crawler",s.at,k),nativeSource:s.source};
+          }
+          const t=out.metadata.tags;if(Array.isArray(t.value))out.metadata.publicNsfwTag={...t,value:t.value.some(x=>x.trim().toLowerCase()==="nsfw")};
+        }
       }else{
         const cat=await refCatalog(env,type);const row=cat.rows.get(id);out=refBook(timestamps&&row?.status!=="public"?null:row,type,id,cat.generatedAt);
         if(timestamps&&out.result==="found")out.timestamps=tsBook(cat.rows.get(id),type,id,cat.generatedAt);
@@ -1904,12 +1924,14 @@ function expProjectionDate(p,pool){
 function expFilterMatches(meta,filters){
   if(!filters)return true;
   const tags=meta?.[0],size=meta?.[1];
+  const effective=typeof meta?.[2]==="boolean"?meta[2]:null;
+  if(filters.effectiveNsfw && effective!==({true:true,false:false,unknown:null}[filters.effectiveNsfw]))return false;
   if((filters.includeTags.length||filters.excludeTags.length)&&(!Array.isArray(tags)||!filters.includeTags.every(t=>tags.includes(t))||filters.excludeTags.some(t=>tags.includes(t))))return false;
   return !filters.definitionSizes.length||filters.definitionSizes.includes(size);
 }
 function expFilters(url,m){
   const params=["includeTags","excludeTags","definitionSizes"];
-  if(!params.some(k=>url.searchParams.has(k)))return null;
+  if(!params.some(k=>url.searchParams.has(k))&&!url.searchParams.has("effectiveNsfw"))return null;
   const spec=m.contentMatching?.filters;
   if(m.contentMatching?.version!==1||!spec)throw Error("unsupported_filter");
   const result={};
@@ -1921,6 +1943,10 @@ function expFilters(url,m){
     if(raw.length>1500||values.length>max||!Array.isArray(allowed)||values.some(v=>!v||!allowed.includes(v))||new Set(values).size!==values.length)throw Error("invalid_filter");
     result[name]=values.sort();
   }
+  const effective=url.searchParams.get("effectiveNsfw");
+  if(effective!==null&&!(["true","false","unknown"].includes(effective)))throw Error("invalid_filter");
+  if(effective!==null && spec.effectiveNsfw!=="true|false|unknown")throw Error("unsupported_filter");
+  if(effective!==null)result.effectiveNsfw=effective;
   if(result.includeTags.some(t=>result.excludeTags.includes(t)))throw Error("invalid_filter");
   return result;
 }
@@ -1936,7 +1962,7 @@ async function expCreator(env,key,pool,limit,offset,snapshot,from,to,m,filters){
     if(validArchiveBotId(id)!==id||row.status!=="public"||p?.schemaVersion!==1||!REF_SOURCES.has(p.source)||
       recCreatorNorm(p.creator)!==key||!refIso(p.observedAt))continue;
     matched++;
-    if(!expFilterMatches(p.filterEvidence?[p.filterEvidence.tags,p.filterEvidence.definitionSize]:null,filters))continue;
+    if(!expFilterMatches(p.filterEvidence?[p.filterEvidence.tags,p.filterEvidence.definitionSize,p.filterEvidence.effectiveNsfw]:null,filters))continue;
     const date=expProjectionDate(p,pool),messages=refCount(p.messages);
     if(Object.hasOwn(EXP_DATES,pool)&&!date||pool==="lesser-known"&&messages===null||from&&date<from||to&&date>=to)continue;
     rows.push({id,date,messages,rank:recBucket(payload.generatedAt.slice(0,10)+id,0xffffffff)});
@@ -1951,7 +1977,7 @@ async function expCreator(env,key,pool,limit,offset,snapshot,from,to,m,filters){
     poolSize:bounded.length,ids,nextOffset:offset+limit<bounded.length?offset+limit:null,dateField:EXP_DATES[pool]||null,from,to,...(filters?{filters}:{}),currentVerified:"unknown"},200,3600);
 }
 async function expCandidates(env,url){
-  if(!recParams(url,["kind","key","pool","limit","offset","snapshot","from","to","includeTags","excludeTags","definitionSizes"]))return recBody({ok:false,error:"invalid_query"},400);
+  if(!recParams(url,["kind","key","pool","limit","offset","snapshot","from","to","includeTags","excludeTags","definitionSizes","effectiveNsfw"]))return recBody({ok:false,error:"invalid_query"},400);
   const kind=url.searchParams.get("kind"),pool=url.searchParams.get("pool")||"relevant";
   let key=(kind==="creator"?recCreatorNorm:recFacetNorm)(url.searchParams.get("key"));
   const limitRaw=url.searchParams.get("limit")??"50",offsetRaw=url.searchParams.get("offset")??"0";

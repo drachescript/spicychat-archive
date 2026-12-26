@@ -9,6 +9,8 @@ credentials are read or published. Missing from a *complete* catalog scan means
 """
 from __future__ import annotations
 
+from nsfw_classification import projection as nsfw_projection, capture as capture_nsfw, valid as valid_nsfw
+
 import hashlib
 import json
 import re
@@ -271,6 +273,7 @@ def build_record(previous: dict[str, Any] | None, doc: dict[str, Any], at: str
         record.setdefault("versions", []).append({"at": at, "metadata": snapshot})
     if old_status != "public":
         record.setdefault("statusHistory", []).append({"at": at, "status": "public"})
+    capture_nsfw(record,{**snapshot,"is_nsfw":snapshot.get("is_nsfw",snapshot.get("isNsfw"))},"rulebook-listing",at)
     record["listing"] = snapshot
     record["fingerprint"] = fp
     record["lastObservedAt"] = at
@@ -339,7 +342,7 @@ def summary(record: dict[str, Any]) -> dict[str, Any]:
         "cover": cover_from_metadata(data),
         "creator": data.get("creator_username") or "",
         "tags": data.get("tags") or [],
-        "isNsfw": bool(data.get("is_nsfw") or data.get("isNsfw")),
+        **nsfw_projection(record),
         "numRules": (data.get("num_rules") or data.get("numRules") or
                      data.get("rule_count") or 0),
         "numBots": data.get("numAttachedBots") or data.get("numAttachedCharacters") or 0,

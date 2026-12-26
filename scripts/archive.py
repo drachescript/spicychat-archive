@@ -10,6 +10,8 @@ Design rules:
 """
 from __future__ import annotations
 
+from nsfw_classification import projection as nsfw_projection, capture as capture_nsfw, valid as valid_nsfw
+
 import argparse
 import hashlib
 import json
@@ -138,6 +140,7 @@ def iter_bot_paths() -> Iterable[Path]:
 def clean_for_archive(doc: dict[str, Any]) -> dict[str, Any]:
     """Keep the public document essentially raw, while normalizing avatar URL convenience."""
     out = deepcopy(doc)
+    out.pop("reportsType", None)
     for key in ("avatar_url", "image", "avatar"):
         if key in out and isinstance(out[key], str):
             normalized = normalize_avatar_url(out[key])
@@ -165,7 +168,9 @@ def merge_last_known(base: dict[str, Any], incoming: dict[str, Any]) -> dict[str
     """Monotonic merge: missing/empty values never erase known values."""
     out = deepcopy(base)
     for key, value in incoming.items():
-        if isinstance(value, dict):
+        if key in ("is_nsfw", "avatar_is_nsfw", "tags"):
+            if valid_nsfw(key,value):out[key]=deepcopy(value)
+        elif isinstance(value, dict):
             existing = out.get(key) if isinstance(out.get(key), dict) else {}
             out[key] = merge_last_known(existing, value)
         elif meaningful(value):
@@ -240,7 +245,9 @@ def observe_bot(record: dict[str, Any] | None, incoming: dict[str, Any], *, sour
             "avatarArchive": {},
         }
 
-    changed = created
+    prior_classification = record.get("classificationEvidence") or {}
+    capture_nsfw(record,incoming,source,at)
+    changed = created or any(k not in prior_classification or prior_classification[k].get("value") != v.get("value") for k,v in record["classificationEvidence"].items())
     previous_current = record.get("current", {}).get(source, {}) if isinstance(record.get("current"), dict) else {}
     capture_native_dates(record, previous_current, incoming, source, at)
     if note_change(record, previous_current, incoming, source, at):
@@ -837,7 +844,7 @@ def compact_summary(record: dict[str, Any]) -> dict[str, Any]:
         "statusSince": status.get("since"),
         "firstSeenAt": record.get("firstSeenAt"),
         "lastSeenAt": record.get("lastSeenAt"),
-        "isNsfw": bool(lk.get("is_nsfw") or lk.get("avatar_is_nsfw")),
+        **nsfw_projection(record),
         "avatar": site_media or normalize_avatar_url(lk.get("avatar_url") or lk.get("avatar") or lk.get("image")),
         "avatarArchived": bool(site_media),
         "messages": metrics.get("num_messages"),

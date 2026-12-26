@@ -167,5 +167,16 @@
     ],
     "imageGenerationNativeField": "image_generation_enabled (only observed explicit boolean; native availability unverified)",
     "pagination": "same snapshot, facet, pool, filters and date range on all pages"
+  },
+  "nsfwClassification": {
+    "metadataFields": [
+      "is_nsfw",
+      "avatar_is_nsfw",
+      "publicNsfwTag"
+    ],
+    "unknown": null,
+    "expandedCandidateFilter": "effectiveNsfw=true|false|unknown",
+    "strictSfw": "explicit false only; native fallback for unavailable or stale evidence",
+    "documentation": "docs/nsfw-classification.md"
   }
 }

@@ -52,6 +52,21 @@ def candidate_public(record,books=None):
         result["messages"] = doc["num_messages"]
     from expanded_candidates import enrich
     enrich(record,doc,at,result,books)
+    from nsfw_classification import evidence
+    saved=evidence(record)
+    for key in ("is_nsfw","avatar_is_nsfw"):
+        e=saved.get(key,{})
+        if e.get("publicVerified") is True and iso(e.get("observedAt")) and type(e.get("value")) is bool:
+            result.setdefault("nsfwEvidence",{})[key]={k:e[k] for k in ("value","observedAt","source")}
+            continue
+        for stamp,origin,d in rows:
+            if type(d.get(key)) is bool:
+                result.setdefault("nsfwEvidence",{})[key]={"value":d[key],"observedAt":stamp,"source":origin};break
+    for stamp,origin,d in rows:
+        tags=d.get("tags")
+        if isinstance(tags,list) and all(isinstance(t,str) for t in tags):
+            result.setdefault("nsfwEvidence",{})["publicNsfwTag"]={"value":any(t.strip().casefold()=="nsfw" for t in tags),"observedAt":stamp,"source":origin};break
+    if "is_nsfw" in result.get("nsfwEvidence",{}):result.setdefault("filterEvidence",{})["effectiveNsfw"]=result["nsfwEvidence"]["is_nsfw"]["value"]
     return result
 
 def bucket(key):

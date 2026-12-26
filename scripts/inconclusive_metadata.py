@@ -7,6 +7,8 @@ same archived bot is not read again on every scheduled run.
 """
 from __future__ import annotations
 
+from nsfw_classification import projection as nsfw_projection, capture as capture_nsfw, valid as valid_nsfw
+
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
@@ -79,7 +81,7 @@ def preview_from_record(record: Any, public_base: str = "") -> dict[str, Any]:
         result["avatar"] = archived_image or source_image
     if archived_image and source_image and archived_image != source_image:
         result["avatarFallback"] = source_image
-    result["isNsfw"] = bool(known.get("is_nsfw") or known.get("avatar_is_nsfw"))
+    result.update(nsfw_projection(record))
     return result
 
 

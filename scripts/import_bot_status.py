@@ -81,7 +81,6 @@ QOL_NESTED_FIELD_ALIASES = {
     "messageCount": "num_messages",
     "rating": "rating_score",
     "tokenCount": "token_count",
-    "isNsfw": "is_nsfw",
     "avatarIsNsfw": "avatar_is_nsfw",
     "definitionVisible": "definition_visible",
     "hasLorebooks": "has_lorebooks",

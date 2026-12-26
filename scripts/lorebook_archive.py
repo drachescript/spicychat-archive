@@ -22,6 +22,8 @@ the public index.
 """
 from __future__ import annotations
 
+from nsfw_classification import projection as nsfw_projection, capture as capture_nsfw, valid as valid_nsfw
+
 import hashlib
 import json
 import time
@@ -249,6 +251,8 @@ def build_or_update_record(
             )
         record["lastChangeAt"] = at
 
+    capture_nsfw(record,listing,source,at)
+    if detail is not None:capture_nsfw(record,detail,"lorebook-api",at)
     record["listing"] = deepcopy(listing)
     if detail is not None:
         record["detail"] = deepcopy(detail)
@@ -343,8 +347,7 @@ def summary_from_record(
         "creatorId": listing.get("creator_user_id") or detail.get("creator_user_id"),
         "tags": deepcopy(tags if isinstance(tags, list) else []),
         "avatar": listing.get("avatar_url") or detail.get("avatar_url"),
-        "avatarIsNsfw": bool(listing.get("avatar_is_nsfw") if "avatar_is_nsfw" in listing else detail.get("avatar_is_nsfw")),
-        "isNsfw": bool(listing.get("is_nsfw") if "is_nsfw" in listing else detail.get("is_nsfw")),
+        **nsfw_projection(record),
         "numEntries": int(listing.get("num_entries") or detail.get("num_entries") or len(entries) or 0),
         "numAttachedCharacters": int(listing.get("numAttachedCharacters") or detail.get("numAttachedCharacters") or 0),
         "version": listing.get("version") or detail.get("version"),

@@ -22,7 +22,8 @@ class BackfillTests(unittest.TestCase):
         s=Store();s.data[s.bot_key(ID)]=record(ID);s.data[s.bot_key(ID2)]=record(ID2,"private")
         shard={"schemaVersion":3,"generatedAt":AT,"creators":{"x":{"bots":{ID:{"status":"public"},ID2:{"status":"public"}}}}}
         b=ProjectionBackfill(s,AT,limit=1);b.transform(0,shard);b.finish()
-        self.assertEqual(shard["creators"]["x"]["bots"][ID]["recommendationPublic"]["projectionVersion"],4)
+        self.assertEqual(shard["creators"]["x"]["bots"][ID]["recommendationPublic"]["projectionVersion"],5)
+        self.assertEqual(shard["creators"]["x"]["bots"][ID]["classificationVersion"],1)
         self.assertEqual(b.attempted,1);self.assertFalse(b.done)
         self.assertEqual(s.writes,[("indexes/creators/00.json",True),("meta/qol-projection-backfill-v1.json",False)])
         b=ProjectionBackfill(s,AT,limit=2);b.transform(0,shard);b.finish()

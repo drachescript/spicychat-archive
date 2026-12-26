@@ -279,7 +279,7 @@ function card(bot, blurNsfw){
   const rawName=String(bot.name||'Unknown bot'),rawTitle=String(bot.title||'');
   const displayName=normalizeDisplayText(rawName)||'Unknown bot',displayTitle=normalizeDisplayText(rawTitle);
   return `<article class="card" data-bot-id="${esc(bot.id||'')}" data-original-name="${esc(rawName)}" data-original-title="${esc(rawTitle)}"><a class="cardlink" href="${esc(detailHref(bot.id))}">
-    <div class="art">${imgHtml(bot.avatar,bot.avatarFallback,{blur:blurNsfw&&bot.isNsfw,alt:displayName})}${badge(bot.status)}</div>
+    <div class="art">${imgHtml(bot.avatar,bot.avatarFallback,{blur:blurNsfw&&(bot.isNsfw||bot.avatarIsNsfw||bot.legacyBlur),alt:displayName})}${badge(bot.status)}</div>
     <div class="body"><h3 data-card-name${rawName!==displayName?` title="${esc(rawName)}"`:''}>${esc(displayName)}</h3><div class="creator${bot.creator?' creator-link':''}"${bot.creator?` data-creator-link="${esc(bot.creator)}" title="Open creator archive"`:''}>${bot.creator?`@${esc(bot.creator)}`:'Unknown creator'}</div>
     <div class="title" data-card-title${rawTitle!==displayTitle?` title="${esc(rawTitle)}"`:''}>${esc(displayTitle)}</div><div class="translation-note" hidden></div>${roleHints?`<div class="title-role-hints" aria-label="Role clues from title">${roleHints}</div>`:''}<div class="taglist">${tags}</div>
     <div class="meta"><span>${fmt(bot.messages)} msgs</span><span>${bot.rating==null?'—':`★ ${esc(bot.rating)}`}</span>${first}<span>${(bot.avatar&&!isArchivedMedia(bot.avatar)||bot.avatarFallback&&!isArchivedMedia(bot.avatarFallback))?'Image link':'No image link'}</span></div></div>
@@ -417,7 +417,7 @@ function tagSidebar(state,tags){
         <label>Definition size<select class="filter-select" data-meta-filter="definitionSize"><option value="any"${selected(state.definitionSize,'any')}>Any size</option><option value="low"${selected(state.definitionSize,'low')}>Low</option><option value="mid"${selected(state.definitionSize,'mid')}>Medium</option><option value="high"${selected(state.definitionSize,'high')}>High</option></select></label>
         <label>Lorebook<select class="filter-select" data-meta-filter="lorebook"><option value="any"${selected(state.lorebook,'any')}>Any</option><option value="yes"${selected(state.lorebook,'yes')}>Has lorebook</option><option value="no"${selected(state.lorebook,'no')}>No lorebook</option></select></label>
         <label>Language<select class="filter-select" data-meta-filter="language"><option value="any"${selected(state.language,'any')}>Any language</option><option value="en"${selected(state.language,'en')}>English</option><option value="non-en"${selected(state.language,'non-en')}>Non-English</option></select></label>
-        <div id="detected-language-filter"></div><label>Content<select class="filter-select" data-meta-filter="contentRating"><option value="any"${selected(state.contentRating,'any')}>SFW + NSFW</option><option value="sfw"${selected(state.contentRating,'sfw')}>SFW only</option><option value="nsfw"${selected(state.contentRating,'nsfw')}>NSFW only</option></select></label>
+        <div id="detected-language-filter"></div><label>Content<select class="filter-select" data-meta-filter="contentRating"><option value="any"${selected(state.contentRating,'any')}>SFW + NSFW</option><option value="sfw"${selected(state.contentRating,'sfw')}>SFW only</option><option value="nsfw"${selected(state.contentRating,'nsfw')}>NSFW only</option>${nsfwExtraOptions(state)}</select></label>
         <label>Created<select class="filter-select" data-meta-filter="created"><option value="any"${selected(state.created,'any')}>Any time</option><option value="1d"${selected(state.created,'1d')}>Last 24 hours</option><option value="7d"${selected(state.created,'7d')}>Last 7 days</option><option value="30d"${selected(state.created,'30d')}>Last 30 days</option></select></label>
         <label>First captured<select class="filter-select" data-meta-filter="firstSeen"><option value="any"${selected(state.firstSeen,'any')}>Any time</option><option value="1d"${selected(state.firstSeen,'1d')}>Last 24 hours</option><option value="7d"${selected(state.firstSeen,'7d')}>Last 7 days</option><option value="30d"${selected(state.firstSeen,'30d')}>Last 30 days</option><option value="90d"${selected(state.firstSeen,'90d')}>Last 90 days</option><option value="1y"${selected(state.firstSeen,'1y')}>Last year</option></select></label>
         <label>Last seen<select class="filter-select" data-meta-filter="lastSeen"><option value="any"${selected(state.lastSeen,'any')}>Any time</option><option value="1d"${selected(state.lastSeen,'1d')}>Last 24 hours</option><option value="7d"${selected(state.lastSeen,'7d')}>Last 7 days</option><option value="30d"${selected(state.lastSeen,'30d')}>Last 30 days</option><option value="90d"${selected(state.lastSeen,'90d')}>Last 90 days</option><option value="1y"${selected(state.lastSeen,'1y')}>Last year</option></select></label>
@@ -427,6 +427,22 @@ function tagSidebar(state,tags){
       <section class="filter-section"><div class="filter-note default-note">NTR and Cheating are excluded by default. Use the − buttons above to remove either exclusion.</div></section>
     </div></aside>`;
 }
+const NSFW_EXTRA_FILTERS=[["unknown","Unknown classification"],["avatar-nsfw","NSFW avatar"],["avatar-sfw","Non-NSFW avatar"],["avatar-unknown","Unknown avatar"],["untagged-nsfw","NSFW without public tag"],["tagged-sfw","Public NSFW tag, non-NSFW classification"]];
+function nsfwExtraOptions(state){return NSFW_EXTRA_FILTERS.map(([value,label])=>`<option value="${value}"${selected(state.contentRating,value)}>${label}</option>`).join("");}
+function classificationMatches(b,mode){
+  switch(mode){
+    case "sfw":return b.isNsfw===false;
+    case "nsfw":return b.isNsfw===true;
+    case "unknown":return b.isNsfw==null;
+    case "avatar-nsfw":return b.avatarIsNsfw===true;
+    case "avatar-sfw":return b.avatarIsNsfw===false;
+    case "avatar-unknown":return b.avatarIsNsfw==null;
+    case "untagged-nsfw":return b.isNsfw===true&&b.publicNsfwTag===false;
+    case "tagged-sfw":return b.isNsfw===false&&b.publicNsfwTag===true;
+    default:return true;
+  }
+}
+function pageClassificationFilter(state){return NSFW_EXTRA_FILTERS.some(([value])=>value===state.contentRating);}
 function selectedFilterChips(state){
   const include=state.include.map(t=>`<span class="chip include">+ ${esc(t)} <button data-chip="include" data-value="${esc(t)}">×</button></span>`);
   const exclude=state.exclude.map(t=>`<span class="chip exclude">− ${esc(t)} <button data-chip="exclude" data-value="${esc(t)}">×</button></span>`);
@@ -513,7 +529,7 @@ function toolbar(state,deletedOnly){
       <select id="safety-filter" aria-label="SFW or NSFW">
         <option value="all"${selected(state.contentRating,'any')}>SFW + NSFW</option>
         <option value="sfw"${selected(state.contentRating,'sfw')}>SFW only</option>
-        <option value="nsfw"${selected(state.contentRating,'nsfw')}>NSFW only</option>
+        <option value="nsfw"${selected(state.contentRating,'nsfw')}>NSFW only</option>${nsfwExtraOptions(state)}
       </select></div>
       <div class="rich-search-note">The extra-field selector filters by what the Archive actually saved for each bot; it is not limited by SpicyChat's public Typesense field list.</div>`;
 }
@@ -643,7 +659,7 @@ function docToCard(doc){
     id:String(doc.character_id||doc.id||'').toLowerCase(),
     name:doc.name||doc.title||'Unknown bot',title:doc.title||'',creator:doc.creator_username||'',
     tags:Array.isArray(doc.tags)?doc.tags:[],status:'public',
-    isNsfw:!!(doc.is_nsfw||doc.avatar_is_nsfw),
+    isNsfw:typeof doc.is_nsfw==='boolean'?doc.is_nsfw:null,avatarIsNsfw:typeof doc.avatar_is_nsfw==="boolean"?doc.avatar_is_nsfw:null,publicNsfwTag:Array.isArray(doc.tags)?doc.tags.some(t=>typeof t==="string"&&t.trim().toLowerCase()==="nsfw"):null,
     avatar:doc.avatar_url||doc.avatar||doc.image,
     messages:doc.num_messages,messages24h:doc.num_messages_24h,rating:doc.rating_score,
     createdAt:doc.createdAt,updatedAt:doc.updatedAt,avatarArchived:false,
@@ -674,7 +690,7 @@ function localFilterAndSort(bots,state,formerTagMembers=new Map()){
     if(state.lorebook==='yes'&&b.hasLorebooks!==true)return false;if(state.lorebook==='no'&&b.hasLorebooks!==false)return false;
     if(!languageMatches(b,state.langFilter))return false;
     if(state.language==='en'&&!isEnglishLanguage(b.language))return false;if(state.language==='non-en'&&(!b.language||isEnglishLanguage(b.language)))return false;
-    if(state.contentRating==='sfw'&&b.isNsfw)return false;if(state.contentRating==='nsfw'&&!b.isNsfw)return false;
+    if(!classificationMatches(b,state.contentRating))return false;
     if(createdCutoff&&Number(b.createdAt||0)<createdCutoff)return false;
     if(firstSeenCutoff&&new Date(b.firstSeenAt||0).getTime()<firstSeenCutoff)return false;
     if(lastSeenCutoff&&new Date(b.lastSeenAt||0).getTime()<lastSeenCutoff)return false;
@@ -804,8 +820,8 @@ async function browseLive(runtime,manifest,tags,stats){
       if(!archivePredicate){
         const result=await typesenseSearch(runtime,search);if(token!==requestNo)return;found=Number(result.found||0);const totalPages=Math.max(1,Math.ceil(found/PAGE_SIZE));
         if(found&&state.page>totalPages){state.page=totalPages;setQuery(state);return run();}
-        const loaded=(result.hits||[]).map(h=>docToCard(h.document||{})).filter(b=>b.id);const rows=loaded.filter(b=>languageMatches(b,state.langFilter));grid.innerHTML=rows.length?rows.map(b=>card(b,state.blurNsfw)).join(''):'<div class="empty">No public bots match these filters.</div>';
-        const start=found?((state.page-1)*PAGE_SIZE)+1:0,end=Math.min(found,state.page*PAGE_SIZE);count.textContent=found?`${start.toLocaleString()}–${end.toLocaleString()} of ${found.toLocaleString()} matches`:'0 matches';renderPagers(state.page,totalPages);if(state.langFilter.codes.length)count.textContent=`${rows.length} of ${loaded.length} on loaded page · ${found.toLocaleString()} before detected-language filtering`;addLanguageLabels(grid,rows,state.langFilter);enhanceRenderedCards(grid,rows);
+        const loaded=(result.hits||[]).map(h=>docToCard(h.document||{})).filter(b=>b.id);const rows=loaded.filter(b=>languageMatches(b,state.langFilter)&&classificationMatches(b,state.contentRating));grid.innerHTML=rows.length?rows.map(b=>card(b,state.blurNsfw)).join(''):'<div class="empty">No public bots match these filters.</div>';
+        const start=found?((state.page-1)*PAGE_SIZE)+1:0,end=Math.min(found,state.page*PAGE_SIZE);count.textContent=found?`${start.toLocaleString()}–${end.toLocaleString()} of ${found.toLocaleString()} matches`:'0 matches';renderPagers(state.page,totalPages);if(pageClassificationFilter(state))count.textContent=`${rows.length} of ${loaded.length} on loaded page · classification filter`;else if(state.langFilter.codes.length)count.textContent=`${rows.length} of ${loaded.length} on loaded page · ${found.toLocaleString()} before detected-language filtering`;addLanguageLabels(grid,rows,state.langFilter);enhanceRenderedCards(grid,rows);
       }else{
         const cacheKey=JSON.stringify({q:search.q,filter:search.filter_by,sort:search.sort_by,field:state.savedField,firstSeen:state.firstSeen,lastSeen:state.lastSeen,roleHint:state.roleHint});
         let scan=fieldScanCache.get(cacheKey);
@@ -836,7 +852,7 @@ async function browseLive(runtime,manifest,tags,stats){
         }
         const startIndex=(state.page-1)*PAGE_SIZE;
         const pageDocs=scan.matched.slice(startIndex,startIndex+PAGE_SIZE);
-        const loaded=pageDocs.map(docToCard).filter(b=>b.id);const rows=loaded.filter(b=>languageMatches(b,state.langFilter));
+        const loaded=pageDocs.map(docToCard).filter(b=>b.id);const rows=loaded.filter(b=>languageMatches(b,state.langFilter)&&classificationMatches(b,state.contentRating));
         const hasNext=scan.matched.length>state.page*PAGE_SIZE||!scan.exhausted;
         const exactTotal=scan.exhausted?scan.matched.length:null;
         const exactPages=exactTotal!=null?Math.max(1,Math.ceil(exactTotal/PAGE_SIZE)):null;
@@ -856,7 +872,7 @@ async function browseLive(runtime,manifest,tags,stats){
               ? `${start.toLocaleString()}–${end.toLocaleString()} with saved ${label} · checked ${checked.toLocaleString()} matching public bots; narrow search/tags to scan deeper`
               : `${start.toLocaleString()}–${end.toLocaleString()} with saved ${label}`);
         renderSavedFieldPagers(state.page,hasNext,exactPages);
-        if(state.langFilter.codes.length)count.textContent=`${rows.length} of ${loaded.length} on loaded page · detected-language filter`;addLanguageLabels(grid,rows,state.langFilter);enhanceRenderedCards(grid,rows);
+        if(pageClassificationFilter(state))count.textContent=`${rows.length} of ${loaded.length} on loaded page · classification filter`;else if(state.langFilter.codes.length)count.textContent=`${rows.length} of ${loaded.length} on loaded page · detected-language filter`;addLanguageLabels(grid,rows,state.langFilter);enhanceRenderedCards(grid,rows);
       }
     }catch(e){if(token!==requestNo)return;grid.innerHTML=`<div class="error">Could not query the public bot index: ${esc(e.message||e)}</div>`;count.textContent='';renderPagers(1,1);}
   }
@@ -882,6 +898,7 @@ async function browseDeleted(runtime,manifest,tags,stats){
   const state={q:qs('q')||'',include:parseTags(qs('include')),exclude:readExcluded(),creator:qs('creator')||'',sort:qs('sort')||'deleted-newest',match:qs('match')||'all',definition:qs('definition')||'any',definitionSize:qs('definitionSize')||'any',lorebook:qs('lorebook')||'any',language:qs('language')||'any',langFilter:readLanguageFilter(),contentRating:qs('rating')||'any',created:qs('created')||'any',firstSeen:qs('firstSeen')||'any',lastSeen:qs('lastSeen')||'any',savedField:qs('savedField')||'any',roleHint:qs('roleHint')||'any',includeHistorical:qs('past')==='1',blurNsfw:localStorage.getItem('sca-blur-nsfw')!=='0',showBlocked:false,page:parsePage(qs('p'))};
   let blockedOverride=false;
   let bots=[];if(runtime.deletedIndexUrl){try{const payload=await fetchJson(runtime.deletedIndexUrl);if(Array.isArray(payload?.bots))bots=payload.bots;else if(payload&&typeof payload==='object')bots=Object.values(payload).filter(row=>row&&typeof row==='object');}catch{}}
+  bots=bots.map(b=>b.classificationVersion===1?b:{...b,legacyBlur:b.isNsfw===true,avatarIsNsfw:null,isNsfw:null,publicNsfwTag:null});
   app.innerHTML=`<section class="hero"><div class="hero-row"><div><h1>Deleted bots</h1><p>Characters confirmed unavailable by repeated public character API 404s. Last-known public data remains preserved.</p></div><button type="button" class="secondary-button blocked-override-button" id="blocked-override">Show blocked bots temporarily</button></div><p class="blocked-override-note" id="blocked-override-note" hidden>Blocked/default-excluded bot tags are temporarily visible. Turn this back off to restore your exclusions.</p></section>
     ${growthBanner(stats)}<div class="layout">${tagSidebar(state,tags)}<section class="results">${toolbar(state,true)}
       <div class="scanline">Archive scan: <strong>${date(manifest.lastScan)}</strong></div>

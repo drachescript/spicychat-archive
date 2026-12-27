@@ -53,11 +53,11 @@ jobs:
         id: guard
         run: python scripts/r2_guard_adaptive.py --github-output "$GITHUB_OUTPUT" --status-file "$RUNNER_TEMP/name-trends-usage.json"
       - name: Publish updated name statistics
-        if: steps.guard.outputs.mode == 'r2'
+        if: steps.guard.outputs.mode == 'r2' && (steps.guard.outputs.maintenance_active != 'true' || steps.guard.outputs.maxout_extra_allowed == 'true')
         run: python scripts/publish_name_trends.py --full-catalog-status "$RUNNER_TEMP/name-trends-usage.json" --collection-candidates "$RUNNER_TEMP/collection-candidates.json"
       - name: Publish updated tag statistics and daily trend snapshot
         id: tagstats
-        if: steps.guard.outputs.mode == 'r2'
+        if: steps.guard.outputs.mode == 'r2' && (steps.guard.outputs.maintenance_active != 'true' || steps.guard.outputs.maxout_extra_allowed == 'true')
         run: python scripts/publish_tag_stats.py --collection-candidates "$RUNNER_TEMP/collection-candidates.json" --collection-status "$RUNNER_TEMP/name-trends-usage.json" --qol-mirror-dir "$RUNNER_TEMP/qol-mirror" --qol-dashboard data/qol-foryou-stats.json
       - name: Stage copy-only QoL mirror for size and content audit
         if: steps.tagstats.outcome == 'success'
@@ -70,13 +70,13 @@ jobs:
           compression-level: 0
         continue-on-error: true
       - name: Publish archived former-tag lookup
-        if: steps.guard.outputs.mode == 'r2'
+        if: steps.guard.outputs.mode == 'r2' && (steps.guard.outputs.maintenance_active != 'true' || steps.guard.outputs.maxout_extra_allowed == 'true')
         run: python scripts/publish_historical_tags.py
       - name: Publish last-observed bot status and materialized-index audit
-        if: steps.guard.outputs.mode == 'r2'
+        if: steps.guard.outputs.mode == 'r2' && (steps.guard.outputs.maintenance_active != 'true' || steps.guard.outputs.maxout_extra_allowed == 'true')
         run: python scripts/publish_bot_status_audit.py
       - name: Explain quota pause
-        if: steps.guard.outputs.mode != 'r2'
+        if: steps.guard.outputs.mode != 'r2' || (steps.guard.outputs.maintenance_active == 'true' && steps.guard.outputs.maxout_extra_allowed != 'true')
         run: echo "Name and tag statistics were left unchanged because the R2 quota guard is paused." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish compact QoL dashboard to Git
@@ -99,3 +99,4 @@ jobs:
             sleep 3
           done
           exit 1
+

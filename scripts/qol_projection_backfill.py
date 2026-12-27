@@ -9,6 +9,7 @@ from archive_takedowns import suppressed
 from expanded_candidates import UUID, public_book_dates
 from recommendation_candidates import candidate_public
 from nsfw_classification import projection
+from submission_privacy import scrub_imported_record
 
 BASE_RECORDS=10000
 MAX_RECORDS=30000
@@ -54,6 +55,7 @@ class ProjectionBackfill:
         record=self.store.get_json(self.store.bot_key(id),None)
         if not isinstance(record,dict) or record.get("id")!=id:return None
         if (record.get("status") or {}).get("current") not in ("public","deleted"):return None
+        record,_=scrub_imported_record(record)
         return projection(record),candidate_public(record,self.books)
     def transform(self,bucket,shard):
         if self.done or self.failed or self.attempted>=self.limit:return
@@ -112,3 +114,4 @@ class ProjectionBackfill:
             "done":self.done,"lastRunAt":self.at,"lastAttempted":self.attempted,"lastUpgraded":self.upgraded},public=False)
         self.store.flush_usage(force=True)
         print("QoL archival projection backfill:",self.attempted,"attempted,",self.upgraded,"upgraded; complete pass:",self.done,flush=True)
+

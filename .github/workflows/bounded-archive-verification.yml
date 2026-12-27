@@ -1,0 +1,63 @@
+name: Bounded Archive verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/bounded_archive_verification.py
+      - .github/workflows/bounded-archive-verification.yml
+permissions:
+  contents: write
+concurrency:
+  group: spicychat-archive-writer
+  cancel-in-progress: false
+  queue: max
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_R2_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
+      CLOUDFLARE_R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
+      CLOUDFLARE_R2_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Obtain fresh account-wide usage
+        run: python scripts/r2_guard_adaptive.py --status-file "$RUNNER_TEMP/bounded-usage.json"
+      - name: Count-only archived record verification
+        run: python scripts/bounded_archive_verification.py --status "$RUNNER_TEMP/bounded-usage.json"
+      - name: Refresh usage after verification
+        if: always()
+        run: python scripts/r2_guard_adaptive.py --status-file "$RUNNER_TEMP/bounded-usage.json"
+      - name: Publish latest measured usage without R2 writes
+        if: always()
+        run: |
+          set -euo pipefail
+          test -s "$RUNNER_TEMP/bounded-usage.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            python - <<'PYCODE'
+          import json,os
+          from pathlib import Path
+          source=Path(os.environ["RUNNER_TEMP"])/"bounded-usage.json"
+          target=Path("data/r2-usage.json")
+          new=json.loads(source.read_text())
+          old=json.loads(target.read_text()) if target.exists() else {}
+          if "usage" in new and new.get("checkedAt","") > old.get("checkedAt",""):
+              target.write_text(source.read_text())
+          PYCODE
+            git add data/r2-usage.json
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m "Publish fresh Archive quota measurement"
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 3
+          done
+          exit 1

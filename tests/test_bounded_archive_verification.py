@@ -19,11 +19,15 @@ class BoundedVerificationTests(unittest.TestCase):
         store.bot_prefix="bots";store.bucket="test"
         store.key.side_effect=lambda *args:"/".join(args)
         store.s3.list_objects_v2.return_value={"Contents":[{"Key":"00/00000000-0000-0000-0000-000000000000.json"}]}
-        store.get_json.return_value={"detail":{"entries":[{"content":"x"*101}]},"lastKnown":{"name":"not exported"}}
+        def get_json(key,default):
+            if key=="indexes/lorebooks.json":
+                return {"lorebooks":[{"id":"abc123456789012345678901","status":"public"},{"id":"00000000-0000-0000-0000-000000000000","status":"not-public"}]}
+            return {"detail":{"entries":[{"content":"x"*101}]},"lastKnown":{"name":"not exported"}}
+        store.get_json.side_effect=get_json
         report=audit(store)
-        self.assertEqual(store.s3.list_objects_v2.call_count,16)
-        self.assertEqual(store.get_json.call_count,16)
+        self.assertEqual(store.s3.list_objects_v2.call_count,8)
+        self.assertEqual(store.get_json.call_count,11)
         self.assertEqual(report["bots"]["isNsfwUnknown"],8)
-        self.assertEqual(report["lorebooks"]["entriesOver100Chars"],8)
+        self.assertEqual(report["lorebooks"]["entriesOver100Chars"],2)
         self.assertNotIn("not exported",str(report))
         store.put_json.assert_not_called()

@@ -609,6 +609,8 @@ def _public_book_dates(store):
 
 
 def note_record(store: R2ArchiveStore, record: dict[str, Any]) -> None:
+    from submission_privacy import scrub_imported_record
+    record,_=scrub_imported_record(record)
     if suppressed(record.get('id')): return
     bot_id = str(record.get("id") or "").lower()
     if not bot_id:
@@ -1095,3 +1097,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

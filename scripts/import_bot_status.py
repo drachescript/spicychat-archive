@@ -33,7 +33,8 @@ from pathlib import Path
 from typing import Any, Iterable
 
 import archive as legacy
-from storage_r2 import R2ArchiveStore
+from storage_r2 import R2ArchiveStore, StorageQuotaExceeded
+from submission_privacy import UUID, scrub_imported_record
 from rich_field_index import flush_index as flush_rich_field_index, note_record as note_rich_field_record
 from site_indexes import flush_indexes as flush_site_indexes, note_record as note_site_record
 
@@ -257,10 +258,9 @@ def extract_entries(payload: Any, *, fallback_at: str | None = None):
             or exported_at,
             exported_at,
         )
-        snapshot = sanitize_snapshot(item, bot_id)
-        if len(snapshot) <= 1:  # only canonical ID survived
-            continue
-        yield bot_id, saved_at, snapshot
+        ids={str(v).strip().lower() for v in (item.get("botId"),item.get("characterId"),item.get("character_id"),item.get("id"),raw.get("character_id"),raw.get("characterId"),raw.get("id"),raw.get("uuid")) if v}
+        if UUID.fullmatch(bot_id) and ids=={bot_id}:
+            yield bot_id, saved_at, {"character_id":bot_id}
 
 
 def _fill_missing(base: dict[str, Any], incoming: dict[str, Any]) -> tuple[dict[str, Any], bool]:
@@ -340,58 +340,21 @@ def merge_snapshot(
     snapshot: dict[str, Any],
 ) -> tuple[dict[str, Any], bool, bool]:
     """Return (record, changed, duplicate). Does not change verified availability."""
-    digest = _snapshot_hash(snapshot)
-
+    snapshot={"character_id":bot_id}
     if record is None:
-        record = _new_import_record(bot_id, saved_at, snapshot)
-        history = record["imports"]["qolBotStatus"]["snapshots"]
-        history.append({"at": saved_at, "sha256": digest})
-        return record, True, False
-
-    record = deepcopy(record)
-    import_root = record.setdefault("imports", {}).setdefault("qolBotStatus", {})
-    history = import_root.setdefault("snapshots", [])
-    if any(row.get("sha256") == digest for row in history if isinstance(row, dict)):
-        return record, False, True
-
-    changed = False
-    history.append({"at": saved_at, "sha256": digest})
-    import_root["snapshots"] = history[-MAX_IMPORT_HISTORY:]
-    changed = True
-
-    # Keep the newest imported snapshot as the source's current value, without
-    # pretending it is current SpicyChat availability.
-    source_info = record.setdefault("sources", {}).setdefault(SOURCE, {})
-    prior_import_at = source_info.get("lastImportedAt")
-    if not prior_import_at or _time_key(saved_at) >= _time_key(prior_import_at):
-        record.setdefault("current", {})[SOURCE] = deepcopy(snapshot)
-        source_info["lastImportedAt"] = saved_at
-        source_info["kind"] = "historical-snapshot"
-
-    # Historical imports may fill gaps but never overwrite a value the archive
-    # already knows from Typesense/character API/newer imports.
-    merged, filled = _fill_missing(record.get("lastKnown") or {}, snapshot)
-    if filled:
-        record["lastKnown"] = merged
-        changed = True
-
-    record["firstSeenAt"] = _min_time(record.get("firstSeenAt"), saved_at) or saved_at
-    record["lastSeenAt"] = _max_time(record.get("lastSeenAt"), saved_at) or saved_at
-
-    # Preserve imported metrics only if this bot did not have any yet.
-    imported_metrics = {
-        key: snapshot[key]
-        for key in ("num_messages", "num_messages_24h", "rating_score", "rating_count", "token_count")
-        if key in snapshot and legacy.meaningful(snapshot.get(key))
-    }
-    metrics = record.setdefault("metrics", {"latest": {}, "history": []})
-    if imported_metrics and not (metrics.get("latest") or {}):
-        metrics["latest"] = deepcopy(imported_metrics)
-        metrics.setdefault("history", []).append({"at": saved_at, "source": SOURCE, **imported_metrics})
-        changed = True
-
-    # Critically: status / lastVerifiedAt / deleted state are intentionally untouched.
-    return record, changed, False
+        record=_new_import_record(bot_id,saved_at,snapshot)
+        record["importPrivacyVersion"]=2
+        record["imports"]["qolBotStatus"]["snapshots"]=[{"at":saved_at}]
+        return record,True,False
+    record,scrubbed=scrub_imported_record(record)
+    record=deepcopy(record)
+    history=record.setdefault("imports",{}).setdefault("qolBotStatus",{}).setdefault("snapshots",[])
+    if any(isinstance(row,dict) and row.get("at")==saved_at for row in history):
+        return record,scrubbed,not scrubbed
+    history.append({"at":saved_at})
+    record["imports"]["qolBotStatus"]["snapshots"]=history[-MAX_IMPORT_HISTORY:]
+    record["importPrivacyVersion"]=2
+    return record,True,False
 
 
 def decode_export_bytes(raw: bytes) -> Any:
@@ -617,13 +580,15 @@ def process_one_raw_bundle(
             "alreadyImported": False,
             "stats": stats,
         }
+    except StorageQuotaExceeded:
+        raise
     except Exception as exc:
         failure = {
             "schemaVersion": 1,
             "failedAt": received_at,
             "sha256": digest,
             "source": source_name,
-            "error": str(exc)[:1000],
+            "error": "invalid-or-unavailable-import"[:1000],
         }
         store.put_json(_failure_key(store, digest), failure)
         if queue_key:
@@ -634,7 +599,7 @@ def process_one_raw_bundle(
             "bundle": source_name,
             "sha256": digest,
             "failed": True,
-            "error": str(exc),
+            "error": "invalid-or-unavailable-import",
             "stats": {},
         }
 
@@ -783,3 +748,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

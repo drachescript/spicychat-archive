@@ -346,9 +346,9 @@ def analyze_submission(
         row = classify_record(
             bot_id=bot_id,
             saved_at=str(item.get("savedAt") or payload.get("exportedAt") or meta.get("submittedAt") or ""),
-            snapshot=deepcopy(snapshot),
+            snapshot={"character_id":bot_id},
             observed_status=str(item.get("observedStatus") or ""),
-            problems=list(item.get("problems") or []),
+            problems=[x for x in (item.get("problems") or []) if x in ("id_mismatch","record_too_large")],
             existing=existing_by_id.get(bot_id),
             load_error=errors_by_id.get(bot_id),
         )
@@ -469,3 +469,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

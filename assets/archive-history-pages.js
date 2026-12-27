@@ -1,3 +1,4 @@
+import {restrictLegacySubmission} from './submission-privacy.js';
 
 import {exactBotId,bindExactBotLookup} from './bot-id-search.js';
 import {portfolioMarkup} from './bot-metric-history.js';
@@ -166,7 +167,7 @@ async function activityPage(){
   const candidateRecordCache=new Map();
   async function loadCandidateRecord(id){
     if(candidateRecordCache.has(id))return candidateRecordCache.get(id);
-    const promise=fetchJson(archiveBotUrl(runtime,id)).catch(()=>null);
+    const promise=fetchJson(archiveBotUrl(runtime,id)).then(restrictLegacySubmission).catch(()=>null);
     candidateRecordCache.set(id,promise);
     return promise;
   }
@@ -209,7 +210,7 @@ async function explorerPage(){
   const recordCache=new Map();
   async function recordFor(id){
     const key=String(id||'').toLowerCase();if(recordCache.has(key))return recordCache.get(key);
-    const p=fetchJson(archiveBotUrl(runtime,key)).catch(()=>null);recordCache.set(key,p);return p;
+    const p=fetchJson(archiveBotUrl(runtime,key)).then(restrictLegacySubmission).catch(()=>null);recordCache.set(key,p);return p;
   }
   function statusFromEvents(rows,end){
     let latest=null;
@@ -332,7 +333,7 @@ async function advancedSearchPage(){
     candidates.sort((a,b)=>new Date(b.meta[5]||0)-new Date(a.meta[5]||0));
     if(candidates.length>1200&&tokens.length<2){out.innerHTML='<div class="empty">That single term matches too many archived bots. Add another word to narrow it down.</div>';status.textContent=fmt(candidates.length)+' Bloom candidates; refine the query before detailed verification.';return;}
     const verify=candidates.slice(0,250);status.textContent='Verifying '+fmt(verify.length)+' of '+fmt(candidates.length)+' Bloom candidates against archived bot records…';
-    const records=await Promise.all(verify.map(async r=>{try{return await fetchJson(archiveBotUrl(runtime,r.id));}catch{return null;}}));
+    const records=await Promise.all(verify.map(async r=>{try{return restrictLegacySubmission(await fetchJson(archiveBotUrl(runtime,r.id)));}catch{return null;}}));
     const needle=state.q.toLowerCase(),matched=[];
     for(const record of records){if(!record)continue;const text=recordSearchText(record,state.field),ok=state.exact?text.includes(needle):tokens.every(t=>text.includes(t));if(!ok)continue;const lk=record.lastKnown||{},metrics=record.metrics?.latest||{},avatar=record.avatarArchive||{};matched.push({id:record.id,name:lk.name||lk.title||'Unknown bot',title:lk.title||'',creator:lk.creator_username||lk.creator||'',tags:Array.isArray(lk.tags)?lk.tags:[],status:record.status?.current||'unknown',firstSeenAt:record.firstSeenAt,lastSeenAt:record.lastSeenAt,isNsfw:lk.is_nsfw??null,avatar:avatar.publicUrl||lk.avatar_url||lk.avatar||lk.image,avatarFallback:lk.avatar_url||lk.avatar||lk.image,messages:metrics.num_messages,rating:metrics.rating_score});}
     out.innerHTML=matched.length?matched.map(x=>card(x,localStorage.getItem('sca-blur-nsfw')!=='0')).join(''):'<div class="empty">No verified archived records matched this query.</div>';
@@ -363,3 +364,4 @@ async function healthPage(){
 }
 
 (async()=>{try{if(page==='creator')await creatorPage();else if(page==='changes')await changesPage();else if(page==='activity')await activityPage();else if(page==='explorer')await explorerPage();else if(page==='search')await advancedSearchPage();else if(page==='restored')await restoredPage();else if(page==='health')await healthPage();}catch(e){console.error(e);app.innerHTML='<div class="error">Could not load this archive page: '+esc(e.message||e)+'</div>';}})();
+

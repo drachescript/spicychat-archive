@@ -1,3 +1,4 @@
+import {restrictLegacySubmission} from './submission-privacy.js';
 import {readLanguageFilter,languageParams,mountLanguageFilter,languageMatches,addLanguageLabels} from './language-filter.js';
 import {isTakenDown} from './takedowns.js';
 import {loadCoverage} from './archive-coverage.js';
@@ -1078,7 +1079,7 @@ function archivedAvatar(record,runtime){
 async function botPage(){
   const id=qs('id');if(await isTakenDown(id)){app.textContent='This record is unavailable.';return;}if(!id){app.innerHTML='<div class="error">No bot ID supplied.</div>';return;}
   const runtime=await loadRuntime();let record;
-  try{record=await loadBotRecord(id,runtime);}catch(e){
+  try{record=restrictLegacySubmission(await loadBotRecord(id,runtime));}catch(e){
     const paused=e?.code==='R2_READ_BUDGET_PAUSED';
     const missing=e?.status===404;
     app.innerHTML=paused
@@ -1331,3 +1332,4 @@ async function statsPage(){
     app.innerHTML=`<div class="error">Could not load the archive: ${esc(e.message||e)}</div>`;
   }
 })();
+

@@ -133,6 +133,15 @@ class R2ArchiveStore:
             ),
         )
 
+        # Actual request attempts, including SDK retries; subprocesses share job state.
+        from r2_request_budget import RequestBudget, BudgetExhausted
+        budget=RequestBudget(account_id,os.environ.get("CLOUDFLARE_API_TOKEN",""),
+                             (storage.get("quota_guard") or {}).get("class_a_pause",995000))
+        def reserve_request(event_name,**kwargs):
+            try:budget.reserve(event_name.rsplit(".",1)[-1])
+            except BudgetExhausted as exc:raise StorageQuotaExceeded(str(exc)) from exc
+        self.s3.meta.events.register("before-send.s3",reserve_request)
+
         self._records: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self.discovery_order: list[str] = []
         self.known_ids: set[str] = set()
@@ -436,6 +445,9 @@ class R2ArchiveStore:
             data, _ = redact(data)
         elif suppressed(data.get('id') if isinstance(data, dict) else None):
             return
+        elif isinstance(data,dict):
+            from submission_privacy import scrub_imported_record
+            data,_=scrub_imported_record(data)
         if data is None: return
         raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         self.put_bytes(
@@ -661,6 +673,8 @@ class R2ArchiveStore:
 
     def save_bot(self, record: dict[str, Any]) -> bool:
         if suppressed(record.get('id')): return False
+        from submission_privacy import scrub_imported_record
+        record, _ = scrub_imported_record(record)
         bot_id = str(record["id"]).lower()
         is_new = bot_id not in self.known_ids
         self.put_json(self.bot_key(bot_id), record, public=True, category="bot", known_new=is_new)
@@ -729,3 +743,4 @@ class R2ArchiveStore:
             digest_size=8,
         ).hexdigest()
         return f"{url}?v={revision}"
+

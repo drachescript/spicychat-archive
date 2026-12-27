@@ -227,6 +227,8 @@ def observe_bot(record: dict[str, Any] | None, incoming: dict[str, Any], *, sour
     if not bot_id:
         raise ValueError("observation has no character id")
 
+    from submission_privacy import scrub_imported_record
+    record, privacy_changed = scrub_imported_record(record)
     created = record is None
     if record is None:
         record = {
@@ -247,7 +249,7 @@ def observe_bot(record: dict[str, Any] | None, incoming: dict[str, Any], *, sour
 
     prior_classification = record.get("classificationEvidence") or {}
     capture_nsfw(record,incoming,source,at)
-    changed = created or any(k not in prior_classification or prior_classification[k].get("value") != v.get("value") for k,v in record["classificationEvidence"].items())
+    changed = privacy_changed or created or any(k not in prior_classification or prior_classification[k].get("value") != v.get("value") for k,v in record["classificationEvidence"].items())
     previous_current = record.get("current", {}).get(source, {}) if isinstance(record.get("current"), dict) else {}
     capture_native_dates(record, previous_current, incoming, source, at)
     if note_change(record, previous_current, incoming, source, at):
@@ -1012,4 +1014,5 @@ def run() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(run())
+
 

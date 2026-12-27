@@ -119,8 +119,8 @@ class BotStatusImportTests(unittest.TestCase):
         self.assertFalse(duplicate)
         self.assertEqual(record["status"]["current"], "deleted")
         self.assertEqual(record["lastKnown"]["name"], "Current Name")
-        self.assertEqual(record["lastKnown"]["personality"], "Recovered personality")
-        self.assertEqual(record["firstSeenAt"], "2026-09-10T00:00:00Z")
+        self.assertNotIn("personality", record["lastKnown"])
+        self.assertEqual(record["firstSeenAt"], "2026-09-20T00:00:00Z")
 
     def test_duplicate_snapshot_is_idempotent(self):
         snapshot = {"character_id": "abc", "name": "Saved Bot"}
@@ -143,7 +143,7 @@ class BotStatusImportTests(unittest.TestCase):
             "exportedAt": "2026-09-28T18:00:00Z",
             "savedCopies": [
                 {
-                    "botId": "ABC",
+                    "botId": "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA",
                     "savedAt": "2026-09-20T12:00:00Z",
                     "snapshot": {"name": "Bot", "personality": "P"},
                 }
@@ -152,10 +152,10 @@ class BotStatusImportTests(unittest.TestCase):
         rows = list(imp.extract_entries(payload))
         self.assertEqual(len(rows), 1)
         bot_id, saved_at, snapshot = rows[0]
-        self.assertEqual(bot_id, "abc")
+        self.assertEqual(bot_id, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
         self.assertEqual(saved_at, "2026-09-20T12:00:00Z")
-        self.assertEqual(snapshot["character_id"], "abc")
-        self.assertEqual(snapshot["persona"], "P")
+        self.assertEqual(snapshot["character_id"], "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+        self.assertEqual(set(snapshot), {"character_id"})
 
     def test_preload_uses_one_r2_read_per_unique_uncached_bot(self):
         class FakeStore:
@@ -189,14 +189,14 @@ class BotStatusImportTests(unittest.TestCase):
         self.assertNotIn("missing", loaded)
 
     def test_multiple_snapshots_for_one_bot_merge_in_original_order(self):
-        earlier = {"character_id": "abc", "name": "First"}
+        earlier = {"character_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "name": "First"}
         current, _, _ = imp.merge_snapshot(
-            None, bot_id="abc", saved_at="2026-10-01T00:00:00Z", snapshot=earlier
+            None, bot_id="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", saved_at="2026-10-01T00:00:00Z", snapshot=earlier
         )
         current["status"]["current"] = "deleted"
 
         class FakeStore:
-            known_ids = {"abc"}
+            known_ids = {"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}
             _records = {}
 
             def __init__(self, record):
@@ -217,8 +217,8 @@ class BotStatusImportTests(unittest.TestCase):
 
         store = FakeStore(current)
         payload = {"savedCopies": [
-            {"botId": "abc", "savedAt": "2026-10-02T00:00:00Z", "snapshot": {"name": "Second"}},
-            {"botId": "abc", "savedAt": "2026-10-03T00:00:00Z", "snapshot": {"name": "Third"}},
+            {"botId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "savedAt": "2026-10-02T00:00:00Z", "snapshot": {"name": "Second"}},
+            {"botId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "savedAt": "2026-10-03T00:00:00Z", "snapshot": {"name": "Third"}},
         ]}
         state = {}
         with patch.object(imp, "note_rich_field_record"), patch.object(imp, "note_site_record"):
@@ -234,7 +234,7 @@ class BotStatusImportTests(unittest.TestCase):
             len(store.record["imports"]["qolBotStatus"]["snapshots"]), 3
         )
         self.assertEqual(
-            store.record["current"][imp.SOURCE]["name"], "Third"
+            store.record["current"][imp.SOURCE]["character_id"], "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
         )
 
     def test_import_normalizes_aliases_without_discarding_public_fields(self):
@@ -281,3 +281,4 @@ class BotStatusImportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

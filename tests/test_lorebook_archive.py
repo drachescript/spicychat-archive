@@ -135,6 +135,13 @@ class LorebookArchiveTests(unittest.TestCase):
         self.assertEqual(client.typesense_key, "lorebook-key")
         self.assertEqual(result.data["entries"][0]["content"], "Public lore")
 
+    def test_preview_coverage_and_preservation(self):
+        entries=[{"id":"1","content":"a"*100},{"id":"2","content":"b"*100}]
+        self.assertEqual(lorebooks.entry_content_coverage(entries),"suspected-preview")
+        previous={"entries":[{"id":"1","content":"a"*150}]}
+        self.assertTrue(lorebooks.retain_longer_capture(previous,{"entries":entries}))
+        self.assertFalse(lorebooks.retain_longer_capture(previous,{"entries":[{"id":"1","content":"x"*100}]}))
+
     def test_observed_entry_order_separate_from_archive_sort(self):
         entries = [{"id":"later","sortPriority":0,"createdAt":"2026-01-02"}, {"id":"earlier","sortPriority":9,"createdAt":"2026-01-01","updated_at":"2026-01-03","activationDuration":5}]
         rows, positions = lorebooks._stable_entry_sort(entries, include_positions=True)
@@ -368,3 +375,4 @@ class LorebookArchiveTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

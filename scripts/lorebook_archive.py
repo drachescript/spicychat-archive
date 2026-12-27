@@ -348,6 +348,7 @@ def summary_from_record(
         "tags": deepcopy(tags if isinstance(tags, list) else []),
         "avatar": listing.get("avatar_url") or detail.get("avatar_url"),
         **nsfw_projection(record),
+        "entryContentCoverage":detail.get("entryContentCoverage") or (entry_content_coverage(entries) if entries else None),
         "numEntries": int(listing.get("num_entries") or detail.get("num_entries") or len(entries) or 0),
         "numAttachedCharacters": int(listing.get("numAttachedCharacters") or detail.get("numAttachedCharacters") or 0),
         "version": listing.get("version") or detail.get("version"),
@@ -516,6 +517,18 @@ def _stable_entry_sort(entries: list[dict[str, Any]], *, include_positions=False
     return (rows, [i for i, _ in ordered]) if include_positions else rows
 
 
+def entry_content_coverage(entries):
+    lengths=[len(x["content"]) for x in entries if isinstance(x,dict) and isinstance(x.get("content"),str)]
+    if len(lengths)!=len(entries) or any(n==0 for n in lengths):return "partial"
+    if lengths and lengths.count(100)>=max(2,(len(lengths)+1)//2):return "suspected-preview"
+    return "public-content-observed" if lengths else "empty"
+
+def retain_longer_capture(previous,fresh):
+    if not isinstance(previous,dict) or not isinstance(fresh,dict):return False
+    def key(e):return str(e.get("id") or e.get("entry_id") or e.get("entryId") or "")
+    old={key(e):e.get("content") for e in previous.get("entries",[]) if isinstance(e,dict)}
+    return any(key(e) and isinstance(e.get("content"),str) and len(e["content"])==100 and isinstance(old.get(key(e)),str) and len(old[key(e)])>100 and old[key(e)].startswith(e["content"]) for e in fresh.get("entries",[]) if isinstance(e,dict))
+
 def fetch_public_detail(
     client: archive.Client,
     config: dict[str, Any],
@@ -536,7 +549,7 @@ def fetch_public_detail(
         )
 
     page_size = max(1, min(250, int(lore.get("entry_page_size") or 250)))
-    max_pages = max(1, min(100, int(lore.get("entry_max_pages") or 20)))
+    max_pages = max(1, min(100, int(lore.get("entry_max_pages") or 100)))
     filter_fields = lore.get("entry_filter_fields") or ("lorebook_id", "lorebookId")
     query_fields = []
     for candidate in (
@@ -555,6 +568,9 @@ def fetch_public_detail(
     for filter_field in filter_fields:
         for query_by in query_fields:
             entries: list[dict[str, Any]] = []
+            seen_ids=set()
+            expected_found=None
+            complete=False
             page = 1
             final_response: archive.HTTPResult | None = None
             failed = False
@@ -591,18 +607,32 @@ def fetch_public_detail(
                     break
 
                 docs, found = archive.extract_hits(result)
-                entries.extend(docs)
-
-                if len(docs) < page_size:
+                if found is not None:
+                    if expected_found is not None and found!=expected_found:
+                        failed=True
+                        break
+                    expected_found=found
+                for doc in docs:
+                    key=str(doc.get("id") or doc.get("entry_id") or doc.get("entryId") or "").strip().lower()
+                    parent=doc.get("lorebook_id") or doc.get("lorebookId")
+                    if not key or key in seen_ids or (parent and str(parent).lower()!=lorebook_id) or doc.get("visibility") not in (None,"public"):
+                        failed=True
+                        break
+                    seen_ids.add(key)
+                    entries.append(doc)
+                if failed:break
+                if len(docs)<page_size or (expected_found is not None and len(entries)>=expected_found):
+                    complete=True
                     break
-                if found is not None and len(entries) >= found:
-                    break
-                page += 1
+                page+=1
 
-            if failed or final_response is None:
+            if failed or final_response is None:continue
+            expected=listing.get("num_entries")
+            if not complete or (expected_found is not None and len(entries)!=expected_found) or (type(expected) is int and len(entries)!=expected) or any(not isinstance(e.get("content"),str) or not e["content"].strip() for e in entries):
+                last_failure=archive.HTTPResult(False,422,error="Incomplete public Lorebook entry capture")
                 continue
-
             detail = deepcopy(listing)
+            detail["entryContentCoverage"]=entry_content_coverage(entries)
             detail["entries"], positions = _stable_entry_sort(entries, include_positions=True)
             # Positions correspond to stored rows; they describe returned search hits,
             # not native injection order or priority. No reconstructed legacy order.
@@ -684,6 +714,7 @@ def run() -> int:
     page = 1
     mode = "page"
     cursor = None
+    coverage_rechecks=0
     pages_completed = 0
     found_total: int | None = None
     seen: set[str] = set()
@@ -747,6 +778,9 @@ def run() -> int:
                 or bool(old_meta.get("detailPending"))
             )
 
+            if not needs_detail and coverage_rechecks<25 and not (old_meta.get("summary") or {}).get("entryContentCoverage"):
+                needs_detail=True
+                coverage_rechecks+=1
             detail = None
             detail_pending = False
             if needs_detail:
@@ -766,6 +800,9 @@ def run() -> int:
                 if not isinstance(existing, dict):
                     existing = None
 
+                if detail is not None and existing is not None and retain_longer_capture(existing.get("detail"),detail):
+                    detail=None
+                    detail_pending=True
                 if detail is None and existing is not None:
                     # Do not manufacture content-removal history from a transient
                     # detail failure. Keep the previous rich payload, update only
@@ -931,4 +968,5 @@ def run() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(run())
+
 

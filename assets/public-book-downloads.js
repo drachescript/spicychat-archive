@@ -17,6 +17,7 @@ export function lorebookDownload(record,id){
   const count=Number.isSafeInteger(source.num_entries)?source.num_entries:null;
   return {format:'archive-public-lorebook-v1',id,...pick(source,BOOK),
     entries,archive:{capturedAt,expectedEntries:count,savedEntries:entries.length,
+      contentCoverage:source.entryContentCoverage||(entries.filter(e=>typeof e.content==="string"&&e.content.length===100).length>=Math.max(2,Math.ceil(entries.length/2))?"suspected-preview":"unknown"),
       coverage:count===null?'unknown':count===entries.length?'count-matches':'partial-or-mismatch'}};
 }
 export function rulebookDownload(record){
@@ -48,3 +49,4 @@ export function bindBookDownload(root,selector,payload,filename){
     }
   });
 }
+

@@ -529,6 +529,12 @@ def _maintenance_character_refresh(
             enriched += 1
             return
 
+        if response.status in {401, 403, 404}:
+            from submission_privacy import scrub_imported_record
+            record=legacy.load_bot(bot_id)
+            cleaned,remediation=scrub_imported_record(record)
+            if remediation:legacy.save_bot(cleaned)
+
         if response.status == 404:
             missing += 1
             # Already-confirmed deleted bots stay in the rolling sweep so a
@@ -1020,3 +1026,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

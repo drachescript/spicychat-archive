@@ -73,6 +73,7 @@ function archiveMeaningful(value) {
 }
 
 function archiveBestField(record, keys) {
+  if (record?.importPrivacyVersion!==2&&(record?.current?.["qol-bot-status-import"]||record?.imports?.qolBotStatus)) return archivePublicField(record,keys);
   const lastKnown = record?.lastKnown && typeof record.lastKnown === "object" ? record.lastKnown : {};
   for (const key of keys) if (archiveMeaningful(lastKnown[key])) return lastKnown[key];
   const current = record?.current && typeof record.current === "object" ? record.current : {};
@@ -168,12 +169,13 @@ function verifiedArchivedPublic(record) {
       (source === "character-api" || source === "typesense" || source.startsWith("typesense:"));
   });
 }
+const DEFINITION_FIELDS=new Set(["persona","personality","scenario","definition","character_definition","characterDefinition","dialogue","example_dialogue","example_dialogues"]);
 function archivePublicField(record, names) {
   const current = record?.current && typeof record.current === "object" ? record.current : {};
   for (const source of PUBLIC_ARCHIVE_SOURCES) {
     const row = current[source];
-    if (!row || typeof row !== "object") continue;
-    for (const name of names) if (archiveMeaningful(row[name])) return row[name];
+    if (!row || typeof row !== "object" || (source==="character-api"?row.visibility!=="public":row.visibility!=null&&row.visibility!=="public")) continue;
+    for (const name of names) if ((!DEFINITION_FIELDS.has(name)||row.definition_visible===true)&&archiveMeaningful(row[name])) return row[name];
   }
   // Older public fields may no longer exist in the latest source snapshot.
   // Keep only content from trusted public crawler observations, not QoL imports.
@@ -183,8 +185,9 @@ function archivePublicField(record, names) {
     if (!entry || !PUBLIC_ARCHIVE_SOURCES.includes(String(entry.source || ""))) continue;
     const leaf = String(entry.path || "").split(".").pop();
     if (!names.includes(leaf)) continue;
+    if (record?.importPrivacyVersion!==2 && (record?.current?.["qol-bot-status-import"]||record?.imports?.qolBotStatus)) continue;
+    if (entry.source==="character-api"||DEFINITION_FIELDS.has(leaf)) continue;
     if (archiveMeaningful(entry.to)) return entry.to;
-    if (archiveMeaningful(entry.from)) return entry.from;
   }
   return null;
 }
@@ -223,7 +226,7 @@ async function handleArchiveBotText(request, env, botId) {
   if (!id) return json({ ok: false, error: "invalid_bot_id" }, 400);
   if(await isTakenDown(id)) return new Response(null,{status:410,headers:{'Cache-Control':'no-store'}});
   const cache = globalThis.caches?.default;
-  const cacheRequest = new Request(new URL("/api/archive/bot/" + id + ".txt", request.url).href);
+  const cacheRequest = new Request(new URL("/api/archive/bot/" + id + ".txt?public-provenance=2", request.url).href);
   if (cache) {
     try { const cached = await cache.match(cacheRequest); if (cached) return cached; } catch {}
   }
@@ -367,31 +370,8 @@ const QOL_NESTED_FIELD_ALIASES = Object.freeze({
 });
 
 function cleanPublicSnapshot(item, botId) {
-  const raw = unwrapSnapshot(item);
-  const clean = {};
-
-  // Native/archive-shaped fields.
-  for (const key of PUBLIC_IMPORT_FIELDS) {
-    if (key in raw) clean[key] = raw[key];
-  }
-
-  // QoL Bot Status Center keeps its public character copy under snapshot.fields.
-  // Translate that richer local shape into the archive's canonical public keys
-  // before the privacy whitelist is applied.
-  const nestedFields =
-    raw?.fields && typeof raw.fields === "object" && !Array.isArray(raw.fields)
-      ? raw.fields
-      : {};
-  for (const [sourceKey, archiveKey] of Object.entries(QOL_NESTED_FIELD_ALIASES)) {
-    if (!(archiveKey in clean) && sourceKey in nestedFields) clean[archiveKey] = nestedFields[sourceKey];
-  }
-
-  clean.character_id = botId;
-
-  for (const other of ["characterId", "id", "uuid"]) {
-    if (other in clean && String(clean[other] || "").toLowerCase() !== botId) delete clean[other];
-  }
-  return clean;
+  // Only an independent public observation can verify field visibility.
+  return {character_id:botId};
 }
 
 function extractObservedStatus(item, raw) {
@@ -441,10 +421,10 @@ function sanitizePublicPayload(payload, nowIso) {
 
     const botId = ids[0];
     const problems = [];
-    if (ids.some((id) => id !== botId)) problems.push("id_mismatch");
+    if (ids.some((id) => id !== botId)) { malformedCount++; continue; }
 
     const snapshot = cleanPublicSnapshot(item, botId);
-    if (Object.keys(snapshot).length <= 1) {
+    if (!validArchiveBotId(botId)) {
       malformedCount++;
       continue;
     }
@@ -480,7 +460,7 @@ function sanitizePublicPayload(payload, nowIso) {
 
   return {
     payload: {
-      schemaVersion: 1,
+      schemaVersion: 2,
       kind: "spicychat-qol-bot-status-public-submission",
       exportedAt,
       savedCopies,
@@ -624,6 +604,16 @@ async function loadPendingPayload(bucket, submissionId) {
   return JSON.parse(new TextDecoder().decode(raw));
 }
 
+async function submissionWritesAllowed() {
+  try {
+    const r=await fetch("https://spicychatarchive.drache.uk/data/r2-usage.json",{cf:{cacheTtl:60,cacheEverything:true}});
+    if(!r.ok)return false;
+    const status=await r.json(), age=Date.now()-Date.parse(status.checkedAt);
+    return Number.isFinite(age)&&age>=0&&age<=2*3600*1000&&status.selectedMode==="r2"&&Number.isInteger(status.usage?.classA)&&status.usage.classA<980000;
+  } catch {return false;}
+}
+function submissionPaused(){return json({ok:false,error:"archive_writes_temporarily_paused"},503);}
+
 async function handlePublicSubmission(request, env) {
   const announced = Number(request.headers.get("Content-Length") || 0);
   if (announced > MAX_PUBLIC_UPLOAD_BYTES) {
@@ -638,6 +628,7 @@ async function handlePublicSubmission(request, env) {
   const now = new Date();
   const nowIso = now.toISOString();
   const submissionGroupId = String(request.headers.get("X-Submission-Group") || "").trim();
+  if (!(await submissionWritesAllowed())) return submissionPaused();
   const rate = await enforcePublicRateLimit(env, installId, nowIso, submissionGroupId);
   if (!rate.ok) {
     return new Response(
@@ -697,6 +688,7 @@ async function handlePublicSubmission(request, env) {
 
     const meta = {
       schemaVersion: 1,
+      publicSubmissionVersion: 2,
       submissionId,
       status: "pending-analysis",
       submittedAt: nowIso,
@@ -706,7 +698,7 @@ async function handlePublicSubmission(request, env) {
       problemCount: sanitized.problemCount,
       sizeBytes: compressed.byteLength,
       installHash: rate.installHash,
-      filename: safeFilename(request.headers.get("X-Import-Filename")),
+      filename: "public-bot-hints.json",
       analysisReady: false,
     };
     await putJson(env.ARCHIVE_BUCKET, `${SUB_PENDING_META_PREFIX}/${submissionId}.json`, meta);
@@ -739,13 +731,14 @@ async function handlePublicSubmission(request, env) {
     if (message === "decompressed_upload_too_large") {
       return json({ ok: false, error: message }, 413);
     }
-    return json({ ok: false, error: "invalid_export", detail: message.slice(0, 200) }, 400);
+    return json({ ok: false, error: "invalid_export" }, 400);
   }
 }
 
 async function handleAdminList(request, env, url) {
   const auth = await requireAdmin(request, env);
   if (!auth.ok) return auth.response;
+  if (!(await submissionWritesAllowed())) return submissionPaused();
 
   const status = String(url.searchParams.get("status") || "pending").toLowerCase();
   const limit = Number(url.searchParams.get("limit") || 100);
@@ -772,6 +765,10 @@ async function findReviewRecord(bucket, submissionId) {
   return null;
 }
 
+function safeReviewAssessment(row){
+  if(!row)return null;
+  return {botId:validArchiveBotId(row.botId),classification:["new","known","changed","exact_duplicate","problem"].includes(row.classification)?row.classification:"problem",safe:row.safe===true,unavailableHistory:row.unavailableHistory===true,diffFields:[],problems:[]};
+}
 async function handleAdminDetail(request, env, submissionId, url) {
   const auth = await requireAdmin(request, env);
   if (!auth.ok) return auth.response;
@@ -800,15 +797,17 @@ async function handleAdminDetail(request, env, submissionId, url) {
     (analysis?.records || []).map((row) => [String(row.botId || "").toLowerCase(), row]),
   );
   const page = items.slice(offset, offset + limit).map((item) => ({
-    ...item,
-    assessment: assessments.get(String(item.botId || "").toLowerCase()) || null,
+    botId:validArchiveBotId(item.botId),
+    savedAt:safeTimestamp(item.savedAt,null),
+    snapshot:{character_id:validArchiveBotId(item.botId)},
+    assessment: safeReviewAssessment(assessments.get(String(item.botId || "").toLowerCase())),
   }));
 
   return json({
     ok: true,
     status: "pending",
     submission: meta,
-    analysis,
+    analysis:analysis?{schemaVersion:2,breakdown:analysis.breakdown,records:(analysis.records||[]).map(safeReviewAssessment)}:null,
     records: page,
     offset,
     limit,
@@ -850,6 +849,7 @@ async function clearPending(bucket, submissionId, { keepPayload = false } = {}) 
 async function handleAdminAction(request, env, submissionId) {
   const auth = await requireAdmin(request, env);
   if (!auth.ok) return auth.response;
+  if (!(await submissionWritesAllowed())) return submissionPaused();
 
   const meta = await readJsonObject(
     env.ARCHIVE_BUCKET,
@@ -869,7 +869,7 @@ async function handleAdminAction(request, env, submissionId) {
   const nowIso = new Date().toISOString();
 
   if (action === "reject") {
-    const rejectedPayloadKey = await moveRejectedPayload(env.ARCHIVE_BUCKET, submissionId);
+    const rejectedPayloadKey = null;
     const review = {
       schemaVersion: 1,
       submissionId,
@@ -881,10 +881,10 @@ async function handleAdminAction(request, env, submissionId) {
       breakdown: meta.breakdown || null,
       reason: String(body?.reason || "").slice(0, 500),
       rejectedPayloadKey,
-      rejectedPayloadDeleteAfter: new Date(Date.now() + REJECTED_PAYLOAD_RETENTION_MS).toISOString(),
+      rejectedPayloadDeleteAfter: null,
     };
     await putJson(env.ARCHIVE_BUCKET, `${SUB_REJECTED_PREFIX}/${submissionId}.json`, review);
-    await clearPending(env.ARCHIVE_BUCKET, submissionId, { keepPayload: true });
+    await clearPending(env.ARCHIVE_BUCKET, submissionId);
     return json({ ok: true, submission: review });
   }
 
@@ -936,10 +936,11 @@ async function handleAdminAction(request, env, submissionId) {
 
     // Keep only the established import contract. observedStatus/problems are
     // review-only metadata and never enter the live import queue.
+    if (!validArchiveBotId(botId)) continue;
     accepted.push({
       botId,
-      savedAt: item.savedAt,
-      snapshot: item.snapshot,
+      savedAt: safeTimestamp(item.savedAt,nowIso),
+      snapshot: {character_id:botId},
     });
   }
 
@@ -2121,6 +2122,7 @@ export default {
         return json({ ok: false, error: "unauthorized" }, 401);
       }
 
+      if (!(await submissionWritesAllowed())) return submissionPaused();
       const announced = Number(request.headers.get("Content-Length") || 0);
       if (announced > MAX_UPLOAD_BYTES) {
         return json({ ok: false, error: "upload_too_large", maxBytes: MAX_UPLOAD_BYTES }, 413);
@@ -2140,32 +2142,26 @@ export default {
         (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b);
 
       const now = new Date();
-      const stamp = now.toISOString().replace(/[:.]/g, "-");
-      const id = crypto.randomUUID();
-      const ext = isGzip ? "json.gz" : "json";
-      const key = `${QUEUE_PREFIX}/${stamp}-${id}.${ext}`;
-      const filename = safeFilename(request.headers.get("X-Import-Filename"));
-      const exportedAt = String(request.headers.get("X-Exported-At") || "").slice(0, 64);
-
-      await env.ARCHIVE_BUCKET.put(key, body, {
-        httpMetadata: {
-          contentType: isGzip ? "application/gzip" : "application/json; charset=utf-8",
-          cacheControl: "no-store",
-        },
-        customMetadata: {
-          filename,
-          exportedAt,
-          uploadedAt: now.toISOString(),
-          source: "spicychat-qol-bot-status-center",
-        },
+      let safeBody;
+      try {
+        const raw=isGzip?await decompressGzip(bytes):bytes;
+        if(raw.byteLength>MAX_PUBLIC_DECOMPRESSED_BYTES)return json({ok:false,error:"upload_too_large"},413);
+        const sanitized=sanitizePublicPayload(JSON.parse(new TextDecoder().decode(raw)),now.toISOString());
+        if(!sanitized.payload.savedCopies.length)return json({ok:false,error:"no_usable_bot_snapshots"},400);
+        safeBody=await gzipBytes(new TextEncoder().encode(JSON.stringify(sanitized.payload)));
+      } catch {return json({ok:false,error:"invalid_export"},400);}
+      const stamp=now.toISOString().replace(/[:.]/g,"-"),id=crypto.randomUUID();
+      const key=`${QUEUE_PREFIX}/${stamp}-${id}.json.gz`;
+      await env.ARCHIVE_BUCKET.put(key,safeBody,{
+        httpMetadata:{contentType:"application/gzip",cacheControl:"no-store"},
+        customMetadata:{filename:"public-bot-hints.json",uploadedAt:now.toISOString(),source:"spicychat-qol-bot-status-center"}
       });
-
       return json({
         ok: true,
         queued: true,
         queueId: id,
-        bytes: body.byteLength,
-        compressed: isGzip,
+        bytes: safeBody.byteLength,
+        compressed: true,
       }, 202);
     }
 
@@ -2201,4 +2197,5 @@ export default {
     ctx.waitUntil(cleanupRejectedPayloads(env));
   },
 };
+
 

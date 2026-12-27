@@ -1,8 +1,8 @@
 # Bounded Archive verification and billing window safety
 
 The manual/push-triggered verification workflow shares the Archive writer
-concurrency group. It samples eight fixed UUID prefixes, at most 128 bot and 48
-Lorebook records, using at most 16 logical LIST calls plus bounded SDK retries.
+concurrency group. Manual runs default to both samples; push-triggered runs recheck only Lorebooks to avoid duplicate bot reads. A full sample uses eight fixed UUID prefixes, at most 128 bot and 48
+Lorebook records, using at most eight logical LIST calls plus bounded SDK retries. Lorebooks are sampled across the existing public index, including historical records, rather than relying on UUID prefixes.
 It does not write R2 objects, contact native private endpoints, or export record
 identifiers or definition text. Counts are nonrandom sample observations; they
 are not estimates of full catalog coverage or proof of historical exposure.

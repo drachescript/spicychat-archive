@@ -1,6 +1,12 @@
 name: Bounded Archive verification
 on:
   workflow_dispatch:
+    inputs:
+      scope:
+        description: Verification scope
+        type: choice
+        options: [all, lorebooks]
+        default: all
   push:
     branches: [main]
     paths:
@@ -30,7 +36,9 @@ jobs:
       - name: Obtain fresh account-wide usage
         run: python scripts/r2_guard_adaptive.py --status-file "$RUNNER_TEMP/bounded-usage.json"
       - name: Count-only archived record verification
-        run: python scripts/bounded_archive_verification.py --status "$RUNNER_TEMP/bounded-usage.json"
+        env:
+          VERIFY_SCOPE: ${{ github.event_name == 'push' && 'lorebooks' || inputs.scope }}
+        run: python scripts/bounded_archive_verification.py --status "$RUNNER_TEMP/bounded-usage.json" --scope "$VERIFY_SCOPE"
       - name: Refresh usage after verification
         if: always()
         run: python scripts/r2_guard_adaptive.py --status-file "$RUNNER_TEMP/bounded-usage.json"

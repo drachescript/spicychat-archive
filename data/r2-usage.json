@@ -1,34 +1,36 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-27T06:25:54Z",
+  "checkedAt": "2026-12-27T10:18:55Z",
   "monthStart": "2026-11-28T00:00:00Z",
+  "billingCycleVerified": false,
+  "billingWindowAllowed": true,
   "selectedMode": "r2",
   "reasonCodes": [],
   "message": "R2 inside safety envelope",
   "r2ReadAllowed": true,
   "imagesAllowed": false,
   "usage": {
-    "classA": 981717,
-    "classB": 5074039,
-    "freeOperations": 137,
-    "storageBytes": 5984315630,
-    "objectCount": 1552083,
+    "classA": 983225,
+    "classB": 5077952,
+    "freeOperations": 139,
+    "storageBytes": 5989482711,
+    "objectCount": 1552327,
     "actions": {
       "DeleteObject": 5,
-      "DeleteObjects": 132,
-      "GetObject": 4260707,
-      "HeadBucket": 36,
-      "HeadObject": 813296,
+      "DeleteObjects": 134,
+      "GetObject": 4263335,
+      "HeadBucket": 38,
+      "HeadObject": 814579,
       "ListBuckets": 3,
-      "ListObjects": 140155,
-      "PutObject": 841559
+      "ListObjects": 140157,
+      "PutObject": 843065
     },
     "buckets": {
       "spicychat-archiv": {
-        "datetime": "2026-12-27T05:40:00Z",
-        "payloadSize": 5836348864,
-        "metadataSize": 147966766,
-        "objectCount": 1552083
+        "datetime": "2026-12-27T09:40:00Z",
+        "payloadSize": 5841494903,
+        "metadataSize": 147987808,
+        "objectCount": 1552327
       }
     }
   },
@@ -46,7 +48,7 @@
     "imagePauseStorageBytes": 5000000000
   },
   "planned": {
-    "fallbackReplayWriteBudget": 3283,
+    "fallbackReplayWriteBudget": 1775,
     "r2ExplorePages": 0
   }
 }

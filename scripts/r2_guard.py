@@ -58,6 +58,19 @@ def month_start() -> str:
     return billing_period_start(day=day)
 
 
+def billing_window_allowed(config: dict, now: datetime | None = None) -> bool:
+    """An unverified dashboard window must never authorize a new allowance."""
+    guard = (config.get("storage") or {}).get("quota_guard") or {}
+    if "billing_unverified_window_start" not in guard:
+        return True
+    if guard.get("billing_cycle_verified") is True:
+        return True
+    try:
+        return billing_period_start(now, int(guard["billing_cycle_day"])) == guard["billing_unverified_window_start"]
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def read_json(path: Path, default: Any) -> Any:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -290,6 +303,9 @@ def main() -> int:
     previous_reasons = set(prior.get("reasonCodes") or [])
 
     reasons: list[str] = []
+    billing_allowed = billing_window_allowed(config)
+    if not billing_allowed:
+        reasons.append("billing-reset-unverified")
     # Hysteresis: a dimension that caused fallback must fall below its resume
     # point before it stops blocking. Other dimensions only need to stay below
     # their pause point.
@@ -304,7 +320,7 @@ def main() -> int:
         reasons.append("class-b")
 
     selected = "github" if reasons else "r2"
-    read_allowed = b < read_disable_b
+    read_allowed = billing_allowed and b < read_disable_b
     disable_images = media_disabled or s >= image_pause_storage or a >= max(0, pause_a - 50_000)
 
     # Leave enough Class A room for state/index objects and a normal scan. This
@@ -324,6 +340,8 @@ def main() -> int:
         "schemaVersion": 1,
         "checkedAt": utc_now(),
         "monthStart": month_start(),
+        "billingCycleVerified": guard.get("billing_cycle_verified") is True,
+        "billingWindowAllowed": billing_allowed,
         "selectedMode": selected,
         "reasonCodes": reasons,
         "message": "R2 inside safety envelope" if not reasons else "R2 paused; new observations are being journaled in Git until usage is healthy again.",
@@ -372,3 +390,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

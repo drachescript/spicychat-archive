@@ -3,6 +3,7 @@ import json
 import os
 import sys
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -14,6 +15,15 @@ spec.loader.exec_module(mod)
 
 
 class R2GuardTests(unittest.TestCase):
+    def test_unverified_reset_cannot_open_next_window(self):
+        config = {"storage":{"quota_guard":{"billing_cycle_day":28,
+            "billing_unverified_window_start":"2026-11-28T00:00:00Z",
+            "billing_cycle_verified":False}}}
+        self.assertTrue(mod.billing_window_allowed(config,datetime(2026,12,27,23,59,tzinfo=timezone.utc)))
+        self.assertFalse(mod.billing_window_allowed(config,datetime(2026,12,28,tzinfo=timezone.utc)))
+        config["storage"]["quota_guard"]["billing_cycle_verified"]=True
+        self.assertTrue(mod.billing_window_allowed(config,datetime(2026,12,28,tzinfo=timezone.utc)))
+
     def test_cloudflare_billing_classes(self):
         for action in ['PutObject', 'ListObjects', 'ListObjectsV2', 'CopyObject', 'UploadPart']:
             self.assertEqual(mod.classify(action), 'A')
@@ -29,7 +39,7 @@ class R2GuardTests(unittest.TestCase):
     def test_unknown_mutation_is_conservative_class_a(self):
         self.assertEqual(mod.classify('FutureWriteOperation'), 'A')
 
-    def _guard_status_at(self, class_a, previous=None, storage_bytes=1_000_000):
+    def _guard_status_at(self, class_a, previous=None, storage_bytes=1_000_000, billing_allowed=True):
         config = json.loads((ROOT / 'config.json').read_text(encoding='utf-8'))
         status_path = Path('/unused/test-r2-status.json')
         captured = {}
@@ -48,7 +58,8 @@ class R2GuardTests(unittest.TestCase):
                 return previous or {}
             return default
 
-        with patch.object(mod, 'read_json', side_effect=read_json), \
+        with patch.object(mod, 'billing_window_allowed', return_value=billing_allowed), \
+             patch.object(mod, 'read_json', side_effect=read_json), \
              patch.object(mod, 'write_json', side_effect=lambda path, data: captured.update(data)), \
              patch.object(mod, 'emit_output'), \
              patch.object(mod, 'query_usage', return_value=usage), \
@@ -59,6 +70,12 @@ class R2GuardTests(unittest.TestCase):
              patch.object(sys, 'argv', ['r2_guard.py', '--status-file', str(status_path)]):
             self.assertEqual(mod.main(), 0)
         return captured
+
+    def test_new_window_without_confirmation_stays_paused(self):
+        status = self._guard_status_at(100, billing_allowed=False)
+        self.assertEqual(status["selectedMode"], "github")
+        self.assertFalse(status["r2ReadAllowed"])
+        self.assertIn("billing-reset-unverified", status["reasonCodes"])
 
     def test_class_a_guard_allows_usage_above_old_700k_cap(self):
         status = self._guard_status_at(800_000)
@@ -110,3 +127,4 @@ class R2GuardTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+

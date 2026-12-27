@@ -30,11 +30,13 @@ def locked_state(path,key):
 
 class RequestBudget:
     def __init__(self,account,token,cutoff,*,query=None,clock=time.time,path=None):
-        from r2_guard import query_usage,classify
+        from r2_guard import query_usage,classify,billing_window_allowed,read_json,CONFIG_PATH
         self.account=account
         self.token=token
         self.cutoff=min(int(cutoff),995000)
         self.query=query or (lambda:query_usage(account,token))
+        config = read_json(CONFIG_PATH, None)
+        self.window_allowed = (lambda: True) if query is not None else (lambda: isinstance(config,dict) and billing_window_allowed(config))
         self.classify=classify
         self.clock=clock
         temp=os.environ.get("RUNNER_TEMP")
@@ -42,6 +44,7 @@ class RequestBudget:
 
     def reserve(self,operation):
         if self.classify(operation)!="A":return
+        if not self.window_allowed():raise BudgetExhausted("Billing reset unverified; Class A paused")
         try:
             with locked_state(self.path,self.account) as state:
                 now=self.clock()
@@ -59,3 +62,4 @@ class RequestBudget:
                 state.update(upper=upper+1,attempts=state.get("attempts",0)+1,totalAttempts=state.get("totalAttempts",0)+1)
         except BudgetExhausted:raise
         except Exception as exc:raise BudgetExhausted("Class A accounting unavailable; writes paused") from exc
+

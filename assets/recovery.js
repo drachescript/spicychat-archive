@@ -2,6 +2,7 @@ import {recoveryReadiness,evidenceWarnings,conversationPreview,suggestionForFiel
 import {sensitiveRecoveryContext,validateSafeDraft} from './recovery-local.js';
 import {wireLocalRecovery,reportBrowserModelStatus} from './recovery-assistant.js';
 import {searchShardForId,recordFromSearchIndex,recordWithoutArchive} from './recovery-index.js';
+import {restrictLegacySubmission} from './submission-privacy.js';
 const app=document.querySelector('#app');
 const params=new URLSearchParams(location.search);
 const DEFAULT_DATA_BASE='https://data.spicychatarchive.drache.uk';
@@ -98,6 +99,7 @@ async function loadBot(raw){
       if(e?.status!==404)throw e;
       record=await limitedEvidence(runtime,id);
     }
+    record=restrictLegacySubmission(record);
     state.record=record;state.botId=id;state.version=params.get('at')||'latest';
     const validVersions=new Set(versionChoices(record).map(x=>x.value));if(!validVersions.has(state.version))state.version='latest';
     state.archiveEvidence=evidenceAtVersion(record,state.version);resetEditorFromEvidence();state.conversation=null;markPromptDirty();refreshTabTitle();

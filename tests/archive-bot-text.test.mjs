@@ -43,6 +43,7 @@ const publicRecord = {
   },
   current: {
     'character-api': {
+      visibility: 'public', definition_visible: true,
       name: 'Yui Kimura',
       creator_username: 'dragongraf1312',
       title: 'The Mechanic She Trusts',
@@ -111,4 +112,18 @@ test('invalid IDs and unknown IDs are handled without scans', async () => {
   const missingCached = await worker.fetch(new Request(uri), env);
   assert.equal(missingCached.status, 404);
   assert.equal(readCount(), 1);
+});
+
+
+test('unknown definition visibility and cross-source prior values are not published', async () => {
+  const record=structuredClone(publicRecord);
+  delete record.current['character-api'].definition_visible;
+  record.fieldHistory=[{source:'character-api',path:'persona',from:'PRIVATE_PRIOR',to:'UNKNOWN_VISIBILITY'}];
+  const {env}=harness(record);
+  const result=await worker.fetch(new Request(uri),env);
+  assert.equal(result.status,200);
+  const body=await result.text();
+  assert.ok(body.includes('Hello from public archive'));
+  for(const value of ['Public personality','PRIVATE_PRIOR','UNKNOWN_VISIBILITY','PRIVATE_OLD_PERSONA'])
+    assert.ok(!body.includes(value));
 });

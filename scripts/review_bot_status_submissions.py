@@ -21,7 +21,8 @@ from pathlib import Path
 from typing import Any
 
 import archive as legacy
-from storage_r2 import R2ArchiveStore
+from storage_r2 import R2ArchiveStore, StorageQuotaExceeded
+from submission_privacy import UUID
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -123,7 +124,7 @@ def _list_pending_meta(store: R2ArchiveStore, limit: int) -> list[tuple[str, dic
             meta = _get_json(store, key, None)
             if not isinstance(meta, dict):
                 continue
-            if meta.get("analysisReady"):
+            if meta.get("analysisReady") and meta.get("publicSubmissionVersion")==2:
                 continue
             submission_id = str(meta.get("submissionId") or key.rsplit("/", 1)[-1].removesuffix(".json"))
             if submission_id:
@@ -286,6 +287,18 @@ def analyze_submission(
     items = payload.get("savedCopies")
     if not isinstance(items, list):
         raise RuntimeError("pending payload has no savedCopies list")
+    if meta.get("publicSubmissionVersion")!=2:
+        safe=[]
+        for item in items:
+            if not isinstance(item,dict):continue
+            bot_id=str(item.get("botId") or "").lower()
+            if not UUID.fullmatch(bot_id):continue
+            safe.append({"botId":bot_id,"savedAt":legacy.utc_now(),"snapshot":{"character_id":bot_id}})
+        payload={"schemaVersion":2,"savedCopies":safe}
+        items=safe
+        raw=gzip.compress(json.dumps(payload,separators=(",",":")).encode())
+        store.s3.put_object(Bucket=store.bucket,Key=f"{PENDING_PREFIX}{submission_id}.json.gz",Body=raw,ContentType="application/gzip",CacheControl="no-store")
+
 
     known_ids = {
         str(item.get("botId") or "").lower()
@@ -434,10 +447,12 @@ def main() -> int:
         )
         try:
             analysis = analyze_submission(store, submission_id, meta)
-        except Exception as exc:
-            print(f"  analysis failed: {exc}", flush=True)
+        except StorageQuotaExceeded:
+            raise
+        except Exception:
+            print("  analysis failed: unavailable or invalid payload", flush=True)
             meta = dict(meta)
-            meta["analysisError"] = str(exc)[:500]
+            meta["analysisError"] = "unavailable-or-invalid-payload"
             meta["analysisReady"] = False
             _put_json(store, f"{META_PREFIX}{submission_id}.json", meta)
             continue
@@ -446,6 +461,7 @@ def main() -> int:
 
         meta = dict(meta)
         meta["status"] = "pending"
+        meta["publicSubmissionVersion"] = 2
         meta["analysisReady"] = True
         meta["analyzedAt"] = analysis["analyzedAt"]
         meta["analysisError"] = None

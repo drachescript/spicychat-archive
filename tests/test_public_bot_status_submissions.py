@@ -21,7 +21,7 @@ class PublicSubmissionReviewTests(unittest.TestCase):
             "IsTruncated": False,
         }
         metas = [
-            {"submissionId": "old", "analysisReady": True},
+            {"submissionId": "old", "analysisReady": True, "publicSubmissionVersion": 2},
             {"submissionId": "new", "analysisReady": False},
         ]
         with patch.object(review, "_get_json", side_effect=metas):
@@ -140,3 +140,4 @@ class PublicSubmissionReviewTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

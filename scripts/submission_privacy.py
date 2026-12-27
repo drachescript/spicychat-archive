@@ -24,18 +24,21 @@ def scrub_imported_record(record):
     for row in verified.values():
         proven.update({k:deepcopy(v) for k,v in row.items() if v is not None})
     history=[]
+    history_months=sorted({str(e.get("at") or "")[:7] for e in r.get("fieldHistory") or [] if isinstance(e,dict) and re.fullmatch(r"\d{4}-\d{2}",str(e.get("at") or "")[:7])})
     for e in r.get("fieldHistory") or []:
         if not isinstance(e,dict):continue
         source=e.get("source");k=e.get("path")
         # History's cross-source previous value is not an independent observation.
         if not isinstance(k,str) or "." in k or source not in PUBLIC_SOURCES or "to" not in e:continue
-        if k not in verified.get(source,{}) or e["to"]!=verified[source][k]:continue
+        matched=k in verified.get(source,{}) and e["to"]==verified[source][k]
+        if not matched and (source=="character-api" or k in DEFINITION):continue
         history.append({key:deepcopy(e[key]) for key in ("path","source","at","kind","to") if key in e})
     r["current"]=verified
     r["lastKnown"]={"character_id":r.get("id"),**proven}
     r["fieldHistory"]=history
     r["everTags"]=list(dict.fromkeys(t for row in verified.values() for t in (row.get("tags") if isinstance(row.get("tags"),list) else []) if isinstance(t,str)))
-    r["avatarArchive"]={}
+    avatar=r.get("avatarArchive") or {}
+    if avatar.get("originalUrl") not in [row.get(k) for row in verified.values() for k in ("avatar_url","avatar","image") if row.get(k)]:r["avatarArchive"]={}
     evidence=r.get("classificationEvidence") or {}
     r["classificationEvidence"]={k:v for k,v in evidence.items() if isinstance(v,dict) and v.get("publicVerified") is True and v.get("source") in PUBLIC_SOURCES}
     # Remove derived content signals whose provenance cannot be established.
@@ -48,5 +51,5 @@ def scrub_imported_record(record):
     imports=(r.get("imports") or {}).get("qolBotStatus")
     if isinstance(imports,dict):imports["snapshots"]=[{"at":e.get("at")} for e in imports.get("snapshots") or [] if isinstance(e,dict)]
     r["importPrivacyVersion"]=2
-    r["importPrivacyReview"]={"state":"unverified-provenance-restricted","removedFieldCount":sum(k not in proven for k in known),"notProofOfPrivateExposure":True}
+    r["importPrivacyReview"]={"state":"unverified-provenance-restricted","removedFieldCount":sum(k not in proven for k in known),"notProofOfPrivateExposure":True,"historyMonths":history_months}
     return r,True

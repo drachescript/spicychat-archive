@@ -226,7 +226,7 @@ async function handleArchiveBotText(request, env, botId) {
   if (!id) return json({ ok: false, error: "invalid_bot_id" }, 400);
   if(await isTakenDown(id)) return new Response(null,{status:410,headers:{'Cache-Control':'no-store'}});
   const cache = globalThis.caches?.default;
-  const cacheRequest = new Request(new URL("/api/archive/bot/" + id + ".txt", request.url).href);
+  const cacheRequest = new Request(new URL("/api/archive/bot/" + id + ".txt?public-provenance=2", request.url).href);
   if (cache) {
     try { const cached = await cache.match(cacheRequest); if (cached) return cached; } catch {}
   }
@@ -688,6 +688,7 @@ async function handlePublicSubmission(request, env) {
 
     const meta = {
       schemaVersion: 1,
+      publicSubmissionVersion: 2,
       submissionId,
       status: "pending-analysis",
       submittedAt: nowIso,
@@ -697,7 +698,7 @@ async function handlePublicSubmission(request, env) {
       problemCount: sanitized.problemCount,
       sizeBytes: compressed.byteLength,
       installHash: rate.installHash,
-      filename: safeFilename(request.headers.get("X-Import-Filename")),
+      filename: "public-bot-hints.json",
       analysisReady: false,
     };
     await putJson(env.ARCHIVE_BUCKET, `${SUB_PENDING_META_PREFIX}/${submissionId}.json`, meta);

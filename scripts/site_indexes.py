@@ -630,6 +630,22 @@ def note_record(store: R2ArchiveStore, record: dict[str, Any]) -> None:
         _update_creator_record(store, state, creator=creator, bot_id=bot_id, meta=creator_bot_meta(record,_public_book_dates(store)))
     _update_text_record(store, state, record)
 
+    # Rewrite affected historical rows from the independently verified projection,
+    # never republish stale cross-source previous values.
+    review=record.get("importPrivacyReview") or {}
+    if review.get("state")=="unverified-provenance-restricted":
+        safe_rows=change_rows(record)
+        prior_rows=[x for x in state["changes"] if x.get("id")==bot_id]
+        if sorted(prior_rows,key=lambda x:str(x))!=sorted(safe_rows,key=lambda x:str(x)):
+            state["changes"]=[x for x in state["changes"] if x.get("id")!=bot_id]
+            state["dirtyChanges"]=True
+        for month in review.get("historyMonths") or []:
+            if re.fullmatch(r"\d{4}-\d{2}",month):
+                state.setdefault("historyPrivacy",{}).setdefault(month,set()).add(bot_id)
+                pending=state["historyPending"].setdefault(month,[])
+                pending[:]=[x for x in pending if x.get("id")!=bot_id]
+                pending.extend(row for row in safe_rows if month_key(row.get("at"))==month)
+
     existing_keys = {
         (str(x.get("id") or ""), str(x.get("at") or ""), str(x.get("path") or ""), str(x.get("kind") or ""), str(x.get("source") or ""))
         for x in state["changes"]
@@ -698,11 +714,13 @@ def _flush_change_history(store: R2ArchiveStore, state: dict[str, Any], now: str
     manifest = store.get_json(manifest_key, {}) or {}
     months = dict(manifest.get("months") or {})
     for month, rows in sorted(pending.items()):
-        if not rows:
+        privacy_ids=(state.get("historyPrivacy") or {}).get(month,set())
+        if not rows and not privacy_ids:
             continue
         key = _index_key(store, f"changes-history/{month}.json")
         payload = store.get_json(key, {}) or {}
-        existing = list(payload.get("changes") or [])
+        previous = list(payload.get("changes") or [])
+        existing = [x for x in previous if not isinstance(x,dict) or x.get("id") not in privacy_ids]
         seen = {
             (str(x.get("id") or ""), str(x.get("at") or ""), str(x.get("path") or ""),
              str(x.get("kind") or ""), str(x.get("source") or ""))
@@ -714,6 +732,7 @@ def _flush_change_history(store: R2ArchiveStore, state: dict[str, Any], now: str
                 existing.append(row)
                 seen.add(sig)
         existing.sort(key=lambda x: str(x.get("at") or ""), reverse=True)
+        if existing==previous:continue
         store.put_json(key, {
             "schemaVersion": SCHEMA_VERSION,
             "generatedAt": now,

@@ -106,7 +106,7 @@ def classify(action: str) -> str:
     return "A"
 
 
-def query_usage(account_id: str, token: str, *, start_date: str | None = None, end_date: str | None = None) -> dict[str, Any>:
+def query_usage(account_id: str, token: str, *, start_date: str | None = None, end_date: str | None = None) -> dict[str, Any]:
     query = r"""
     query R2ArchiveGuard($accountTag: string!, $startDate: Time!, $endDate: Time!) {
       viewer {

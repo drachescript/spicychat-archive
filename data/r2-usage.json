@@ -1,32 +1,32 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-28T09:57:01Z",
+  "checkedAt": "2026-12-28T18:13:45Z",
   "monthStart": "2026-12-28T00:00:00Z",
-  "billingCycleVerified": false,
-  "billingWindowAllowed": false,
-  "selectedMode": "github",
-  "reasonCodes": [
-    "billing-reset-unverified"
-  ],
-  "message": "R2 paused; new observations are being journaled in Git until usage is healthy again.",
-  "r2ReadAllowed": false,
+  "billingCycleVerified": true,
+  "billingWindowAllowed": true,
+  "selectedMode": "r2",
+  "reasonCodes": [],
+  "message": "R2 inside safety envelope",
+  "r2ReadAllowed": true,
   "imagesAllowed": false,
   "usage": {
-    "classA": 1,
-    "classB": 2268,
+    "classA": 332,
+    "classB": 34652,
     "freeOperations": 0,
-    "storageBytes": 5996899664,
+    "storageBytes": 5996940615,
     "objectCount": 1552450,
     "actions": {
-      "GetObject": 2266,
-      "HeadObject": 2,
-      "ListObjects": 1
+      "GetObject": 34326,
+      "HeadObject": 326,
+      "ListBuckets": 3,
+      "ListObjects": 15,
+      "PutObject": 314
     },
     "buckets": {
       "spicychat-archiv": {
-        "datetime": "2026-12-28T09:20:00Z",
-        "payloadSize": 5848899575,
-        "metadataSize": 148000089,
+        "datetime": "2026-12-28T17:40:00Z",
+        "payloadSize": 5848939646,
+        "metadataSize": 148000969,
         "objectCount": 1552450
       }
     }
@@ -45,7 +45,7 @@
     "imagePauseStorageBytes": 5000000000
   },
   "planned": {
-    "fallbackReplayWriteBudget": 0,
-    "r2ExplorePages": 0
+    "fallbackReplayWriteBudget": 20000,
+    "r2ExplorePages": 500
   }
 }

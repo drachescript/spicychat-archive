@@ -48,7 +48,18 @@ def project(bot_id, meta, at):
            "tags": safe_labels(p.get("tags"), OFFICIAL),
            "themes": safe_labels(p.get("themes"), THEMES),
            "messages": None}
-    if p.get("nsfwEvidence"):row["nsfwEvidence"]=p["nsfwEvidence"]
+    evidence = p.get("nsfwEvidence")
+    safe_evidence = {}
+    if isinstance(evidence, dict):
+        for key in ("is_nsfw", "avatar_is_nsfw", "publicNsfwTag"):
+            e = evidence.get(key)
+            if not isinstance(e, dict) or type(e.get("value")) is not bool or not isinstance(e.get("source"), str) or e["source"] not in SOURCES:
+                continue
+            stamp = iso(e.get("observedAt"))
+            if stamp and stamp <= at:
+                safe_evidence[key] = {"value": e["value"], "source": e["source"], "observedAt": stamp}
+    if safe_evidence:
+        row["nsfwEvidence"] = safe_evidence
     messages = p.get("messages")
     if type(messages) is int and 0 <= messages <= 2**53-1:
         row["messages"] = messages
@@ -149,7 +160,7 @@ class MirrorStage:
                       "coverage": coverage, "hashPartition": "sha256-uuid-first-two-hex",
                       "statusSemantics": "last observed public, not native live verification",
                       "timestampSemantics": "native creation/publication/general update; update may reflect activity; not edit time",
-                      "rowFields": ["id", "source", "observedAt", "createdAt", "publishedAt", "nativeUpdatedAt", "tags", "themes", "messages"],
+                      "rowFields": ["id", "source", "observedAt", "createdAt", "publishedAt", "nativeUpdatedAt", "tags", "themes", "messages", "nsfwEvidence"],
                       "files": files, "additionalR2Reads": 0, "additionalR2Writes": 0,
                       "compressedBytes": sum(x["bytes"] for x in files.values()),
                       "rawBytes": sum(x["rawBytes"] for x in files.values())}

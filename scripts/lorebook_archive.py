@@ -109,6 +109,10 @@ def stable_hash(value: Any) -> str:
     return hashlib.blake2b(raw, digest_size=16).hexdigest()
 
 
+def public_entry(entry):
+    return (isinstance(entry,dict) and entry.get("visibility") in (None,"public")
+            and not any(entry.get(k) is True for k in ("hidden","is_hidden","is_private")))
+
 def public_snapshot(listing: dict[str, Any], detail: dict[str, Any] | None) -> dict[str, Any]:
     source = detail or listing
     snap: dict[str, Any] = {}
@@ -122,7 +126,7 @@ def public_snapshot(listing: dict[str, Any], detail: dict[str, Any] | None) -> d
     if isinstance(entries, list):
         clean_entries = []
         for entry in entries:
-            if not isinstance(entry, dict):
+            if not public_entry(entry):
                 continue
             clean_entries.append(
                 {
@@ -283,12 +287,24 @@ def latest_public_book_content_change(record: dict[str, Any]) -> str | None:
     """Compare stored public versions, never metric-only or timestamp-only changes."""
     from public_metadata_enrichment import iso
     versions = record.get("versions") or []
-    def entry_content(entries):
+    def entry_content(entries, other):
         if not isinstance(entries, list):
             return None
         fields = {"id","entry_id","entryId","name","keywords","content","is_nsfw","status","sortPriority","priority",*ACTIVATION_FIELDS}
-        return sorted(stable_hash({k:v for k,v in row.items() if k in fields})
-                      for row in entries if isinstance(row,dict))
+        def identity(row):
+            return str(row.get("id") or row.get("entry_id") or row.get("entryId") or "")
+        paired={identity(row):row for row in other or [] if public_entry(row) and identity(row)}
+        normalized=[]
+        for row in entries:
+            if not public_entry(row):continue
+            safe={k:v for k,v in row.items() if k in fields}
+            a,b=row.get("content"),paired.get(identity(row),{}).get("content")
+            # A longer capture of the exact same 100-character prefix is
+            # ambiguous source coverage, not sufficient creator-edit evidence.
+            if isinstance(a,str) and isinstance(b,str) and min(len(a),len(b))==100 and (a.startswith(b) or b.startswith(a)):
+                safe["content"]=a[:100]
+            normalized.append(stable_hash(safe))
+        return sorted(normalized)
     for i in range(len(versions)-1,0,-1):
         old, new = versions[i-1], versions[i]
         if not isinstance(old,dict) or not isinstance(new,dict) or old.get("source") != new.get("source") or new.get("source") != "typesense:lorebooks_public":
@@ -303,7 +319,7 @@ def latest_public_book_content_change(record: dict[str, Any]) -> str | None:
             if field not in before or field not in after or before[field] is None or after[field] is None:
                 continue
             a,b=before[field],after[field]
-            if field=="entries":a,b=entry_content(a),entry_content(b)
+            if field=="entries":a,b=entry_content(a,b),entry_content(b,a)
             if field=="tags" and isinstance(a,list) and isinstance(b,list) and all(isinstance(x,str) for x in a+b):
                 a,b=sorted(set(a)),sorted(set(b))
             if a is not None and b is not None and a!=b:
@@ -517,6 +533,18 @@ def _stable_entry_sort(entries: list[dict[str, Any]], *, include_positions=False
     return (rows, [i for i, _ in ordered]) if include_positions else rows
 
 
+def coverage_recheck_due(meta, at):
+    coverage=(meta.get("summary") or {}).get("entryContentCoverage")
+    if not coverage:
+        return True
+    if coverage not in ("suspected-preview","partial"):
+        return False
+    last=meta.get("coverageCheckedAt")
+    try:
+        return (datetime.fromisoformat(at.replace("Z","+00:00"))-datetime.fromisoformat(last.replace("Z","+00:00"))).total_seconds()>=7*86400
+    except (AttributeError,ValueError,TypeError):
+        return True
+
 def entry_content_coverage(entries):
     lengths=[len(x["content"]) for x in entries if isinstance(x,dict) and isinstance(x.get("content"),str)]
     if len(lengths)!=len(entries) or any(n==0 for n in lengths):return "partial"
@@ -615,7 +643,7 @@ def fetch_public_detail(
                 for doc in docs:
                     key=str(doc.get("id") or doc.get("entry_id") or doc.get("entryId") or "").strip().lower()
                     parent=doc.get("lorebook_id") or doc.get("lorebookId")
-                    if not key or key in seen_ids or (parent and str(parent).lower()!=lorebook_id) or doc.get("visibility") not in (None,"public"):
+                    if not key or key in seen_ids or (parent and str(parent).lower()!=lorebook_id) or not public_entry(doc):
                         failed=True
                         break
                     seen_ids.add(key)
@@ -778,7 +806,7 @@ def run() -> int:
                 or bool(old_meta.get("detailPending"))
             )
 
-            if not needs_detail and coverage_rechecks<25 and not (old_meta.get("summary") or {}).get("entryContentCoverage"):
+            if not needs_detail and coverage_rechecks<25 and coverage_recheck_due(old_meta,at):
                 needs_detail=True
                 coverage_rechecks+=1
             detail = None
@@ -845,6 +873,7 @@ def run() -> int:
                 "lastSeenAt": at,
                 "listingFingerprint": listing_fp,
                 "detailPending": detail_pending,
+                "coverageCheckedAt": at if needs_detail else old_meta.get("coverageCheckedAt"),
                 "status": "public",
                 "summary": summary,
             }

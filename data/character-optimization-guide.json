@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
   "contract": "spicychat-character-optimization-guide-v1",
-  "guideVersion": 65,
-  "generatedAt": "2026-12-26T07:18:15.554816Z",
+  "guideVersion": 66,
+  "generatedAt": "2026-12-28T23:00:28.893295Z",
   "researchStatus": "complete-pass",
   "datasetCoverage": {
-    "analyzedRecords": 1524243,
+    "analyzedRecords": 1524953,
     "complete": true,
     "shardsAnalyzed": 768,
     "shardsTotal": 768,
     "source": "stored public Archive objects",
     "byCreationType": {
-      "chatbot": 1520421,
+      "chatbot": 1521131,
       "lorebook": 3821,
       "rulebook": 1
     },
@@ -81,16 +81,16 @@
       "kind": "local-estimate",
       "accuracy": {
         "cl100k_base": {
-          "samples": 1520246,
-          "meanAbsoluteError": 41.593,
-          "meanSignedError": 13.688,
+          "samples": 1520958,
+          "meanAbsoluteError": 41.616,
+          "meanSignedError": 13.695,
           "reference": "known tokenizer, not native",
           "scope": "combined available chatbot fields"
         },
         "o200k_base": {
-          "samples": 1520246,
-          "meanAbsoluteError": 36.783,
-          "meanSignedError": 27.252,
+          "samples": 1520958,
+          "meanAbsoluteError": 36.802,
+          "meanSignedError": 27.267,
           "reference": "known tokenizer, not native",
           "scope": "combined available chatbot fields"
         }
@@ -102,16 +102,16 @@
       "kind": "local-estimate",
       "accuracy": {
         "cl100k_base": {
-          "samples": 1520246,
-          "meanAbsoluteError": 45.955,
-          "meanSignedError": 18.322,
+          "samples": 1520958,
+          "meanAbsoluteError": 45.98,
+          "meanSignedError": 18.332,
           "reference": "known tokenizer, not native",
           "scope": "combined available chatbot fields"
         },
         "o200k_base": {
-          "samples": 1520246,
-          "meanAbsoluteError": 41.431,
-          "meanSignedError": 31.886,
+          "samples": 1520958,
+          "meanAbsoluteError": 41.451,
+          "meanSignedError": 31.903,
           "reference": "known tokenizer, not native",
           "scope": "combined available chatbot fields"
         }
@@ -121,282 +121,282 @@
   ],
   "fieldStatistics": {
     "chatbot/active/combinedAvailableFields": {
-      "samples": 1488285,
-      "meanCharacters": 1671.05,
+      "samples": 1488875,
+      "meanCharacters": 1671.47,
       "estimate/qol": {
-        "samples": 1488285,
-        "mean": 413.39
+        "samples": 1488875,
+        "mean": 413.5
       },
       "estimate/char4": {
-        "samples": 1488285,
-        "mean": 418.03
+        "samples": 1488875,
+        "mean": 418.14
       },
       "tokenizer/cl100k_base": {
-        "samples": 1488285,
-        "mean": 399.7
+        "samples": 1488875,
+        "mean": 399.8
       },
       "tokenizer/o200k_base": {
-        "samples": 1488285,
-        "mean": 386.14
+        "samples": 1488875,
+        "mean": 386.23
       }
     },
     "chatbot/active/exampleDialogue": {
-      "samples": 114086,
+      "samples": 114181,
       "meanCharacters": 859.47,
       "estimate/qol": {
-        "samples": 114086,
+        "samples": 114181,
         "mean": 219.78
       },
       "estimate/char4": {
-        "samples": 114086,
+        "samples": 114181,
         "mean": 215.01
       },
       "tokenizer/cl100k_base": {
-        "samples": 114086,
+        "samples": 114181,
         "mean": 221.82
       },
       "tokenizer/o200k_base": {
-        "samples": 114086,
+        "samples": 114181,
         "mean": 214.96
       }
     },
     "chatbot/active/greeting": {
-      "samples": 1488281,
-      "meanCharacters": 823.43,
+      "samples": 1488871,
+      "meanCharacters": 823.53,
       "estimate/qol": {
-        "samples": 1488281,
-        "mean": 204.38
+        "samples": 1488871,
+        "mean": 204.4
       },
       "estimate/char4": {
-        "samples": 1488281,
-        "mean": 206.02
+        "samples": 1488871,
+        "mean": 206.05
       },
       "tokenizer/cl100k_base": {
-        "samples": 1488281,
-        "mean": 197.2
+        "samples": 1488871,
+        "mean": 197.23
       },
       "tokenizer/o200k_base": {
-        "samples": 1488281,
-        "mean": 190.22
+        "samples": 1488871,
+        "mean": 190.24
       }
     },
     "chatbot/active/name": {
-      "samples": 1488285,
+      "samples": 1488875,
       "meanCharacters": 10.3,
       "estimate/qol": {
-        "samples": 1488285,
+        "samples": 1488875,
         "mean": 2.49
       },
       "estimate/char4": {
-        "samples": 1488285,
+        "samples": 1488875,
         "mean": 2.69
       },
       "tokenizer/cl100k_base": {
-        "samples": 1488285,
+        "samples": 1488875,
         "mean": 3.63
       },
       "tokenizer/o200k_base": {
-        "samples": 1488285,
+        "samples": 1488875,
         "mean": 3.4
       }
     },
     "chatbot/active/personality": {
-      "samples": 940361,
-      "meanCharacters": 1061.16,
+      "samples": 940790,
+      "meanCharacters": 1061.47,
       "estimate/qol": {
-        "samples": 940361,
-        "mean": 260.97
+        "samples": 940790,
+        "mean": 261.05
       },
       "estimate/char4": {
-        "samples": 940361,
-        "mean": 265.44
+        "samples": 940790,
+        "mean": 265.52
       },
       "tokenizer/cl100k_base": {
-        "samples": 940361,
-        "mean": 246.21
+        "samples": 940790,
+        "mean": 246.27
       },
       "tokenizer/o200k_base": {
-        "samples": 940361,
-        "mean": 238.51
+        "samples": 940790,
+        "mean": 238.58
       }
     },
     "chatbot/active/scenario": {
-      "samples": 170637,
-      "meanCharacters": 469.58,
+      "samples": 170763,
+      "meanCharacters": 469.87,
       "estimate/qol": {
-        "samples": 170637,
-        "mean": 115.55
+        "samples": 170763,
+        "mean": 115.62
       },
       "estimate/char4": {
-        "samples": 170637,
-        "mean": 117.52
+        "samples": 170763,
+        "mean": 117.6
       },
       "tokenizer/cl100k_base": {
-        "samples": 170637,
-        "mean": 104.46
+        "samples": 170763,
+        "mean": 104.51
       },
       "tokenizer/o200k_base": {
-        "samples": 170637,
-        "mean": 101.77
+        "samples": 170763,
+        "mean": 101.83
       }
     },
     "chatbot/active/title": {
-      "samples": 1488272,
+      "samples": 1488862,
       "meanCharacters": 44.3,
       "estimate/qol": {
-        "samples": 1488272,
+        "samples": 1488862,
         "mean": 11.16
       },
       "estimate/char4": {
-        "samples": 1488272,
+        "samples": 1488862,
         "mean": 11.28
       },
       "tokenizer/cl100k_base": {
-        "samples": 1488272,
+        "samples": 1488862,
         "mean": 12.66
       },
       "tokenizer/o200k_base": {
-        "samples": 1488272,
+        "samples": 1488862,
         "mean": 12.03
       }
     },
     "chatbot/archived/combinedAvailableFields": {
-      "samples": 31961,
-      "meanCharacters": 1534.1,
+      "samples": 32083,
+      "meanCharacters": 1536.58,
       "estimate/qol": {
-        "samples": 31961,
-        "mean": 379.3
+        "samples": 32083,
+        "mean": 379.91
       },
       "estimate/char4": {
-        "samples": 31961,
-        "mean": 383.78
+        "samples": 32083,
+        "mean": 384.4
       },
       "tokenizer/cl100k_base": {
-        "samples": 31961,
-        "mean": 365.81
+        "samples": 32083,
+        "mean": 366.36
       },
       "tokenizer/o200k_base": {
-        "samples": 31961,
-        "mean": 352.12
+        "samples": 32083,
+        "mean": 352.63
       }
     },
     "chatbot/archived/exampleDialogue": {
-      "samples": 2191,
-      "meanCharacters": 855.26,
+      "samples": 2200,
+      "meanCharacters": 854.84,
       "estimate/qol": {
-        "samples": 2191,
-        "mean": 218.63
+        "samples": 2200,
+        "mean": 218.52
       },
       "estimate/char4": {
-        "samples": 2191,
-        "mean": 213.95
+        "samples": 2200,
+        "mean": 213.85
       },
       "tokenizer/cl100k_base": {
-        "samples": 2191,
-        "mean": 221.53
+        "samples": 2200,
+        "mean": 221.35
       },
       "tokenizer/o200k_base": {
-        "samples": 2191,
-        "mean": 213.09
+        "samples": 2200,
+        "mean": 212.92
       }
     },
     "chatbot/archived/greeting": {
-      "samples": 31961,
-      "meanCharacters": 865.53,
+      "samples": 32083,
+      "meanCharacters": 865.8,
       "estimate/qol": {
-        "samples": 31961,
-        "mean": 214.76
+        "samples": 32083,
+        "mean": 214.83
       },
       "estimate/char4": {
-        "samples": 31961,
-        "mean": 216.56
+        "samples": 32083,
+        "mean": 216.62
       },
       "tokenizer/cl100k_base": {
-        "samples": 31961,
-        "mean": 207.25
+        "samples": 32083,
+        "mean": 207.34
       },
       "tokenizer/o200k_base": {
-        "samples": 31961,
-        "mean": 199.55
+        "samples": 32083,
+        "mean": 199.61
       }
     },
     "chatbot/archived/name": {
-      "samples": 31961,
+      "samples": 32083,
       "meanCharacters": 10.1,
       "estimate/qol": {
-        "samples": 31961,
+        "samples": 32083,
         "mean": 2.44
       },
       "estimate/char4": {
-        "samples": 31961,
+        "samples": 32083,
         "mean": 2.65
       },
       "tokenizer/cl100k_base": {
-        "samples": 31961,
+        "samples": 32083,
         "mean": 3.54
       },
       "tokenizer/o200k_base": {
-        "samples": 31961,
+        "samples": 32083,
         "mean": 3.3
       }
     },
     "chatbot/archived/personality": {
-      "samples": 10921,
-      "meanCharacters": 1414.62,
+      "samples": 10994,
+      "meanCharacters": 1416.73,
       "estimate/qol": {
-        "samples": 10921,
-        "mean": 346.99
+        "samples": 10994,
+        "mean": 347.5
       },
       "estimate/char4": {
-        "samples": 10921,
-        "mean": 353.81
+        "samples": 10994,
+        "mean": 354.33
       },
       "tokenizer/cl100k_base": {
-        "samples": 10921,
-        "mean": 323.27
+        "samples": 10994,
+        "mean": 323.68
       },
       "tokenizer/o200k_base": {
-        "samples": 10921,
-        "mean": 311.23
+        "samples": 10994,
+        "mean": 311.61
       }
     },
     "chatbot/archived/scenario": {
-      "samples": 2953,
-      "meanCharacters": 734.3,
+      "samples": 2967,
+      "meanCharacters": 734.87,
       "estimate/qol": {
-        "samples": 2953,
-        "mean": 180.22
+        "samples": 2967,
+        "mean": 180.35
       },
       "estimate/char4": {
-        "samples": 2953,
-        "mean": 183.69
+        "samples": 2967,
+        "mean": 183.84
       },
       "tokenizer/cl100k_base": {
-        "samples": 2953,
-        "mean": 161.99
+        "samples": 2967,
+        "mean": 162.08
       },
       "tokenizer/o200k_base": {
-        "samples": 2953,
-        "mean": 157.71
+        "samples": 2967,
+        "mean": 157.82
       }
     },
     "chatbot/archived/title": {
-      "samples": 31961,
+      "samples": 32083,
       "meanCharacters": 46.12,
       "estimate/qol": {
-        "samples": 31961,
+        "samples": 32083,
         "mean": 11.55
       },
       "estimate/char4": {
-        "samples": 31961,
+        "samples": 32083,
         "mean": 11.72
       },
       "tokenizer/cl100k_base": {
-        "samples": 31961,
+        "samples": 32083,
         "mean": 12.78
       },
       "tokenizer/o200k_base": {
-        "samples": 31961,
+        "samples": 32083,
         "mean": 12.14
       }
     },
@@ -421,28 +421,28 @@
       }
     },
     "chatbot/history/greeting": {
-      "samples": 2855,
-      "meanCharacters": 1121.28,
+      "samples": 2863,
+      "meanCharacters": 1120.67,
       "estimate/qol": {
-        "samples": 2855,
-        "mean": 278.12
+        "samples": 2863,
+        "mean": 277.96
       },
       "estimate/char4": {
-        "samples": 2855,
-        "mean": 280.52
+        "samples": 2863,
+        "mean": 280.37
       },
       "tokenizer/cl100k_base": {
-        "samples": 2855,
-        "mean": 266.77
+        "samples": 2863,
+        "mean": 266.59
       },
       "tokenizer/o200k_base": {
-        "samples": 2855,
-        "mean": 258.17
+        "samples": 2863,
+        "mean": 257.99
       }
     },
     "chatbot/history/name": {
       "samples": 350,
-      "meanCharacters": 12.08,
+      "meanCharacters": 12.07,
       "estimate/qol": {
         "samples": 350,
         "mean": 3.03
@@ -453,71 +453,71 @@
       },
       "tokenizer/cl100k_base": {
         "samples": 350,
-        "mean": 4.3
+        "mean": 4.29
       },
       "tokenizer/o200k_base": {
         "samples": 350,
-        "mean": 4.01
+        "mean": 3.99
       }
     },
     "chatbot/history/personality": {
-      "samples": 1171,
-      "meanCharacters": 2608.7,
+      "samples": 1178,
+      "meanCharacters": 2606.12,
       "estimate/qol": {
-        "samples": 1171,
-        "mean": 639.15
+        "samples": 1178,
+        "mean": 638.51
       },
       "estimate/char4": {
-        "samples": 1171,
-        "mean": 652.33
+        "samples": 1178,
+        "mean": 651.69
       },
       "tokenizer/cl100k_base": {
-        "samples": 1171,
-        "mean": 584.85
+        "samples": 1178,
+        "mean": 584.41
       },
       "tokenizer/o200k_base": {
-        "samples": 1171,
-        "mean": 570.5
+        "samples": 1178,
+        "mean": 570.04
       }
     },
     "chatbot/history/scenario": {
-      "samples": 194,
-      "meanCharacters": 1508.37,
+      "samples": 196,
+      "meanCharacters": 1504.77,
       "estimate/qol": {
-        "samples": 194,
-        "mean": 367.26
+        "samples": 196,
+        "mean": 366.37
       },
       "estimate/char4": {
-        "samples": 194,
-        "mean": 377.24
+        "samples": 196,
+        "mean": 376.34
       },
       "tokenizer/cl100k_base": {
-        "samples": 194,
-        "mean": 321.65
+        "samples": 196,
+        "mean": 321.07
       },
       "tokenizer/o200k_base": {
-        "samples": 194,
-        "mean": 318.22
+        "samples": 196,
+        "mean": 317.65
       }
     },
     "chatbot/history/title": {
-      "samples": 1726,
-      "meanCharacters": 65.44,
+      "samples": 1730,
+      "meanCharacters": 65.5,
       "estimate/qol": {
-        "samples": 1726,
-        "mean": 16.58
+        "samples": 1730,
+        "mean": 16.59
       },
       "estimate/char4": {
-        "samples": 1726,
-        "mean": 16.58
+        "samples": 1730,
+        "mean": 16.6
       },
       "tokenizer/cl100k_base": {
-        "samples": 1726,
-        "mean": 19.17
+        "samples": 1730,
+        "mean": 19.16
       },
       "tokenizer/o200k_base": {
-        "samples": 1726,
-        "mean": 18.4
+        "samples": 1730,
+        "mean": 18.39
       }
     },
     "lorebook/active/description": {
@@ -841,83 +841,83 @@
       }
     },
     "rulebookCatalogOnly/active/description": {
-      "samples": 3377,
-      "meanCharacters": 262.2,
+      "samples": 3376,
+      "meanCharacters": 262.18,
       "estimate/qol": {
-        "samples": 3377,
+        "samples": 3376,
         "mean": 64.17
       },
       "estimate/char4": {
-        "samples": 3377,
-        "mean": 65.68
+        "samples": 3376,
+        "mean": 65.67
       },
       "tokenizer/cl100k_base": {
-        "samples": 3377,
+        "samples": 3376,
         "mean": 57.81
       },
       "tokenizer/o200k_base": {
-        "samples": 3377,
+        "samples": 3376,
         "mean": 55.3
       }
     },
     "rulebookCatalogOnly/active/name": {
-      "samples": 3377,
+      "samples": 3376,
       "meanCharacters": 23.45,
       "estimate/qol": {
-        "samples": 3377,
+        "samples": 3376,
         "mean": 5.68
       },
       "estimate/char4": {
-        "samples": 3377,
+        "samples": 3376,
         "mean": 5.99
       },
       "tokenizer/cl100k_base": {
-        "samples": 3377,
+        "samples": 3376,
         "mean": 6.09
       },
       "tokenizer/o200k_base": {
-        "samples": 3377,
+        "samples": 3376,
         "mean": 5.78
       }
     },
     "rulebookCatalogOnly/archived/description": {
-      "samples": 196,
-      "meanCharacters": 257.56,
+      "samples": 197,
+      "meanCharacters": 257.87,
       "estimate/qol": {
-        "samples": 196,
-        "mean": 63.06
+        "samples": 197,
+        "mean": 63.13
       },
       "estimate/char4": {
-        "samples": 196,
-        "mean": 64.51
+        "samples": 197,
+        "mean": 64.58
       },
       "tokenizer/cl100k_base": {
-        "samples": 196,
+        "samples": 197,
         "mean": 56.35
       },
       "tokenizer/o200k_base": {
-        "samples": 196,
-        "mean": 54.4
+        "samples": 197,
+        "mean": 54.42
       }
     },
     "rulebookCatalogOnly/archived/name": {
-      "samples": 196,
-      "meanCharacters": 22.58,
+      "samples": 197,
+      "meanCharacters": 22.66,
       "estimate/qol": {
-        "samples": 196,
-        "mean": 5.54
+        "samples": 197,
+        "mean": 5.56
       },
       "estimate/char4": {
-        "samples": 196,
-        "mean": 5.79
+        "samples": 197,
+        "mean": 5.81
       },
       "tokenizer/cl100k_base": {
-        "samples": 196,
-        "mean": 6.17
+        "samples": 197,
+        "mean": 6.19
       },
       "tokenizer/o200k_base": {
-        "samples": 196,
-        "mean": 5.87
+        "samples": 197,
+        "mean": 5.89
       }
     }
   },
@@ -988,12 +988,12 @@
       "applyMode": "review-only",
       "estimatedSavings": {
         "cl100k_base": {
-          "samples": 557798,
+          "samples": 558002,
           "meanNonnegativeTokenReduction": 1.679,
           "scope": "candidate trailing-space cleanup, before semantic review"
         },
         "o200k_base": {
-          "samples": 557798,
+          "samples": 558002,
           "meanNonnegativeTokenReduction": 1.686,
           "scope": "candidate trailing-space cleanup, before semantic review"
         }
@@ -1289,7 +1289,7 @@
   "researchFindings": [
     {
       "id": "coverage",
-      "analyzedRecords": 1524243,
+      "analyzedRecords": 1524953,
       "note": "Stored records, including metadata-only records; not all known IDs."
     },
     {
@@ -1298,34 +1298,34 @@
     },
     {
       "id": "lorebook-lexical-activation-sample",
-      "eligibleIndexedBooks": 3690,
+      "eligibleIndexedBooks": 3818,
       "selectedBooks": 384,
       "unreadableBooks": 0,
-      "booksWithEntries": 384,
-      "keywordGroups": 45161,
-      "sharedKeywordGroups": 3927,
+      "booksWithEntries": 374,
+      "keywordGroups": 43508,
+      "sharedKeywordGroups": 3964,
       "meanEntriesPerExactKeyword": 1.19,
-      "meanEstimatedEntryTokensPerKeyword": 28.87,
+      "meanEstimatedEntryTokensPerKeyword": 29.08,
       "note": "Stable hash-ranked sample of up to 384 indexed public Lorebooks, first 200 entries and 20 keywords per entry; exact normalized keyword match only, sum of entry token estimates, not native activation or runtime context cost."
     },
     {
       "id": "lorebook-context-metadata-sample",
       "counts": {
-        "books": 384,
-        "booksWithObservedOrder": 246,
-        "entries": 12491,
-        "entriesWithIdentity": 12491,
-        "entriesWithNativeCreationTime": 12491,
-        "entriesWithNativeModificationTime": 12491,
-        "entriesWithPriority": 12491,
-        "historicalChangedModificationValues": 180,
-        "historicalComparableCreationPairs": 76830,
-        "historicalComparableModificationPairs": 76830,
-        "historicalComparableObservedOrders": 276,
-        "historicalSameIdentityComparisons": 76830,
-        "historicalSameIdentityContentChanges": 62,
-        "historicalSameIdentityContentPairs": 76830,
-        "truncatedBooks": 19
+        "books": 374,
+        "booksWithObservedOrder": 248,
+        "entries": 11971,
+        "entriesWithIdentity": 11971,
+        "entriesWithNativeCreationTime": 11971,
+        "entriesWithNativeModificationTime": 11971,
+        "entriesWithPriority": 11971,
+        "historicalChangedModificationValues": 196,
+        "historicalComparableCreationPairs": 74107,
+        "historicalComparableModificationPairs": 74107,
+        "historicalComparableObservedOrders": 319,
+        "historicalSameIdentityComparisons": 74107,
+        "historicalSameIdentityContentChanges": 56,
+        "historicalSameIdentityContentPairs": 74107,
+        "truncatedBooks": 18
       },
       "note": "Same bounded public Lorebook sample; first 200 current entries and last ten archived snapshots. Native timestamp presence and observed order are not runtime precedence evidence."
     },

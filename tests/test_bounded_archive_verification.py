@@ -31,3 +31,19 @@ class BoundedVerificationTests(unittest.TestCase):
         self.assertEqual(report["lorebooks"]["entriesOver100Chars"],2)
         self.assertNotIn("not exported",str(report))
         store.put_json.assert_not_called()
+
+    def test_repair_requires_matching_identity_and_explicit_opt_in(self):
+        store=Mock()
+        store.bot_prefix="bots";store.bucket="test"
+        store.key.side_effect=lambda *args:"/".join(args)
+        ident="00000000-0000-0000-0000-000000000000"
+        key="bots/00/"+ident+".json"
+        store.bot_key.return_value=key
+        store.s3.list_objects_v2.side_effect=[{"Contents":[{"Key":key}]}]+[{"Contents":[]}]*7
+        legacy={"id":ident,"current":{"qol-bot-status-import":{"personality":"not verified"}},"lastKnown":{"personality":"not verified"}}
+        store.get_json.side_effect=lambda k,d: {"lorebooks":[]} if k=="indexes/lorebooks.json" else legacy
+        result=audit(store,repair_legacy=True)
+        self.assertEqual(result["bots"]["legacyRecordsRepaired"],1)
+        self.assertEqual(store.put_json.call_count,1)
+        self.assertNotIn("not verified",str(store.put_json.call_args))
+        store.flush_usage.assert_called_once_with(force=True)

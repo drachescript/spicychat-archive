@@ -22,3 +22,11 @@ test('rulebooks export shared native draft or labeled public listing only',()=>{
   assert.deepEqual(rulebookDownload({publicDefinition:draft}),draft);
   assert.deepEqual(rulebookListingDownload({name:'Listing',privateRules:['secret']},'id'),{format:'archive-public-rulebook-listing-v1',id:'id',contentSaved:false,name:'Listing'});
 });
+
+test('explicitly nonpublic entry text cannot be exported',()=>{
+ const result=lorebookDownload({detail:{visibility:'public',num_entries:4,entries:[{content:'allowed'}, {visibility:'private',content:'hidden-private'}, {hidden:true,content:'hidden-flag'}, {visibility:'unlisted',content:'unlisted-entry'}]}},'id');
+ assert.equal(result.entries.length,1);
+ assert.equal(result.archive.coverage,'partial-or-mismatch');
+ assert.equal(result.archive.fullContentVerified,false);
+ assert.ok(!JSON.stringify(result).includes('hidden-private'));
+});

@@ -73,7 +73,7 @@ def prepare(root, output, run_id, now=None):
         last = ""
         for line in lines:
             row = json.loads(line)
-            require(isinstance(row,dict) and set(row) == FIELDS, "Unapproved metadata field")
+            require(isinstance(row,dict) and FIELDS <= set(row) <= FIELDS | {"nsfwEvidence"}, "Unapproved metadata field")
             bot = row["id"]
             require(isinstance(bot,str) and bot > last and shard_for(bot) == match[1], "Duplicate or misplaced ID")
             p = {**row, "schemaVersion": 1}
@@ -115,7 +115,7 @@ def prepare(root, output, run_id, now=None):
                    "compressedBytes":sum(v["bytes"] for v in selected.values())}
         if kind == "data":
             release["hashPartition"] = "sha256-uuid-first-two-hex"
-            release["rowFields"] = sorted(FIELDS)
+            release["rowFields"] = sorted(FIELDS | {"nsfwEvidence"})
         else:
             release["facetPartition"] = "fnv1a32-and-63"
             release["pools"] = ["relevant","recent","lesser-known"]

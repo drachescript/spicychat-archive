@@ -7,6 +7,10 @@ on:
         type: choice
         options: [all, lorebooks]
         default: all
+      repair_legacy:
+        description: Restrict unverified fields in sampled legacy records
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -35,10 +39,14 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Obtain fresh account-wide usage
         run: python scripts/r2_guard_adaptive.py --status-file "$RUNNER_TEMP/bounded-usage.json"
-      - name: Count-only archived record verification
+      - name: Bounded archived record verification
         env:
-          VERIFY_SCOPE: ${{ github.event_name == 'push' && 'lorebooks' || inputs.scope }}
-        run: python scripts/bounded_archive_verification.py --status "$RUNNER_TEMP/bounded-usage.json" --scope "$VERIFY_SCOPE"
+          VERIFY_SCOPE: ${{ github.event_name == 'push' && (contains(github.event.head_commit.message, 'Resume confirmed R2 billing cycle') && 'all' || 'lorebooks') || inputs.scope }}
+          REPAIR_LEGACY: ${{ inputs.repair_legacy || (github.event_name == 'push' && contains(github.event.head_commit.message, 'Resume confirmed R2 billing cycle')) }}
+        run: |
+          args=()
+          if [[ "$REPAIR_LEGACY" == true ]]; then args+=(--repair-legacy); fi
+          python scripts/bounded_archive_verification.py --status "$RUNNER_TEMP/bounded-usage.json" --scope "$VERIFY_SCOPE" "${args[@]}"
       - name: Refresh usage after verification
         if: always()
         run: python scripts/r2_guard_adaptive.py --status-file "$RUNNER_TEMP/bounded-usage.json"

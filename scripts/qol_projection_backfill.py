@@ -1,7 +1,8 @@
 """Guarded, checkpointed upgrade of recommendation projections from stored public records.
 
 Piggyback on the existing creator statistics read. No native API calls,
-record rewrites, list operations, or additional full-catalog scan.
+list operations or additional full-catalog scan. Only encountered legacy
+mixed-provenance records may be restricted in place.
 """
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -55,8 +56,8 @@ class ProjectionBackfill:
         record=self.store.get_json(self.store.bot_key(id),None)
         if not isinstance(record,dict) or record.get("id")!=id:return None
         if (record.get("status") or {}).get("current") not in ("public","deleted"):return None
-        record,_=scrub_imported_record(record)
-        return projection(record),candidate_public(record,self.books)
+        record,restricted=scrub_imported_record(record)
+        return projection(record),candidate_public(record,self.books),record if restricted else None
     def transform(self,bucket,shard):
         if self.done or self.failed or self.attempted>=self.limit:return
         entries=[]
@@ -80,11 +81,21 @@ class ProjectionBackfill:
             print("QoL projection backfill paused: source read failed.",flush=True)
             return
         modified=[]
-        for (*_,meta),result in zip(entries,projected):
+        for (*_,ident,meta),result in zip(entries,projected):
             if result is None:continue
-            classification,p=result
+            classification,p,restricted=result
+            if restricted is not None:
+                try:
+                    self.store.put_json(self.store.bot_key(ident),restricted,public=True)
+                except Exception:
+                    self.failed=True
+                    print("QoL historical restriction paused: record write failed.",flush=True)
+                    return
             update={**classification}
             if p is not None:update["recommendationPublic"]=p
+            elif restricted is not None and "recommendationPublic" in meta:
+                # An unverified legacy projection cannot survive a source restriction.
+                update["recommendationPublic"]=None
             if any(meta.get(k)!=v or k not in meta for k,v in update.items()):
                 old={k:meta[k] for k in update if k in meta}
                 modified.append((meta,old,tuple(update)))

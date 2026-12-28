@@ -1,10 +1,11 @@
-"""Count-only bounded verification of existing Archive records; never mutate R2."""
+"""Bounded verification; optional targeted restriction of sampled legacy records."""
 import argparse
 from collections import Counter
 import json
 from pathlib import Path
 import re
 
+from archive_takedowns import suppressed
 from lorebook_archive import entry_content_coverage, lorebook_key, index_key
 from nsfw_classification import evidence, projection
 from submission_privacy import has_legacy_import, scrub_imported_record
@@ -21,7 +22,7 @@ def allowed(status):
             and l["classBReadDisable"]-u["classB"]>=5000)
     except (KeyError,TypeError,ValueError):return False
 
-def audit(store,scope="all"):
+def audit(store,scope="all",repair_legacy=False):
     result={"bots":Counter(),"lorebooks":Counter(),"sampling":"fixed-prefix bots; evenly spaced indexed Lorebooks; non-random, not catalog-wide"}
     counts=result["bots"]
     for prefix in PREFIXES if scope=="all" else ():
@@ -36,9 +37,19 @@ def audit(store,scope="all"):
             counts["recordsRead"]+=1
             if has_legacy_import(record):
                 counts["legacyUnverifiedRecords"]+=1
-                record,_=scrub_imported_record(record)
+                record,changed=scrub_imported_record(record)
                 if (record.get("importPrivacyReview") or {}).get("removedFieldCount",0):
                     counts["legacyFieldsRestrictedRecords"]+=1
+                if repair_legacy and changed:
+                    ident=record.get("id")
+                    if not isinstance(ident,str) or store.bot_key(ident)!=key:
+                        counts["legacyRepairIdentityMismatch"]+=1
+                    elif suppressed(ident):
+                        counts["legacyRepairSuppressed"]+=1
+                    else:
+                        # Preserve only the scrubbed record and its minimal review evidence.
+                        store.put_json(key,record,public=True,category="bot")
+                        counts["legacyRecordsRepaired"]+=1
             p=projection(record)
             e=evidence(record)
             for key,field in (("isNsfw","is_nsfw"),("avatarIsNsfw","avatar_is_nsfw"),("publicNsfwTag","tags")):
@@ -46,6 +57,8 @@ def audit(store,scope="all"):
                 counts[key+("True" if value is True else "False" if value is False else "Unknown")]+=1
             if all(e.get(f,{}).get("publicVerified") is True for f in ("is_nsfw","tags")) and p["isNsfw"]!=p["publicNsfwTag"]:
                 counts["verifiedTagDiscrepancy"]+=1
+    if repair_legacy and result["bots"].get("legacyRecordsRepaired"):
+        store.flush_usage(force=True)
     counts=result["lorebooks"]
     index=store.get_json(index_key(store),None)
     if not isinstance(index,dict) or not isinstance(index.get("lorebooks"),list):
@@ -82,6 +95,7 @@ def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--status",required=True)
     ap.add_argument("--scope",choices=("all","lorebooks"),default="all")
+    ap.add_argument("--repair-legacy",action="store_true")
     args=ap.parse_args()
     status=json.loads(Path(args.status).read_text())
     if not allowed(status):
@@ -90,7 +104,7 @@ def main():
     from storage_r2 import R2ArchiveStore
     config=json.loads(Path(__file__).resolve().parents[1].joinpath("config.json").read_text())
     try:
-        report=audit(R2ArchiveStore(config),args.scope)
+        report=audit(R2ArchiveStore(config),args.scope,args.repair_legacy)
     except Exception:
         # SDK errors and record decoding can contain paths; never emit them here.
         raise SystemExit("Bounded verification incomplete: source read failed.")

@@ -11,6 +11,19 @@ import lorebook_archive as lorebooks
 
 
 class LorebookArchiveTests(unittest.TestCase):
+    def test_preview_refresh_is_not_a_meaningful_change(self):
+        meta={"summary":{"entryContentCoverage":"suspected-preview"},"coverageCheckedAt":"2026-12-20T00:00:00Z"}
+        self.assertFalse(lorebooks.coverage_recheck_due(meta,"2026-12-26T00:00:00Z"))
+        self.assertTrue(lorebooks.coverage_recheck_due(meta,"2026-12-27T00:00:00Z"))
+        rec={"versions":[{"source":"typesense:lorebooks_public","at":"2026-12-20T00:00:00Z","snapshot":{"entries":[{"id":"a","content":"x"*100}]}},{"source":"typesense:lorebooks_public","at":"2026-12-21T00:00:00Z","snapshot":{"entries":[{"id":"a","content":"x"*100+"more"}]}}]}
+        self.assertIsNone(lorebooks.latest_public_book_content_change(rec))
+        rec["versions"][-1]["snapshot"]["entries"][0]["content"]="y"*104
+        self.assertIsNotNone(lorebooks.latest_public_book_content_change(rec))
+
+    def test_public_snapshot_rejects_hidden_entries(self):
+        detail={"entries":[{"id":"public","content":"visible"},{"id":"hidden","content":"hidden","hidden":True},{"id":"private","content":"private","visibility":"private"}]}
+        self.assertEqual(lorebooks.public_snapshot({},detail)["entries"],[{"id":"public","content":"visible"}])
+
     def test_configure_lorebook_typesense_uses_scoped_public_key(self):
         class Response:
             ok = True

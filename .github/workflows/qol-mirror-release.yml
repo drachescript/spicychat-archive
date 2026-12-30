@@ -29,14 +29,13 @@ jobs:
     if: >-
       github.repository == 'drachescript/spicychat-archive' &&
       (github.event_name == 'workflow_dispatch' ||
-      (vars.QOL_MIRROR_AUTO_PUBLISH == 'true' &&
-       github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       SOURCE_RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.source_run_id }}
-      PUBLISH: ${{ github.event_name == 'workflow_run' || inputs.publish }}
+      PUBLISH: ${{ (github.event_name == 'workflow_run' && vars.QOL_MIRROR_AUTO_PUBLISH == 'true') || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,6 +45,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Verify the trusted successful source run and artifact
+        id: source
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -56,22 +56,31 @@ jobs:
               .head_repository.full_name == $repo and
               .head_branch == "main" and .path == ".github/workflows/name-trends.yml" and
               .status == "completed" and .conclusion == "success"' >/dev/null
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/artifacts" |
-            jq -e '[.artifacts[] | select(.name == "qol-mirror-audit" and .expired == false)] | length == 1' >/dev/null
+          count="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/artifacts" |
+            jq '[.artifacts[] | select(.name == "qol-mirror-audit" and .expired == false)] | length')"
+          if [[ "$count" == 0 && "$GITHUB_EVENT_NAME" == workflow_run && "$PUBLISH" != true ]]; then
+            echo "No mirror artifact produced by quota-guarded source run; nothing to validate." >> "$GITHUB_STEP_SUMMARY"
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [[ "$count" == 1 ]]
+          echo "available=true" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
+        if: steps.source.outputs.available == 'true'
         with:
           name: qol-mirror-audit
           run-id: ${{ env.SOURCE_RUN_ID }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/qol-audit
       - name: Revalidate exact public metadata and candidate shards; split assets
+        if: steps.source.outputs.available == 'true'
         run: |
           python scripts/prepare_qol_release.py "$RUNNER_TEMP/qol-audit" "$RUNNER_TEMP/qol-release" "$SOURCE_RUN_ID"
           for type in data intelligence; do
             jq '{dataset, snapshotId, coverage, compressedBytes}' "$RUNNER_TEMP/qol-release/$type/manifest.json" >> "$GITHUB_STEP_SUMMARY"
           done
       - name: Publish matching releases to both dedicated repositories
-        if: env.PUBLISH == 'true'
+        if: steps.source.outputs.available == 'true' && env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ secrets.QOL_MIRROR_PUBLISH_TOKEN }}
           ENABLED: ${{ vars.QOL_MIRROR_PUBLICATION_ENABLED }}

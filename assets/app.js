@@ -429,7 +429,7 @@ function tagSidebar(state,tags){
     </div></aside>`;
 }
 const NSFW_EXTRA_FILTERS=[["unknown","Unknown classification"],["avatar-nsfw","NSFW avatar"],["avatar-sfw","Non-NSFW avatar"],["avatar-unknown","Unknown avatar"],["untagged-nsfw","NSFW without public tag"],["tagged-sfw","Public NSFW tag, non-NSFW classification"]];
-function nsfwExtraOptions(state){return NSFW_EXTRA_FILTERS.map(([value,label])=>`<option value="${value}"${selected(state.contentRating,value)}>${label}</option>`).join("");}
+function nsfwExtraOptions(state){return NSFW_EXTRA_FILTERS.map(([value,label])=>`<option value="${value}"${state.contentRating===value?' selected':''}>${label}</option>`).join("");}
 function classificationMatches(b,mode){
   switch(mode){
     case "sfw":return b.isNsfw===false;

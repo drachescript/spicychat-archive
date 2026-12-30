@@ -31,6 +31,17 @@ class BackfillTests(unittest.TestCase):
         self.assertNotIn("recommendationPublic",shard["creators"]["x"]["bots"][ID2])
         self.assertEqual(s.reads.count(s.bot_key(ID)),1)
         self.assertFalse(any(k.startswith("bots/") for k,_ in s.writes))
+    def test_already_restricted_source_clears_stale_candidate(self):
+        s=Store()
+        s.data[s.bot_key(ID)]={"id":ID,"status":{"current":"public"},"importPrivacyVersion":2,
+                              "current":{},"lastKnown":{}}
+        meta={"status":"public","recommendationPublic":{"schemaVersion":1,"source":"typesense","projectionVersion":4}}
+        shard={"schemaVersion":3,"generatedAt":AT,"creators":{"x":{"bots":{ID:meta}}}}
+        b=ProjectionBackfill(s,AT,limit=1)
+        b.transform(0,shard);b.finish()
+        self.assertIsNone(meta["recommendationPublic"])
+        self.assertFalse(any(k.startswith("bots/") for k,_ in s.writes))
+
     def test_quota_guard(self):
         status={"usage":{"classA":900000,"classB":1000000,"storageBytes":1},
                 "limits":{"classAPause":995000,"classBPause":9900000,"storagePauseBytes":9000000000}}

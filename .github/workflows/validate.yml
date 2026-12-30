@@ -69,6 +69,10 @@ jobs:
         run: node --test --experimental-default-type=module tests/local-metadata-enrichment.test.mjs
       - name: QoL integration contract compatibility
         run: node --test --experimental-default-type=module tests/archive-qol-contract.test.mjs
+      - name: Browser JavaScript scope lint
+        run: |
+          npm install --prefix "$RUNNER_TEMP/archive-lint" --no-package-lock --ignore-scripts --no-audit --no-fund eslint@9.39.1 globals@16.5.0
+          node scripts/check_frontend_scope.mjs "$RUNNER_TEMP/archive-lint"
       - name: JavaScript syntax
         run: |
           node --check assets/app.js

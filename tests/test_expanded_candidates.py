@@ -4,11 +4,36 @@ import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from entity_timestamps import note_change, detected_change
 from recommendation_candidates import candidate_public
-from expanded_candidates import ExpandedCatalog,bucket
+from expanded_candidates import ExpandedCatalog,bucket,bound_payloads
 AT="2026-12-21T00:00:00Z"
 OLD="2026-12-20T00:00:00Z"
 ID="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 class ExpandedTests(unittest.TestCase):
+    def test_size_bound_adapts_below_old_floors_without_losing_facets(self):
+        import json
+        rows=[[f"{i:08x}-aaaa-4aaa-8aaa-aaaaaaaaaaaa",AT] for i in range(60)]
+        meta={i:[["fantasy"],"medium",False] for i,_ in rows}
+        payloads={"00":{"facets":{"all:all":{"pools":{"recently-created":rows[:]}},
+                                  "keyword:example":{"pools":{"recently-created":rows[:]}},
+                                  "topic:12345678":{"pools":{"recently-created":rows[:]}}}}}
+        report=bound_payloads(payloads,meta,max_bytes=2200,total_bytes=2200)
+        self.assertTrue(report["trimmed"])
+        self.assertLessEqual(report["largestShardBytes"],2200)
+        data=payloads["00"]
+        for entry in data["facets"].values():
+            retained=entry["pools"]["recently-created"]
+            self.assertTrue(retained)
+            self.assertEqual(retained,rows[:len(retained)])
+        used={i for entry in data["facets"].values() for i,_ in entry["pools"]["recently-created"]}
+        self.assertEqual(set(data["filterMeta"]),used)
+        self.assertEqual(report["totalBytes"],len(json.dumps(data,ensure_ascii=False,separators=(",",":")).encode()))
+
+    def test_native_definition_size_categories(self):
+        from qol_content import content_projection
+        for size in ("low","mid","high","small","medium","large"):
+            self.assertEqual(content_projection({"definition_size_category":size})["filterEvidence"]["definitionSize"],size)
+        self.assertIsNone(content_projection({"definition_size_category":"unobserved"})["filterEvidence"]["definitionSize"])
+
     def test_source_content_change_ignores_metrics_and_hidden_fields(self):
         record={"id":ID,"sources":{"character-api":{"lastSeenAt":OLD}}}
         before={"visibility":"public","name":"A","num_messages":1,"personality":"hidden"}

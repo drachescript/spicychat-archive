@@ -55,7 +55,8 @@ class ProjectionBackfill:
         _,_,id,meta=entry
         record=self.store.get_json(self.store.bot_key(id),None)
         if not isinstance(record,dict) or record.get("id")!=id:return None
-        if (record.get("status") or {}).get("current") not in ("public","deleted"):return None
+        if (record.get("status") or {}).get("current") not in ("public","deleted"):
+            return ({},None,None) if "recommendationPublic" in meta else None
         record,restricted=scrub_imported_record(record)
         return projection(record),candidate_public(record,self.books),record if restricted else None
     def transform(self,bucket,shard):
@@ -93,8 +94,9 @@ class ProjectionBackfill:
                     return
             update={**classification}
             if p is not None:update["recommendationPublic"]=p
-            elif restricted is not None and "recommendationPublic" in meta:
-                # An unverified legacy projection cannot survive a source restriction.
+            elif "recommendationPublic" in meta:
+                # Do not preserve a stale candidate after public provenance is absent,
+                # even when an earlier job already restricted the raw record.
                 update["recommendationPublic"]=None
             if any(meta.get(k)!=v or k not in meta for k,v in update.items()):
                 old={k:meta[k] for k in update if k in meta}

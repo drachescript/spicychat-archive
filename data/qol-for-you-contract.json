@@ -155,7 +155,7 @@
     "filterParams": {
       "includeTags": "comma-separated all-of, max 12",
       "excludeTags": "comma-separated none-of, max 12",
-      "definitionSizes": "comma-separated any-of, max 5"
+      "definitionSizes": "comma-separated any-of, max 5; discover exact native labels (including low, mid, high) and legacy labels from the live manifest; do not infer from token or character counts"
     },
     "filterMissingEvidence": "reject matching row; unknown is not negative evidence",
     "titleTopic": "exact normalized lexical phrase; bounded index",

@@ -222,7 +222,7 @@ test('saved native date evidence preserves original observation date through par
 
 test('content matching per field, title phrases, observed definition metrics and visibility',async()=>{
   const h=await harness({[key(ID)]:records({title:'The Crimson Detective',visibility:'public',greeting:'A childhood friend arrives',scenario:'Arranged marriage',personality:'Shy and loyal',definition_visible:true,definition_size_category:'medium',token_count:420,image_generation_enabled:true},'character-api'),
-    [key(ID2)]:records({visibility:'public',definition_visible:false,personality:'Shy',scenario:'Arranged marriage',token_count:'420'},'character-api','public',ID2)});
+    [key(ID2)]:records({visibility:'public',definition_visible:false,personality:'Shy',scenario:'Arranged marriage',definition_size_category:'low',token_count:'420'},'character-api','public',ID2)});
   const j=await (await h.get('/metadata?ids='+ID+','+ID2)).json();
   const a=j.results[0].classification.contentMatching,b=j.results[1].classification.contentMatching;
   assert.ok(a.fields.greeting.themes.includes('childhood-friends'));
@@ -232,7 +232,7 @@ test('content matching per field, title phrases, observed definition metrics and
   assert.equal(a.definitionSizeCategory.value,'medium');assert.equal(a.tokenCount.value,420);
   assert.equal(a.imageGeneration.value,true);assert.equal(a.imageGeneration.rankingSignal,false);
   assert.equal(b.fields.personality.state,'not-publicly-visible');assert.deepEqual(b.fields.scenario.themes,[]);
-  assert.equal(b.tokenCount.value,null);
+  assert.equal(b.tokenCount.value,null);assert.equal(b.definitionSizeCategory.value,'low');
 });
 test('expanded public filters apply before pagination; unknown evidence fails closed',async()=>{
   const prefix='indexes/recommendations/expanded/v1/',facet='all:all';

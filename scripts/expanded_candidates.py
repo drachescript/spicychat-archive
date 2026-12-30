@@ -17,6 +17,7 @@ CONTRACT="archive-expanded-candidates-v1"
 PREFIX="indexes/recommendations/expanded/v1"
 SHARDS=64
 MAX_BYTES=4*1024*1024
+MAX_TOTAL_BYTES=64*1024*1024
 TOPIC_LIMIT=8192
 STOP_HASHES={sha256(v.encode()).hexdigest()[:16] for v in CONTENT_STOP|{"image generation","image generator"}}
 TOPIC_HASH=re.compile(r"[0-9a-f]{16}(?:[0-9a-f]{48})?")
@@ -265,22 +266,42 @@ class ExpandedCatalog:
                     if f is not None:meta[i]=f
             shards[bucket(key)][key]={"matchedIndexed":self.counts[key],"pools":pools}
         payloads={b:{"contract":CONTRACT,"schemaVersion":1,"snapshot":self.at,"facets":entries} for b,entries in shards.items()}
-        def measure():
-            for payload in payloads.values():
-                ids={i for entry in payload["facets"].values() for rows in entry["pools"].values() for i,_ in rows}
-                payload["filterMeta"]={i:meta[i] for i in sorted(ids) if i in meta}
-            return [len(json.dumps(p,separators=(",",":")).encode()) for p in payloads.values()]
-        sizes=measure()
-        while max(sizes)>MAX_BYTES or sum(sizes)>64*1024*1024:
-            trimmed=False
-            for payload in payloads.values():
-                for key,entry in payload["facets"].items():
-                    floor=5 if key.startswith(("topic:","title-topic:")) else 50
+        sampling=bound_payloads(payloads,meta)
+        return {"contract":CONTRACT,"schemaVersion":1,"snapshot":self.at,"generatedAt":self.at,"shards":SHARDS,"poolLimit":600,"poolSampling":sampling,"coverage":{"indexedRows":self.indexed,"eligiblePublicRows":self.eligible,"incremental":True,"dateEvidenceRows":dict(self.evidence_counts),"completeCatalog":self.indexed==self.eligible,"attachmentSemantics":"complete only for explicit none; lower bounds historical and partial"},"kinds":["all","tag","tag-pair","keyword","theme","fandom","language","creator","topic","title-topic",*[f+"-theme" for f in FIELDS]],"contentMatching":{"version":1,"filterEvidenceRows":self.filter_rows,"filters":{"effectiveNsfw":"true|false|unknown","includeTags":"all-of","excludeTags":"none-of","definitionSizes":"any-of","maxTagsPerList":12,"tagVocabulary":sorted(OFFICIAL),"maxDefinitionSizes":5,"definitionSizesAvailable":CONTENT_RULE["definitionSizes"]},"fieldThemes":sorted(CONTENT_THEMES),"commonTermsSuppressed":suppressed_common,"commonTermThreshold":0.2,"titleTopicLimit":2048},"topic":{"normalization":"NFKC lowercase whitespace","match":"bounded-exact-lexical-hash","selectedTerms":sum(k.startswith("topic:") for k in self.topic_keys),"termLimit":TOPIC_LIMIT,"selectionTruncated":self.topic_overflow,"relevantLimit":100,"otherPoolLimit":20},"pools":POOLS,"datePools":DATE_POOLS,"fandoms":FANDOMS,"pairTags":sorted(PAIR_TAGS)},payloads
+
+def bound_payloads(payloads, meta, max_bytes=MAX_BYTES, total_bytes=MAX_TOTAL_BYTES):
+    """Keep existing Worker byte limits; adapt nonempty pools before abandoning a snapshot."""
+    def measure():
+        sizes={}
+        for bucket_id,payload in payloads.items():
+            ids={i for entry in payload["facets"].values() for rows in entry["pools"].values() for i,_ in rows}
+            payload["filterMeta"]={i:meta[i] for i in sorted(ids) if i in meta}
+            sizes[bucket_id]=len(json.dumps(payload,ensure_ascii=False,separators=(",",":")).encode())
+        return sizes
+    sizes=measure()
+    trimmed=False
+    # Preserve deep pools for broadly useful facets, then reduce secondary
+    # facet floors (including lexical hashes) if the original floors cannot fit.
+    for core_floor,other_floor,topic_floor in ((50,50,5),(50,20,3),(50,10,2),(25,5,1),(10,2,1),(1,1,1)):
+        while max(sizes.values(),default=0)>max_bytes or sum(sizes.values())>total_bytes:
+            changed=False
+            overflowing={b for b,n in sizes.items() if n>max_bytes}
+            targets=set(payloads) if sum(sizes.values())>total_bytes else overflowing
+            for b in targets:
+                for key,entry in payloads[b]["facets"].items():
+                    if key.startswith(("topic:","title-topic:")):floor=topic_floor
+                    elif key.startswith(("all:","tag:","fandom:","theme:")):floor=core_floor
+                    else:floor=other_floor
                     for pool,rows in entry["pools"].items():
-                        if len(rows)>floor:entry["pools"][pool]=rows[:max(floor,len(rows)//2)];trimmed=True
-            if not trimmed:raise ValueError("expanded shard exceeds size limit")
+                        if len(rows)>floor:
+                            entry["pools"][pool]=rows[:max(floor,len(rows)//2)]
+                            changed=True
+            if not changed:break
+            trimmed=True
             sizes=measure()
-        return {"contract":CONTRACT,"schemaVersion":1,"snapshot":self.at,"generatedAt":self.at,"shards":SHARDS,"poolLimit":600,"coverage":{"indexedRows":self.indexed,"eligiblePublicRows":self.eligible,"incremental":True,"dateEvidenceRows":dict(self.evidence_counts),"completeCatalog":self.indexed==self.eligible,"attachmentSemantics":"complete only for explicit none; lower bounds historical and partial"},"kinds":["all","tag","tag-pair","keyword","theme","fandom","language","creator","topic","title-topic",*[f+"-theme" for f in FIELDS]],"contentMatching":{"version":1,"filterEvidenceRows":self.filter_rows,"filters":{"effectiveNsfw":"true|false|unknown","includeTags":"all-of","excludeTags":"none-of","definitionSizes":"any-of","maxTagsPerList":12,"tagVocabulary":sorted(OFFICIAL),"maxDefinitionSizes":5,"definitionSizesAvailable":CONTENT_RULE["definitionSizes"]},"fieldThemes":sorted(CONTENT_THEMES),"commonTermsSuppressed":suppressed_common,"commonTermThreshold":0.2,"titleTopicLimit":2048},"topic":{"normalization":"NFKC lowercase whitespace","match":"bounded-exact-lexical-hash","selectedTerms":sum(k.startswith("topic:") for k in self.topic_keys),"termLimit":TOPIC_LIMIT,"selectionTruncated":self.topic_overflow,"relevantLimit":100,"otherPoolLimit":20},"pools":POOLS,"datePools":DATE_POOLS,"fandoms":FANDOMS,"pairTags":sorted(PAIR_TAGS)},payloads
+        if max(sizes.values(),default=0)<=max_bytes and sum(sizes.values())<=total_bytes:
+            return {"trimmed":trimmed,"totalBytes":sum(sizes.values()),"largestShardBytes":max(sizes.values(),default=0)}
+    raise ValueError("expanded index minimum nonempty pools exceed size limit")
 
 def publish(store,catalog,stats_path=None):
     if not catalog.eligible:return False

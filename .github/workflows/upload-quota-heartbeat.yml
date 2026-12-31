@@ -1,0 +1,79 @@
+name: Refresh upload quota heartbeat
+
+on:
+  schedule:
+    - cron: "11 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/upload-quota-heartbeat.yml"
+
+permissions:
+  contents: write
+
+# No writer lock: this only queries account-wide analytics, never R2 objects.
+concurrency:
+  group: archive-upload-quota-heartbeat
+  cancel-in-progress: false
+
+jobs:
+  heartbeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_R2_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          sparse-checkout: |
+            /scripts/r2_guard.py
+            /config.json
+            /data/r2-submission-usage.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch current usage (analytics only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install 'requests>=2.32,<3'
+          # The guard uses config.json from main and its previous heartbeat for
+          # hysteresis. Errors produce a paused snapshot rather than a grant.
+          python scripts/r2_guard.py --status-file data/r2-submission-usage.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("data/r2-submission-usage.json")
+          d = json.loads(p.read_text())
+          # Do not publish raw API errors, bucket names or unnecessary data.
+          keep = ("schemaVersion", "checkedAt", "monthStart", "billingCycleVerified",
+                  "billingWindowAllowed", "selectedMode", "reasonCodes", "limits")
+          clean = {k: d[k] for k in keep if k in d}
+          clean["usage"] = {k: d["usage"][k] for k in ("classA", "classB", "storageBytes")
+                            if k in d.get("usage", {})}
+          p.write_text(json.dumps(clean, indent=2) + "\n")
+          PY
+      - name: Publish independent quota snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp data/r2-submission-usage.json "$RUNNER_TEMP/upload-quota.json"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard FETCH_HEAD
+            mkdir -p data
+            cp "$RUNNER_TEMP/upload-quota.json" data/r2-submission-usage.json
+            git add data/r2-submission-usage.json
+            git diff --cached --quiet && exit 0
+            git commit -m "Refresh public upload quota heartbeat"
+            if git push origin HEAD:main; then exit 0; fi
+            sleep "$((attempt * 2))"
+          done
+          exit 1

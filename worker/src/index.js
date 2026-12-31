@@ -604,13 +604,51 @@ async function loadPendingPayload(bucket, submissionId) {
   return JSON.parse(new TextDecoder().decode(raw));
 }
 
-async function submissionWritesAllowed() {
+// This dedicated analytics-only heartbeat is independent of long scanner jobs
+// and Pages publishing. It never grants more headroom than the existing upload
+// cutoff. Missing, malformed, stale or unavailable metrics always fail closed.
+const SUBMISSION_QUOTA_URL = "https://raw.githubusercontent.com/drachescript/spicychat-archive/main/data/r2-submission-usage.json";
+const SUBMISSION_QUOTA_MAX_AGE_MS = 2 * 60 * 60 * 1000;
+const SUBMISSION_CLASS_A_CUTOFF = 980000;
+
+export function evaluateSubmissionQuota(status, now = Date.now()) {
+  const checked = Date.parse(status?.checkedAt);
+  if (!Number.isFinite(checked) || now < checked || now - checked > SUBMISSION_QUOTA_MAX_AGE_MS)
+    return { acceptingUploads: false, reason: "quota_snapshot_stale" };
+  const checkedAt = new Date(checked).toISOString();
+  const result = (acceptingUploads, reason) => ({ acceptingUploads, reason, checkedAt });
+  if (status.schemaVersion !== 1 || status.billingCycleVerified !== true ||
+      status.billingWindowAllowed !== true || status.selectedMode !== "r2")
+    return result(false, "quota_guard_paused");
+  // Never carry a snapshot from the prior billing period across the verified
+  // monthly reset boundary (the Archive bills on day 28, UTC).
+  const period = new Date(now);
+  if (period.getUTCDate() < 28) period.setUTCMonth(period.getUTCMonth() - 1, 28);
+  else period.setUTCDate(28);
+  period.setUTCHours(0, 0, 0, 0);
+  if (Date.parse(status.monthStart) !== period.getTime())
+    return result(false, "quota_billing_period_mismatch");
+  const {classA, classB, storageBytes} = status.usage || {};
+  const {classAPause, classBPause, storagePauseBytes} = status.limits || {};
+  const valid = n => Number.isSafeInteger(n) && n >= 0;
+  if (![classA, classB, storageBytes, classAPause, classBPause, storagePauseBytes].every(valid) ||
+      !classAPause || !classBPause || !storagePauseBytes)
+    return result(false, "quota_metrics_unavailable");
+  if (classA >= Math.min(SUBMISSION_CLASS_A_CUTOFF, classAPause) ||
+      classB >= classBPause || storageBytes >= storagePauseBytes)
+    return result(false, "quota_guard_paused");
+  return result(true, "ready");
+}
+
+async function submissionQuotaStatus() {
   try {
-    const r=await fetch("https://spicychatarchive.drache.uk/data/r2-usage.json",{cf:{cacheTtl:60,cacheEverything:true}});
-    if(!r.ok)return false;
-    const status=await r.json(), age=Date.now()-Date.parse(status.checkedAt);
-    return Number.isFinite(age)&&age>=0&&age<=2*3600*1000&&status.selectedMode==="r2"&&Number.isInteger(status.usage?.classA)&&status.usage.classA<980000;
-  } catch {return false;}
+    const r = await fetch(SUBMISSION_QUOTA_URL, {cf:{cacheTtl:60,cacheEverything:true}});
+    if (!r.ok) return {acceptingUploads:false,reason:"quota_snapshot_unavailable"};
+    return evaluateSubmissionQuota(await r.json());
+  } catch { return {acceptingUploads:false,reason:"quota_snapshot_unavailable"}; }
+}
+async function submissionWritesAllowed() {
+  return (await submissionQuotaStatus()).acceptingUploads;
 }
 function submissionPaused(){return json({ok:false,error:"archive_writes_temporarily_paused"},503);}
 
@@ -2065,6 +2103,7 @@ export default {
         service: "spicychat-archive-import",
         accepts: "SpicyChat QoL Bot Status Center export v1",
         publicSubmissionEndpoint: "/api/submissions/bot-status",
+        publicSubmissionStatusEndpoint: "/api/submissions/status",
         adminSubmissionEndpoint: "/api/admin/submissions",
         translationEndpoint: "/api/translate",
         archiveFieldPresenceEndpoint: "/api/archive-field-presence",
@@ -2077,6 +2116,10 @@ export default {
       });
     }
 
+
+    if (request.method === "GET" && url.pathname === "/api/submissions/status") {
+      return json({ok:true, ...(await submissionQuotaStatus())});
+    }
 
     if (request.method === "GET" && url.pathname === "/api/community-tags/manifest") {
       const manifest = await communityTagManifest(env);

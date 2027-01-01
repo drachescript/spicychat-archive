@@ -9,6 +9,8 @@ from archive_takedowns import suppressed
 from lorebook_archive import entry_content_coverage, lorebook_key, index_key
 from nsfw_classification import evidence, projection
 from submission_privacy import has_legacy_import, scrub_imported_record
+from public_metadata_enrichment import snapshot_rows, native_date
+from entity_timestamps import detected_change
 
 PREFIXES=("00","20","40","60","80","a0","c0","e0")
 UUID_FILE=re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.json")
@@ -50,6 +52,13 @@ def audit(store,scope="all",repair_legacy=False):
                         # Preserve only the scrubbed record and its minimal review evidence.
                         store.put_json(key,record,public=True,category="bot")
                         counts["legacyRecordsRepaired"]+=1
+            rows,_=snapshot_rows(record)
+            if rows:
+                counts["trustedPublicSnapshotRecords"]+=1
+                for field in ("description","greeting","personality","scenario"):
+                    counts[field+"Observed"]+=int(any(isinstance(doc.get(field),str) and bool(doc[field].strip()) and (field not in ("personality","scenario") or doc.get("definition_visible") is True) for _,_,doc in rows))
+                counts["nativePublicationObserved"]+=int(bool(native_date(rows,("publishedAt","published_at"),record)))
+                counts["meaningfulChangeObserved"]+=int(bool(detected_change(record)))
             p=projection(record)
             e=evidence(record)
             for key,field in (("isNsfw","is_nsfw"),("avatarIsNsfw","avatar_is_nsfw"),("publicNsfwTag","tags")):
@@ -87,6 +96,7 @@ def audit(store,scope="all",repair_legacy=False):
             if not isinstance(entries,list):
                 counts["detailUnavailable"]+=1;continue
             counts[entry_content_coverage(entries)]+=1
+            counts["entriesExactly100Chars"]+=sum(isinstance(e,dict) and isinstance(e.get("content"),str) and len(e["content"])==100 for e in entries)
             counts["entries"]+=len(entries)
             counts["entriesOver100Chars"]+=sum(isinstance(e,dict) and isinstance(e.get("content"),str) and len(e["content"])>100 for e in entries)
     return result

@@ -608,6 +608,7 @@ async function loadPendingPayload(bucket, submissionId) {
 // and Pages publishing. It never grants more headroom than the existing upload
 // cutoff. Missing, malformed, stale or unavailable metrics always fail closed.
 const SUBMISSION_QUOTA_URL = "https://raw.githubusercontent.com/drachescript/spicychat-archive/main/data/r2-submission-usage.json";
+const SUBMISSION_SCAN_QUOTA_URL = "https://raw.githubusercontent.com/drachescript/spicychat-archive/main/data/r2-usage.json";
 const SUBMISSION_QUOTA_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 const SUBMISSION_CLASS_A_CUTOFF = 980000;
 
@@ -640,15 +641,94 @@ export function evaluateSubmissionQuota(status, now = Date.now()) {
   return result(true, "ready");
 }
 
-async function submissionQuotaStatus() {
-  try {
-    const r = await fetch(SUBMISSION_QUOTA_URL, {cf:{cacheTtl:60,cacheEverything:true}});
-    if (!r.ok) return {acceptingUploads:false,reason:"quota_snapshot_unavailable"};
-    return evaluateSubmissionQuota(await r.json());
-  } catch { return {acceptingUploads:false,reason:"quota_snapshot_unavailable"}; }
+// An analytics-only token is optional and must never be the deployment token.
+// A fresh explicit pause always wins. The direct fallback refreshes actual
+// account-wide counters, not the timestamp of an old snapshot.
+const QUOTA_QUERY = `query ArchiveUploadQuota($accountTag: string!, $startDate: Time!, $endDate: Time!) {
+ viewer { accounts(filter: {accountTag: $accountTag}) {
+ r2OperationsAdaptiveGroups(limit: 10000, filter: {datetime_geq: $startDate, datetime_leq: $endDate}) {
+ sum { requests } dimensions { actionType } }
+ r2StorageAdaptiveGroups(limit: 10000, filter: {datetime_geq: $startDate, datetime_leq: $endDate}, orderBy: [datetime_DESC]) {
+ max { payloadSize metadataSize } dimensions { bucketName datetime } }
+ } }
+}`;
+const validQuotaCount = n => Number.isSafeInteger(n) && n >= 0;
+export function parseUploadQuotaAnalytics(payload) {
+  const accounts=payload?.data?.viewer?.accounts;
+  if(payload?.errors?.length || !Array.isArray(accounts) || accounts.length!==1) throw Error("metrics");
+  const operations=accounts[0].r2OperationsAdaptiveGroups, storage=accounts[0].r2StorageAdaptiveGroups;
+  if(!Array.isArray(operations)||!operations.length||operations.length>=10000||
+     !Array.isArray(storage)||!storage.length||storage.length>=10000) throw Error("metrics");
+  let classA=0,classB=0;
+  const latest=new Map();
+  for(const row of operations){
+    const name=row?.dimensions?.actionType, n=row?.sum?.requests;
+    if(typeof name!=="string"||!name||!validQuotaCount(n))throw Error("metrics");
+    const action=name.toLowerCase().replace(/[^a-z0-9]/g,"");
+    if(/^(get|head|usage)/.test(action))classB+=n;
+    else if(!/^(delete|abort)/.test(action))classA+=n;
+  }
+  for(const row of storage){
+    const {bucketName,datetime}=row?.dimensions||{}, at=Date.parse(datetime);
+    const {payloadSize,metadataSize}=row?.max||{};
+    if(typeof bucketName!=="string"||!bucketName||!Number.isFinite(at)||
+       !validQuotaCount(payloadSize)||!validQuotaCount(metadataSize))throw Error("metrics");
+    if(!latest.has(bucketName)||latest.get(bucketName).at<at)latest.set(bucketName,{at,size:payloadSize+metadataSize});
+  }
+  const storageBytes=[...latest.values()].reduce((n,v)=>n+v.size,0);
+  if(![classA,classB,storageBytes].every(validQuotaCount))throw Error("metrics");
+  return {classA,classB,storageBytes};
 }
-async function submissionWritesAllowed() {
-  return (await submissionQuotaStatus()).acceptingUploads;
+let quotaDirectCache, quotaDirectFlight;
+async function directUploadQuota(policy,env,now){
+  // Require a previously verified current-period policy. A stale denial is
+  // not automatically cleared; only the normal governor can reopen it.
+  if(!env?.R2_ANALYTICS_READ_TOKEN||!env?.R2_ANALYTICS_ACCOUNT_ID||
+    !evaluateSubmissionQuota(policy,Date.parse(policy?.checkedAt)).acceptingUploads||
+    now-Date.parse(policy?.checkedAt)>24*3600000||
+    !evaluateSubmissionQuota({...policy,checkedAt:new Date(now).toISOString()},now).acceptingUploads) return null;
+  const key=JSON.stringify([policy.checkedAt,policy.monthStart,policy.limits]);
+  if(quotaDirectCache?.key===key && now-quotaDirectCache.at<300000)return quotaDirectCache.result;
+  if(quotaDirectFlight?.key===key)return quotaDirectFlight.promise;
+  const promise=(async()=>{
+    let result;
+    try{
+      const r=await fetch("https://api.cloudflare.com/client/v4/graphql",{
+        method:"POST", headers:{"Authorization":"Bearer "+env.R2_ANALYTICS_READ_TOKEN,"Content-Type":"application/json"},
+        body:JSON.stringify({query:QUOTA_QUERY,variables:{accountTag:env.R2_ANALYTICS_ACCOUNT_ID,startDate:policy.monthStart,endDate:new Date(now).toISOString()}}),
+        signal:AbortSignal.timeout(10000)
+      });
+      if(!r.ok)throw Error("metrics");
+      const usage=parseUploadQuotaAnalytics(await r.json());
+      // Delayed/revised provider counters must not manufacture new headroom.
+      for(const k of ["classA","classB","storageBytes"])usage[k]=Math.max(usage[k],policy.usage[k]);
+      result={...evaluateSubmissionQuota({...policy,checkedAt:new Date(now).toISOString(),usage},now),source:"cloudflare-analytics"};
+    }catch{result={acceptingUploads:false,reason:"quota_metrics_unavailable"};}
+    quotaDirectCache={key,at:now,result};
+    return result;
+  })();
+  quotaDirectFlight={key,promise};
+  try{return await promise;}finally{if(quotaDirectFlight?.promise===promise)quotaDirectFlight=null;}
+}
+export async function submissionQuotaStatus(env={},now=Date.now()) {
+  const sources=await Promise.all([SUBMISSION_QUOTA_URL,SUBMISSION_SCAN_QUOTA_URL].map(async(url,index)=>{
+    try{
+      const r=await fetch(url,{cf:{cacheTtl:60,cacheEverything:true},signal:AbortSignal.timeout(8000)});
+      if(!r.ok)return null;
+      const status=await r.json(), at=Date.parse(status?.checkedAt);
+      if(!Number.isFinite(at)||at>now)return null;
+      return {status,at,source:index?"scanner":"heartbeat"};
+    }catch{return null;}
+  }));
+  const ordered=sources.filter(Boolean).sort((a,b)=>b.at-a.at ||
+    Number(evaluateSubmissionQuota(a.status,now).acceptingUploads)-Number(evaluateSubmissionQuota(b.status,now).acceptingUploads));
+  if(!ordered.length)return {acceptingUploads:false,reason:"quota_snapshot_unavailable"};
+  const latest=ordered[0], result=evaluateSubmissionQuota(latest.status,now);
+  if(result.reason!=="quota_snapshot_stale")return {...result,source:latest.source};
+  return (await directUploadQuota(latest.status,env,now)) || result;
+}
+async function submissionWritesAllowed(env) {
+  return (await submissionQuotaStatus(env)).acceptingUploads;
 }
 function submissionPaused(){return json({ok:false,error:"archive_writes_temporarily_paused"},503);}
 
@@ -666,7 +746,7 @@ async function handlePublicSubmission(request, env) {
   const now = new Date();
   const nowIso = now.toISOString();
   const submissionGroupId = String(request.headers.get("X-Submission-Group") || "").trim();
-  if (!(await submissionWritesAllowed())) return submissionPaused();
+  if (!(await submissionWritesAllowed(env))) return submissionPaused();
   const rate = await enforcePublicRateLimit(env, installId, nowIso, submissionGroupId);
   if (!rate.ok) {
     return new Response(
@@ -776,7 +856,7 @@ async function handlePublicSubmission(request, env) {
 async function handleAdminList(request, env, url) {
   const auth = await requireAdmin(request, env);
   if (!auth.ok) return auth.response;
-  if (!(await submissionWritesAllowed())) return submissionPaused();
+  if (!(await submissionWritesAllowed(env))) return submissionPaused();
 
   const status = String(url.searchParams.get("status") || "pending").toLowerCase();
   const limit = Number(url.searchParams.get("limit") || 100);
@@ -887,7 +967,7 @@ async function clearPending(bucket, submissionId, { keepPayload = false } = {}) 
 async function handleAdminAction(request, env, submissionId) {
   const auth = await requireAdmin(request, env);
   if (!auth.ok) return auth.response;
-  if (!(await submissionWritesAllowed())) return submissionPaused();
+  if (!(await submissionWritesAllowed(env))) return submissionPaused();
 
   const meta = await readJsonObject(
     env.ARCHIVE_BUCKET,
@@ -2118,7 +2198,7 @@ export default {
 
 
     if (request.method === "GET" && url.pathname === "/api/submissions/status") {
-      return json({ok:true, ...(await submissionQuotaStatus())});
+      return json({ok:true, ...(await submissionQuotaStatus(env))});
     }
 
     if (request.method === "GET" && url.pathname === "/api/community-tags/manifest") {
@@ -2165,7 +2245,7 @@ export default {
         return json({ ok: false, error: "unauthorized" }, 401);
       }
 
-      if (!(await submissionWritesAllowed())) return submissionPaused();
+      if (!(await submissionWritesAllowed(env))) return submissionPaused();
       const announced = Number(request.headers.get("Content-Length") || 0);
       if (announced > MAX_UPLOAD_BYTES) {
         return json({ ok: false, error: "upload_too_large", maxBytes: MAX_UPLOAD_BYTES }, 413);

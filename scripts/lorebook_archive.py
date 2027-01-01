@@ -548,7 +548,7 @@ def coverage_recheck_due(meta, at):
 def entry_content_coverage(entries):
     lengths=[len(x["content"]) for x in entries if isinstance(x,dict) and isinstance(x.get("content"),str)]
     if len(lengths)!=len(entries) or any(n==0 for n in lengths):return "partial"
-    if lengths and lengths.count(100)>=max(2,(len(lengths)+1)//2):return "suspected-preview"
+    if lengths and lengths.count(100)>=max(1,(len(lengths)+1)//2):return "suspected-preview"
     return "public-content-observed" if lengths else "empty"
 
 def retain_longer_capture(previous,fresh):

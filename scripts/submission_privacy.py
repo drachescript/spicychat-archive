@@ -17,7 +17,7 @@ def scrub_imported_record(record):
     if not has_legacy_import(record):return record,False
     r=deepcopy(record)
     known=r.get("lastKnown") or {}
-    rows=[(source,row) for source,row in (r.get("current") or {}).items() if trusted_row(source,row)]
+    rows=[(source,row) for source,row in (r.get("current") or {}).items() if trusted_row(source,row) and all(row.get(k) in (None,r.get("id")) for k in ("character_id","characterId","uuid"))]
     rows.sort(key=lambda item:str((r.get("sources") or {}).get(item[0],{}).get("lastSeenAt") or ""))
     verified={source:{k:v for k,v in row.items() if k not in DEFINITION or row.get("definition_visible") is True} for source,row in rows}
     proven={}

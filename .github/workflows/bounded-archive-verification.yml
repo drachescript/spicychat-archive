@@ -41,7 +41,7 @@ jobs:
         run: python scripts/r2_guard_adaptive.py --status-file "$RUNNER_TEMP/bounded-usage.json"
       - name: Bounded archived record verification
         env:
-          VERIFY_SCOPE: ${{ github.event_name == 'push' && (contains(github.event.head_commit.message, 'Resume confirmed R2 billing cycle') && 'all' || 'lorebooks') || inputs.scope }}
+          VERIFY_SCOPE: ${{ github.event_name == 'push' && 'all' || inputs.scope }}
           REPAIR_LEGACY: ${{ inputs.repair_legacy || (github.event_name == 'push' && contains(github.event.head_commit.message, 'Resume confirmed R2 billing cycle')) }}
         run: |
           args=()

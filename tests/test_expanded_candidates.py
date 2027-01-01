@@ -138,3 +138,12 @@ class ExpandedTests(unittest.TestCase):
         p=candidate_public(r)
         self.assertNotIn("personality",p["fieldThemes"]);self.assertNotIn("scenario",p["fieldThemes"])
         self.assertEqual(p["filterEvidence"],{"tags":None,"definitionSize":None})
+
+    def test_description_only_from_independent_public_source(self):
+        doc={"name":"A","visibility":"public"}
+        r={"id":ID,"status":{"current":"public"},"availabilityHistory":[{"status":"public","source":"typesense","from":OLD}],"current":{"typesense":{"description":"Hogwarts adventure"},"character-api":doc,"qol-bot-status-import":{"description":"private"}},"sources":{"typesense":{"lastSeenAt":OLD},"character-api":{"lastSeenAt":AT}}}
+        p=candidate_public(r)
+        self.assertEqual(p["descriptionEvidence"],{"source":"typesense","observedAt":OLD,"historical":True})
+        self.assertIn("harry-potter",p["fandoms"])
+        doc["description"]=None
+        self.assertNotIn("descriptionEvidence",candidate_public(r))

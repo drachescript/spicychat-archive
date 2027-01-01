@@ -2,12 +2,17 @@ name: Refresh upload quota heartbeat
 
 on:
   schedule:
-    - cron: "11 * * * *"
+    - cron: "11,41 * * * *"
+  workflow_run:
+    workflows: ["Update SpicyChat archive", "Build Archive name, title and tag stats", "Bounded Archive verification"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
   push:
     branches: [main]
     paths:
       - ".github/workflows/upload-quota-heartbeat.yml"
+      - "scripts/r2_guard.py"
 
 permissions:
   contents: write
@@ -69,7 +74,15 @@ jobs:
             git fetch origin main
             git reset --hard FETCH_HEAD
             mkdir -p data
-            cp "$RUNNER_TEMP/upload-quota.json" data/r2-submission-usage.json
+            python - <<'PY'
+          import os,json
+          from pathlib import Path
+          p=Path("data/r2-submission-usage.json")
+          new=Path(os.environ["RUNNER_TEMP"])/"upload-quota.json"
+          old=json.loads(p.read_text()) if p.exists() else {}
+          if json.loads(new.read_text()).get("checkedAt","")>old.get("checkedAt",""):
+              p.write_text(new.read_text())
+          PY
             git add data/r2-submission-usage.json
             git diff --cached --quiet && exit 0
             git commit -m "Refresh public upload quota heartbeat"

@@ -151,6 +151,7 @@ class LorebookArchiveTests(unittest.TestCase):
     def test_preview_coverage_and_preservation(self):
         entries=[{"id":"1","content":"a"*100},{"id":"2","content":"b"*100}]
         self.assertEqual(lorebooks.entry_content_coverage(entries),"suspected-preview")
+        self.assertEqual(lorebooks.entry_content_coverage(entries[:1]),"suspected-preview")
         previous={"entries":[{"id":"1","content":"a"*150}]}
         self.assertTrue(lorebooks.retain_longer_capture(previous,{"entries":entries}))
         self.assertFalse(lorebooks.retain_longer_capture(previous,{"entries":[{"id":"1","content":"x"*100}]}))

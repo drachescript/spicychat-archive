@@ -17,3 +17,9 @@ class PrivacyTests(unittest.TestCase):
         clean,_=scrub_imported_record(r)
         self.assertEqual(clean["lastKnown"]["persona"],"public")
         self.assertNotIn("sha256",str(clean))
+
+    def test_mismatched_public_source_identity_is_not_proof(self):
+        r={"id":"abc","current":{"qol-bot-status-import":{"name":"unverified"},"character-api":{"character_id":"other","visibility":"public","greeting":"wrong record"}}}
+        clean,_=scrub_imported_record(r)
+        self.assertNotIn("greeting",clean["lastKnown"])
+        self.assertNotIn("wrong record",str(clean))

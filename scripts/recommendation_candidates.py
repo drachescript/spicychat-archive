@@ -25,6 +25,18 @@ def candidate_public(record,books=None):
     if not rows:
         return None
     at, source, doc = rows[0]
+    # A different, independently observed public source can supply an omitted
+    # description. An explicit blank/null in the newest source is not filled.
+    # Only derived classification is emitted; provenance remains per field.
+    description_evidence = None
+    if "description" not in doc:
+        for stamp,origin,other in rows[1:]:
+            if "description" not in other:continue
+            value=other["description"]
+            if isinstance(value,str) and value.strip() and len(value)<=16000:
+                doc={**doc,"description":value}
+                description_evidence={"source":origin,"observedAt":stamp,"historical":True}
+            break
     creator = doc.get("creator_username")
     if not isinstance(creator, str) or not creator.strip() or len(creator) > 120:
         creator = None
@@ -52,6 +64,7 @@ def candidate_public(record,books=None):
         result["messages"] = doc["num_messages"]
     from expanded_candidates import enrich
     enrich(record,doc,at,result,books)
+    if description_evidence:result["descriptionEvidence"]=description_evidence
     from nsfw_classification import evidence
     saved=evidence(record)
     for key in ("is_nsfw","avatar_is_nsfw"):

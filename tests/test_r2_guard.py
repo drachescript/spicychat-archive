@@ -39,6 +39,14 @@ class R2GuardTests(unittest.TestCase):
     def test_unknown_mutation_is_conservative_class_a(self):
         self.assertEqual(mod.classify('FutureWriteOperation'), 'A')
 
+    def test_incomplete_analytics_cannot_authorize_writes(self):
+        from unittest.mock import Mock
+        response=Mock()
+        response.json.return_value={"data":{"viewer":{"accounts":[{"r2OperationsAdaptiveGroups":[],"r2StorageAdaptiveGroups":[]}]}}}
+        with patch.object(mod.requests,"post",return_value=response):
+            with self.assertRaises(RuntimeError):
+                mod.query_usage("account","token",start_date="2026-12-28T00:00:00Z",end_date="2026-12-31T00:00:00Z")
+
     def _guard_status_at(self, class_a, previous=None, storage_bytes=1_000_000, billing_allowed=True):
         config = json.loads((ROOT / 'config.json').read_text(encoding='utf-8'))
         status_path = Path('/unused/test-r2-status.json')

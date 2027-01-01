@@ -151,13 +151,21 @@ def query_usage(account_id: str, token: str, *, start_date: str | None = None, e
     accounts = (((data.get("data") or {}).get("viewer") or {}).get("accounts") or [])
     if not accounts:
         raise RuntimeError("Cloudflare GraphQL returned no account data")
+    if len(accounts) != 1:
+        raise RuntimeError("Unexpected Cloudflare account count")
     account = accounts[0]
+    operations = account.get("r2OperationsAdaptiveGroups")
+    storage = account.get("r2StorageAdaptiveGroups")
+    if not isinstance(operations,list) or not operations or len(operations)>=10000 or not isinstance(storage,list) or not storage or len(storage)>=10000:
+        raise RuntimeError("Incomplete Cloudflare quota observations")
 
     class_a = class_b = free_ops = 0
     actions: dict[str, int] = {}
-    for row in account.get("r2OperationsAdaptiveGroups") or []:
+    for row in operations:
         action = str((row.get("dimensions") or {}).get("actionType") or "unknown")
-        count = int((row.get("sum") or {}).get("requests") or 0)
+        count = (row.get("sum") or {}).get("requests")
+        if type(count) is not int or count < 0 or action == "unknown":
+            raise RuntimeError("Invalid Cloudflare operation observation")
         actions[action] = actions.get(action, 0) + count
         kind = classify(action)
         if kind == "A":
@@ -170,14 +178,16 @@ def query_usage(account_id: str, token: str, *, start_date: str | None = None, e
     # Storage is sampled over time. Take the latest sample for each bucket, then
     # sum those latest bucket sizes because the free tier is account-wide.
     latest: dict[str, dict[str, Any]] = {}
-    for row in account.get("r2StorageAdaptiveGroups") or []:
+    for row in storage:
         dims = row.get("dimensions") or {}
         name = str(dims.get("bucketName") or "")
         dt = str(dims.get("datetime") or "")
-        if not name:
-            continue
+        if not name or not dt:
+            raise RuntimeError("Invalid Cloudflare storage observation")
         if name not in latest or dt > latest[name]["datetime"]:
             m = row.get("max") or {}
+            if any(type(m.get(k)) is not int or m[k] < 0 for k in ("payloadSize","metadataSize")):
+                raise RuntimeError("Invalid Cloudflare storage size")
             latest[name] = {
                 "datetime": dt,
                 "payloadSize": int(m.get("payloadSize") or 0),

@@ -1,0 +1,7 @@
+# Upload quota reliability
+
+Uploads retain the two-hour maximum snapshot age, established billing window, 980,000 submission reserve threshold and configured storage/Class B limits. Both the independent GitHub heartbeat and ordinary scanner usage files are checked; the newest observation wins (a denial wins ties). The heartbeat runs twice hourly and after existing relevant workflow completions, with monotonic publication. No extra R2 object calls.
+
+Optional direct fallback: configure the GitHub Actions secret `CLOUDFLARE_R2_ANALYTICS_READ_TOKEN` with an account-scoped Cloudflare **Account Analytics: Read** token only. Never use the deployment token. The deployment installs the token and account ID as Worker secrets only when configured. When both snapshot sources are stale, a previously healthy current-period policy less than 24 hours old may authorize a fresh account-wide analytics query. Missing, malformed, partial or failed analytics and explicit pauses remain fail-closed. Counts cannot decrease relative to the previous observation. The result is cached for five minutes per isolate; no R2 objects are used. The public status endpoint identifies the source without exposing credentials. If GitHub is delayed for more than 24 hours, or a billing period changes, a fresh verified policy is required.
+
+The analytics fallback does not create a hard concurrent reservation. Continue preserving existing conservative upload reserve and scanner budgets; do not treat delayed analytics as a guaranteed exact real-time allowance.
